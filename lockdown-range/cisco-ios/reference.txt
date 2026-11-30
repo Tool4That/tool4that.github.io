@@ -22,6 +22,21 @@ Simulated faithfully:
   (conf t, int g0/0, sh run, wr); ? context help (sorted as IOS sorts it:
   0 and 5, then ranges such as <1-31>, then words such as MONTH and WORD,
   then keywords, then <cr>); Tab completion; Up/Down history; Ctrl+Z; Ctrl+C.
+- Paged output, as on a real IOS line. An IOS console pauses any output
+  longer than its terminal length, 24 lines on a new session, and the
+  prompt row reads --More--. The keys at the pause:
+    Space    the next page
+    Enter    one line further
+    q        back to the prompt (Esc, Ctrl+C, or any other character
+             key does the same)
+  On a touch screen, tap --More-- for the next page. To print long output
+  in one piece, enter terminal length 0. To page at N lines, enter terminal
+  length N (N from 0 to 512). The setting belongs to the console session
+  you type it in: each login, each reload, and each SSH or Telnet session
+  starts at 24 again. To read the current length, enter show terminal.
+  Filtered output pages the same way, and terminal length 0 also runs
+  after do in the configuration modes. PC command prompts, boot text, and
+  banners come out in one piece.
 - The exact error strings: % Invalid input detected at '^' marker. (caret
   under the bad word), % Ambiguous command:  "...", % Incomplete command.,
   % Bad secrets, % Bad passwords, % Login invalid, % No password set,
@@ -137,7 +152,6 @@ Simulated faithfully:
   err-disabled, and show mac address-table interface X.
 
 Deliberately NOT simulated (the console tells you with a [Range] note):
-- Output paging (--More--): everything scrolls; use the browser scrollback.
 - erase startup-config / write erase, copy startup-config running-config
   (the real merge), delete FILE (the [Range] note names the file it keeps),
   the setup dialog itself (a factory device offers it: answer no), debug
@@ -1661,7 +1675,8 @@ Moving around
   copy running-config flash:NAME (then dir flash:)
   ping A.B.C.D / traceroute A.B.C.D / ssh -l user A.B.C.D / telnet A.B.C.D
   copy running-config startup-config / write [memory] / reload
-  clear line vty N / clock set hh:mm:ss day month year / terminal length 0
+  clear line vty N / clock set hh:mm:ss day month year
+  terminal length 0 / terminal length N / show terminal
   more flash:FILE | nvram:startup-config | system:running-config
   verify /md5 flash:FILE   verify flash:IMAGE (routers: hash and signature)
   show archive   show aaa servers   show crypto session [detail] (routers)
@@ -1767,8 +1782,12 @@ PC command prompt
 
 5. THE REAL DEVICE DIFFERS HERE
 -------------------------------
-- Real IOS pauses long output with --More-- (Space continues, q quits) unless
-  you set terminal length 0. The lab never pauses.
+- Paging works as on real IOS (--More--, Space, Enter, q, and terminal
+  length N), with two differences in the count. The lab pauses after the
+  full terminal length, 24 lines of text by default, and a line too wide
+  for the console box counts once even where it wraps. A real terminal
+  counts screen rows and keeps the last row for --More--, so its pages
+  come out a row or more shorter.
 - Generating a 2048-bit key takes several seconds on real hardware; reload
   takes minutes, not two seconds.
 - Real routers answer an unknown first word in EXEC mode with Translating

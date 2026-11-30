@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <!-- tool4that:head -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-hianubAucZS4kTd25SPkGjTv8wAUWvzqG7iiGZRRckA=' 'sha256-qEzh62+X/EzmGCRf6fBKv9VVM4Y2jVGUADPqrKzMq1A='; style-src 'unsafe-inline'; img-src data:; font-src data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-WQjx7ocDIx6XxfDCy/1TBvunMDTzbKkoQdfCKXprwU8=' 'sha256-qEzh62+X/EzmGCRf6fBKv9VVM4Y2jVGUADPqrKzMq1A='; style-src 'unsafe-inline'; img-src data:; font-src data:; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <link rel="canonical" href="https://freeapp4that.store/lockdown-range/cisco-ios/">
 <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%20100%20100%27%3E%3Ctext%20y%3D%27.9em%27%20font-size%3D%2790%27%3E%F0%9F%96%A5%3C%2Ftext%3E%3C%2Fsvg%3E">
@@ -147,6 +147,12 @@ main#machine{ min-width:0; display:flex; flex-direction:column; gap:12px; }
 .term .out .log{ color:#9FB7D4; }
 .term .inrow{ display:flex; align-items:baseline; white-space:pre; }
 .term .pfx{ white-space:pre; }
+/* the --More-- pause label: reverse video, as on a terminal (console ink behind console-dark text, 13:1 or better in
+   both themes). A click or a tap on it shows the next page; its padding makes the target 24 px tall or more while the
+   color stays on the text row. The input keeps the keyboard focus, so the row's focus ring sits around the label. */
+.term .pfx.more{ background:var(--termink); background-clip:content-box; color:var(--term); font-weight:600; cursor:pointer; padding:5px 0; margin:-5px 6px -5px 0; -webkit-user-select:none; user-select:none; }
+.term .pfx.more:hover{ background-color:#FFFFFF; text-decoration:underline; }
+.term .inrow:focus-within .pfx.more{ outline:2px solid var(--focus); outline-offset:0; }
 .term input.cmd{ flex:1; min-width:40px; background:transparent; border:0; outline:0; box-shadow:none; padding:0; margin:0; color:inherit; font:inherit; caret-color:var(--termink); }
 .term input.cmd.secret{ color:transparent; text-shadow:none; }
 .term input.cmd.secret::selection{ color:transparent; background:transparent; }
@@ -1350,7 +1356,8 @@ function vtyAccess(S, dn, proto, srcIp, anyLogin) {
   let candidate = null;
   for (let i = 0; i < lines.length; i++) {
     const L = lines[i], tr = L.transport === null ? 'all' : L.transport;
-    if (!(tr === 'all' || tr === proto)) continue;
+    // transport input takes one protocol or a list (ssh telnet), as transport output does
+    if (!(tr === 'all' || tr.split(' ').includes(proto))) continue;
     if (L.accessClass && !aclMatch(cfg.acls[L.accessClass.acl], srcIp)) return { ok: false, why: 'refused' };
     const au = lineAuth(cfg, L);
     candidate = { ok: true, line: i, login: au.mode, password: au.password || null, noExec: !!L.noExec };
@@ -1556,9 +1563,12 @@ function printAmbiguous(ctx, line) { ctx.print('% Ambiguous command:  "' + line.
 /* ================= sessions, prompts, dispatcher ================= */
 const RT = { tabs: {}, sessions: [], seq: 1, bootTimers: [] };
 
+/* the terminal length of a new session: a page of output is this many lines (terminal length N sets it for the session;
+   0 prints everything in one piece). Each console login, reload, and SSH or Telnet session starts here again. */
+const TERM_LEN = 24;
 function mkSession(tab, devName, line) {
   const s = { id: RT.seq++, tab: tab, dev: devName, line: line, user: null, priv: 1, mode: 'user', ctx: { ifaces: [], lines: [], vlans: [], acl: null },
-    history: [], hpos: -1, pending: null, parent: null, child: null, state: 'ready', filter: null, buf: null };
+    history: [], hpos: -1, pending: null, parent: null, child: null, state: 'ready', filter: null, buf: null, termLen: TERM_LEN };
   RT.sessions.push(s);
   return s;
 }
@@ -1595,9 +1605,16 @@ function promptOf(s) {
     default: return h + '#';
   }
 }
+/* every line a session prints: the terminal gets the session too, so it can page an IOS session's output at s.termLen */
 function sprint(s, text, cls) {
   if (s.buf) { s.buf.push(text); return; }
-  RT.tabs[s.tab].print(text, cls);
+  RT.tabs[s.tab].print(text, cls, s);
+}
+/* a line about a connection itself (the far end's banners, the sign-in heading, and the closing notice): it reaches
+   the terminal without the session, so it prints in one piece and stays outside the page count */
+function notice(s, text) {
+  if (s.buf) { s.buf.push(text); return; }
+  RT.tabs[s.tab].print(text);
 }
 function pend(s, prompt, handler, opts) {
   s.pending = Object.assign({ prompt: prompt, handler: handler, secret: false }, opts || {});
@@ -1916,7 +1933,7 @@ function bootDevice(tab, opts) {
 /* Enter pressed while waiting for RETURN */
 function consoleLogin(s) {
   const d = devOf(s), cfg = d.running, con = cfg.lines.con[0];
-  s.state = 'login'; s.user = null; s.priv = 1; s.mode = 'user';
+  s.state = 'login'; s.user = null; s.priv = 1; s.mode = 'user'; s.termLen = TERM_LEN;
   const t = RT.tabs[s.tab];
   const back = () => { s.state = 'return'; sprint(s, ''); sprint(s, d.running.hostname + ' con0 is now available'); sprint(s, ''); sprint(s, ''); sprint(s, ''); sprint(s, 'Press RETURN to get started.'); sprint(s, ''); refreshPrompt(s.tab); };
   const finish = () => {
@@ -1960,9 +1977,12 @@ function consoleLogin(s) {
 
 /* ---- remote sessions (ssh / telnet from a PC or an IOS device) ---- */
 function openRemote(s, proto, ip, user) {
+  // the lines about the connection (Open, the far end's banners, the sign-in heading, and the closing notice) go through
+  // notice(): from a router or a switch they print in one piece, as they do from a PC, and a password typed right after
+  // a long banner reaches its prompt whole
   const src = devOf(s), srcIp = src.kind === 'pc' ? src.ip : sourceIpFor(S, src.name, ip);
   const isPC = src.kind === 'pc';
-  const close = () => { sprint(s, ''); sprint(s, '[Connection to ' + ip + ' closed by foreign host]'); };
+  const close = () => { notice(s, ''); notice(s, '[Connection to ' + ip + ' closed by foreign host]'); };
   const trying = proto === 'telnet' ? 'Trying ' + ip + ' ...' : '';
   // the session's own TCP segments must get through (interface ACLs can pass ping and still drop port 22 or 23)
   const p = tcpPath(S, src.name, ip, proto === 'ssh' ? 22 : 23, 1);
@@ -1973,12 +1993,12 @@ function openRemote(s, proto, ip, user) {
   if (!acc.ok || quietBlocks(target.running, rt, srcIp)) { if (trying) sprint(s, trying); sprint(s, '% Connection refused by remote host'); return; }
   const tcfg = target.running;
   if (proto === 'telnet') {
-    sprint(s, trying + 'Open'); sprint(s, '');
-    if (tcfg.bannerMotd) { sprint(s, tcfg.bannerMotd.replace(/^\n/, '').replace(/\n$/, '')); sprint(s, ''); }
+    notice(s, trying + 'Open'); notice(s, '');
+    if (tcfg.bannerMotd) { notice(s, tcfg.bannerMotd.replace(/^\n/, '').replace(/\n$/, '')); notice(s, ''); }
     if (acc.login === 'none') { attach(null); return; }
-    if (tcfg.bannerLogin) { sprint(s, tcfg.bannerLogin.replace(/^\n/, '').replace(/\n$/, '')); sprint(s, ''); }
+    if (tcfg.bannerLogin) { notice(s, tcfg.bannerLogin.replace(/^\n/, '').replace(/\n$/, '')); notice(s, ''); }
     if (acc.login === 'login' && !acc.password) { sprint(s, 'Password required, but none set'); close(); return; }
-    sprint(s, 'User Access Verification'); sprint(s, '');
+    notice(s, 'User Access Verification'); notice(s, '');
     let tries = 0;
     if (acc.login === 'login') {
       const ask = () => pend(s, 'Password: ', ans => {
@@ -1999,14 +2019,14 @@ function openRemote(s, proto, ip, user) {
   }
   // ssh
   if (!user) { sprint(s, '% Please specify a username with -l'); return; }
-  sprint(s, 'Open');
+  notice(s, 'Open');
   // SSH shows the login banner before authentication and the MOTD banner after it
-  if (tcfg.bannerLogin) { sprint(s, tcfg.bannerLogin.replace(/^\n/, '').replace(/\n$/, '')); sprint(s, ''); }
+  if (tcfg.bannerLogin) { notice(s, tcfg.bannerLogin.replace(/^\n/, '').replace(/\n$/, '')); notice(s, ''); }
   let tries = 0;
   const askP = () => pend(s, 'Password: ', pw => {
     const u = userByName(tcfg, user);
     if (u && userPasswordOk(u, pw)) {
-      if (tcfg.bannerMotd) { sprint(s, tcfg.bannerMotd.replace(/^\n/, '').replace(/\n$/, '')); sprint(s, ''); }
+      if (tcfg.bannerMotd) { notice(s, tcfg.bannerMotd.replace(/^\n/, '').replace(/\n$/, '')); notice(s, ''); }
       attach(u.name); return;
     }
     noteFailure(target, tcfg, user, srcIp, 22);
@@ -2061,9 +2081,13 @@ function noteFailure(target, tcfg, user, srcIp, port) {
   if (rt.failures.length >= lb.attempts) { rt.quietUntil = now + lb.block * 1000; rt.failures = []; logMsg(target.name, '%SEC_LOGIN-1-QUIET_MODE_ON: Still timeleft for watching failures is 0 secs, [user: ] [Source: 0.0.0.0] [localport: 22] [Reason: Login Authentication Failed] [ACL: ' + (tcfg.quietAcl || 'sl_def_acl') + '] at ' + clockText(target, true).time + ' UTC ' + clockText(target).day + ' ' + clockText(target).mon + ' ' + clockText(target).date + ' ' + clockText(target).year); }
 }
 function closeRemote(child, silent) {
-  const parent = child.parent;
+  const parent = child.parent, T = RT.tabs[child.tab];
   dropSession(child);
-  if (parent) { parent.child = null; if (!silent) { sprint(parent, ''); sprint(parent, '[Connection to ' + remoteIpOf(child) + ' closed by foreign host]'); } refreshPrompt(parent.tab); }
+  if (parent) parent.child = null;
+  // output of the closing session that waits at --More-- goes with it: the pause ends, the lines that arrived meanwhile
+  // print, and the closing notice follows them
+  if (T) T.stop(true);
+  if (parent) { if (!silent) { notice(parent, ''); notice(parent, '[Connection to ' + remoteIpOf(child) + ' closed by foreign host]'); } refreshPrompt(parent.tab); }
 }
 function remoteIpOf(child) {
   const d = S.devices[child.dev]; if (!d) return '?';
@@ -2075,7 +2099,7 @@ function execExit(s) {
   if (s.parent) { closeRemote(s, false); return; }
   const d = devOf(s);
   if (d.kind === 'pc') { RT.tabs[s.tab].clear(); RT.tabs[s.tab].print('Packet Tracer PC Command Line 1.0'); return; }
-  s.state = 'return'; s.user = null; s.priv = 1; s.mode = 'user';
+  s.state = 'return'; s.user = null; s.priv = 1; s.mode = 'user'; s.termLen = TERM_LEN;   // logging out ends the session's terminal length
   sprint(s, ''); sprint(s, d.running.hostname + ' con0 is now available'); sprint(s, ''); sprint(s, ''); sprint(s, ''); sprint(s, 'Press RETURN to get started.'); sprint(s, '');
 }
 /* a device is reloading / zapped: drop remote sessions that target it */
@@ -2340,7 +2364,9 @@ function cmdClearAclCounters(ctx) {
   if (RT.hits) for (const k of Object.keys(RT.hits)) { const p = k.split('|'); if (p[0] === ctx.dev.name && (!name || p[1] === name)) delete RT.hits[k]; }
 }
 const PSEC_CLEAR_IF = run => [{ k: 'interface', h: 'Clear secure addresses on an interface', c: [{ a: 'IFACE', run: run }] }];
-function cmdTerminalLength() { }
+/* terminal length N: the session's page size for --More-- (0 prints everything in one piece). It prints nothing, and it
+   lasts for this session alone; show terminal reports it. */
+function cmdTerminalLength(ctx) { const n = parseInt(ctx.w[2], 10); if (n >= 0) ctx.s.termLen = n; }
 function cmdHelp(ctx) {
   for (const l of ["Help may be requested at any point in a command by entering", "a question mark '?'.  If nothing matches, the help list will", "be empty and you must backup until entering a '?' shows the", 'available options.', 'Two styles of help are provided:', '1. Full help is available when you are ready to enter a', "   command argument (e.g. 'show ?') and describes each possible", '   argument.', '2. Partial help is provided when an abbreviated argument is entered', '   and you want to know what arguments match the input', "   (e.g. 'show pr?'.)", '']) ctx.print(l);
 }
@@ -4734,7 +4760,7 @@ function showNtp(ctx) {
   if (ctx.w[2] === 'associations') { ctx.print(''); ctx.print('  address         ref clock       st   when     poll    reach  delay          offset            disp'); for (const n of cfg.ntp) ctx.print(' ~' + pad(n, 16) + pad('0.0.0.0', 16) + '16   -        64       0     0.00           0.00              16000'); ctx.print(' * sys.peer, # selected, + candidate, - outlyer, x falseticker, ~ configured'); return; }
   ctx.print(cfg.ntp.length ? 'Clock is unsynchronized, stratum 16, no reference clock' : 'Clock is unsynchronized, stratum 16, no reference clock'); ctx.print('nominal freq is 250.0000 Hz, actual freq is 249.9990 Hz, precision is 2**19');
 }
-function showTerminal(ctx) { ctx.print('Line ' + (ctx.s.line.type === 'con' ? '0' : lineNumber(ctx.dev, { type: 'vty', idx: ctx.s.line.n })) + ', Location: "", Type: ""'); ctx.print('Length: 24 lines, Width: 80 columns'); ctx.print('Baud rate (TX/RX) is 9600/9600, no parity, 2 stopbits, 8 databits'); ctx.print('Status: PSI Enabled, Ready, Active, Automore On'); }
+function showTerminal(ctx) { ctx.print('Line ' + (ctx.s.line.type === 'con' ? '0' : lineNumber(ctx.dev, { type: 'vty', idx: ctx.s.line.n })) + ', Location: "", Type: ""'); ctx.print('Length: ' + (ctx.s.termLen >= 0 ? ctx.s.termLen : TERM_LEN) + ' lines, Width: 80 columns'); ctx.print('Baud rate (TX/RX) is 9600/9600, no parity, 2 stopbits, 8 databits'); ctx.print('Status: PSI Enabled, Ready, Active, Automore On'); }
 function showSessions(ctx) { if (!ctx.s.child) { ctx.print('% No connections open'); return; } ctx.print('Conn Host                Address             Byte  Idle Conn Name'); ctx.print('*  1 ' + pad(remoteIpOf(ctx.s.child), 20) + pad(remoteIpOf(ctx.s.child), 20) + '   0     0 ' + remoteIpOf(ctx.s.child)); }
 function showPrivilege(ctx) { ctx.print('Current privilege level is ' + ctx.priv); }
 // Global values reports the ip routing state: disabled on an IP host (the 2960, or a router after no ip routing)
@@ -7020,6 +7046,17 @@ function renderTopology() {
 }
 
 /* ================= consoles ================= */
+/* Paged output, as on an IOS line. A session's output that runs past its terminal length (s.termLen: 24 on a new
+   session, set by terminal length N, 0 for one piece) waits in the terminal's queue while the prompt row reads --More--.
+   Space or a tap on the label releases the next page, Enter one more line, and q, Esc, Ctrl+C, or another printable key
+   drops the rest. A line counts toward the page when an IOS session at a prompt printed it, so PC command prompts, boot
+   text, the setup dialog, and login banners print in one piece. Lines that arrive without a session (log messages and
+   notices) never count; during a pause they wait in the queue, in order, and they print when the pause ends, whichever
+   key ends it. The count starts again with each line entered. */
+const MORE = ' --More-- ';
+const MORE_NAME = 'More: show the next page';
+const MORE_KEYS = ', paused at More: Space shows the next page, Enter shows one more line, and q returns to the prompt';
+function pageLen(s) { if (!s || s.state !== 'ready' || !(s.termLen > 0)) return 0; const d = devOf(s); return d && d.kind !== 'pc' ? s.termLen : 0; }
 function mkTerm(tab) {
   const term = el('div', { class: 'term', dataset: { tab: tab }, hidden: true });
   const out = el('div', { class: 'out', 'aria-live': 'off' });
@@ -7027,20 +7064,99 @@ function mkTerm(tab) {
   const pfx = el('span', { class: 'pfx' });
   const input = el('input', { class: 'cmd', type: 'text', autocomplete: 'off', autocapitalize: 'off', autocorrect: 'off', spellcheck: 'false', 'aria-label': 'Console input for ' + tab });
   inrow.appendChild(pfx); inrow.appendChild(input); term.appendChild(out); term.appendChild(inrow);
+  const put = (str, cls) => {
+    out.appendChild(cls ? el('span', { class: cls, text: str + '\n' }) : document.createTextNode(str + '\n'));
+    while (out.childNodes.length > 2500) out.removeChild(out.firstChild);
+    term.scrollTop = term.scrollHeight;
+  };
+  // the pause is over: the queue is empty, text set aside from the input comes back, and the row shows the real prompt
+  const resume = () => {
+    const pg = T.pg; pg.q = []; pg.paused = false; pg.shown = 0;
+    if (pg.held) { input.value = pg.held; pg.held = ''; }
+    if (RT.tabs[tab] === T) refreshPrompt(tab);
+    term.scrollTop = term.scrollHeight;
+  };
   const T = {
     el: term, out: out, pfx: pfx, input: input, tab: tab, session: null, bootTimer: 0, booted: false,
-    print(text, cls) {
-      const s = String(text === undefined ? '' : text);
-      const node = cls ? el('span', { class: cls, text: s + '\n' }) : document.createTextNode(s + '\n');
-      out.appendChild(node);
-      while (out.childNodes.length > 2500) out.removeChild(out.firstChild);
-      term.scrollTop = term.scrollHeight;
+    // q: the lines waiting behind --More-- ({ t: text, c: class, n: counts toward the page }); shown: counted lines printed
+    // since the last line entered; len: the page size of the pause; held: text set aside from the input for the pause;
+    // ime: the text a composing keyboard held when its first character served as the pause key (null at other times)
+    pg: { q: [], shown: 0, len: 0, paused: false, held: '', ime: null },
+    print(text, cls, sess) {
+      const str = String(text === undefined ? '' : text), pg = T.pg, len = pageLen(sess);
+      if (pg.paused) {
+        if (len) for (const l of str.split('\n')) pg.q.push({ t: l, c: cls, n: true }); else pg.q.push({ t: str, c: cls, n: false });
+        return;
+      }
+      if (!len) { put(str, cls); return; }
+      const lines = str.split('\n'), room = Math.max(0, len - pg.shown);
+      if (lines.length <= room) { put(str, cls); pg.shown += lines.length; return; }
+      if (room) { put(lines.slice(0, room).join('\n'), cls); pg.shown += room; }
+      for (const l of lines.slice(room)) pg.q.push({ t: l, c: cls, n: true });
+      pg.len = len; pg.paused = true;
+      if (RT.tabs[tab] === T) refreshPrompt(tab);
     },
-    clear() { out.textContent = ''; },
+    /* release n more counted lines from the queue (uncounted lines on the way go with them); the pause ends with the queue */
+    more(n) {
+      const pg = T.pg; if (!pg.paused) return;
+      let left = pg.q.reduce((a, x) => a + (x.n ? 1 : 0), 0), run = [], cls;
+      const flush = () => { if (run.length) put(run.join('\n'), cls); run = []; };
+      while (pg.q.length && (n > 0 || !left)) {
+        const it = pg.q.shift();
+        if (it.n) { n--; left--; }
+        if (run.length && it.c !== cls) flush();
+        cls = it.c; run.push(it.t);
+      }
+      flush();
+      if (!pg.q.length) resume();
+    },
+    /* back to the prompt: the rest of the paged output goes, and the lines that arrived during the pause without
+       counting (log messages and notices) print, in order. gone: the session that was printing has closed, so text set
+       aside from its command line goes too. */
+    stop(gone) {
+      const pg = T.pg; if (!pg.paused) return;
+      const notes = pg.q.filter(x => !x.n); pg.q = [];
+      for (const it of notes) put(it.t, it.c);
+      if (gone) pg.held = '';
+      resume();
+    },
+    /* empty the console and end a pause. notes: Clear screen and Ctrl+L keep the log messages and notices that were
+       waiting behind the pause, and print them on the cleared console; a reboot starts with an empty one. */
+    clear(notes) {
+      const keep = notes ? T.pg.q.filter(x => !x.n) : [];
+      out.textContent = '';
+      if (T.pg.paused) resume();
+      for (const it of keep) put(it.t, it.c);
+    },
     focus() { try { input.focus({ preventScroll: true }); } catch (e) { input.focus(); } },
   };
   wireTerm(T);
   return T;
+}
+/* one key at a --More-- pause, from the console input or (fromPage) from the page while focus sits outside every
+   control. Space: the next page. Enter: one more line. Esc, Ctrl+C (with nothing selected), or another printable key: back
+   to the prompt. Each of those is consumed, so it never reaches the command line, a waiting prompt, or ? help. Tab,
+   the arrows, Home, End, modifier keys, function keys, and browser shortcuts stay with the browser and leave the pause
+   in place; PageUp and PageDown scroll the console. A soft keyboard that reports no usable key is read from the input
+   event in wireTerm. */
+function moreKey(T, e, fromPage) {
+  const k = e.key, mod = e.ctrlKey || e.altKey || e.metaKey;
+  if (e.isComposing || e.keyCode === 229 || k === 'Unidentified' || k === 'Process' || k === 'Dead') return;
+  if ((k === ' ' || k === 'Spacebar') && !mod) { e.preventDefault(); T.more(T.pg.len); }
+  else if (k === 'Enter' && !mod) { e.preventDefault(); T.more(1); }
+  else if (k === 'Escape' && !mod) { e.preventDefault(); T.stop(); }
+  else if (e.ctrlKey && !e.altKey && !e.metaKey && k.toLowerCase() === 'c') { if (window.getSelection().toString()) return; e.preventDefault(); T.stop(); }
+  else if (!fromPage && e.ctrlKey && !e.altKey && !e.metaKey && k.toLowerCase() === 'l') { e.preventDefault(); T.clear(true); }
+  else if (!fromPage && !mod && (k === 'PageUp' || k === 'PageDown')) { e.preventDefault(); T.el.scrollTop += (k === 'PageUp' ? -1 : 1) * Math.max(40, T.el.clientHeight - 40); }
+  else if (k.length === 1 && !mod) { e.preventDefault(); T.stop(); }
+  else return;
+  if (fromPage) T.focus();
+}
+/* the pause is on screen: the console's prompt row (the bottom edge of the console box, where --More-- reads and the
+   next lines print) sits inside the window */
+function moreInView(T) {
+  const r = T.el.getBoundingClientRect(), y = r.bottom - Math.min(r.height / 2, 20);
+  return r.width > 0 && r.height > 0 && y >= 0 && y <= window.innerHeight && r.right > 0 && r.left < window.innerWidth;
 }
 function buildConsoles() {
   const host = $('#terms'), tabs = $('#tabs'); host.textContent = ''; tabs.textContent = '';
@@ -7069,8 +7185,14 @@ function showTab(tab) {
 function refreshPrompt(tab) {
   const T = RT.tabs[tab]; if (!T || !T.session) return;
   const s = activeSession(tab);
-  T.pfx.textContent = promptOf(s);
-  T.input.classList.toggle('secret', !!(s.pending && s.pending.secret));
+  // a --More-- pause owns the prompt row until it ends: the label takes a click or a tap (next page) and carries a name,
+  // while the input stays the row's one tab stop
+  const paused = T.pg.paused;
+  T.pfx.textContent = paused ? MORE : promptOf(s);
+  T.pfx.classList.toggle('more', paused);
+  if (paused) { T.pfx.setAttribute('role', 'button'); T.pfx.setAttribute('aria-label', MORE_NAME); } else { T.pfx.removeAttribute('role'); T.pfx.removeAttribute('aria-label'); }
+  T.input.setAttribute('aria-label', 'Console input for ' + tab + (paused ? MORE_KEYS : ''));
+  T.input.classList.toggle('secret', !paused && !!(s.pending && s.pending.secret));
   T.el.classList.toggle('busy', s.state === 'boot');
   if (tab === RT.activeTab) {
     const d = S.devices[s.dev], root = S.devices[tab];
@@ -7084,6 +7206,8 @@ function refreshPrompt(tab) {
 /* the Ctrl+C button: the same interrupt the key sends, for touch keyboards that lack a Ctrl key */
 function sendBreak() {
   const T = RT.tabs[RT.activeTab], s = T && activeSession(T.tab);
+  if (T && T.pg.paused) { T.stop(); T.focus(); return; }   // at a --More-- pause, Ctrl+C returns to the prompt
+  if (T) T.pg.shown = 0;
   if (s && s.pending && s.pending.interrupt) { T.input.value = ''; s.pending.interrupt(); }
   if (T) { refreshPrompt(T.tab); T.focus(); }
 }
@@ -7101,8 +7225,11 @@ function refreshUI() {
 }
 function wireTerm(T) {
   T.el.addEventListener('mousedown', e => { if (e.target !== T.input && !window.getSelection().toString()) { setTimeout(() => { if (!window.getSelection().toString()) T.focus(); }, 0); } });
+  // a click or a tap on the --More-- label shows the next page; the input keeps the focus (and a touch keyboard stays up)
+  T.pfx.addEventListener('click', () => { if (T.pg.paused) { T.more(T.pg.len); T.focus(); } });
   T.input.addEventListener('keydown', e => {
     const s = activeSession(T.tab); if (!s) return;
+    if (T.pg.paused) { moreKey(T, e, false); return; }
     const key = e.key;
     if (key === 'Enter') { e.preventDefault(); submitLine(T); return; }
     if (key === 'Tab') {
@@ -7123,28 +7250,63 @@ function wireTerm(T) {
     if (e.ctrlKey && !e.altKey && !e.metaKey) {
       const k = key.toLowerCase();
       if (k === 'z') { e.preventDefault(); if (devOf(s).kind !== 'pc' && !s.pending && s.state === 'ready' && s.mode !== 'user' && s.mode !== 'priv') { T.print(promptOf(s) + T.input.value + '^Z'); T.input.value = ''; leaveConfig(s); refreshPrompt(T.tab); afterChange(); } return; }
-      if (k === 'c') { if (window.getSelection().toString()) return; e.preventDefault(); if (s.pending && s.pending.interrupt) { T.input.value = ''; s.pending.interrupt(); return; } if (s.pending && !s.pending.raw) { s.pending = null; } T.print(promptOf(s) + (s.pending && s.pending.secret ? '' : T.input.value) + '^C'); T.input.value = ''; refreshPrompt(T.tab); return; }
+      if (k === 'c') { if (window.getSelection().toString()) return; e.preventDefault(); T.pg.shown = 0; if (s.pending && s.pending.interrupt) { T.input.value = ''; s.pending.interrupt(); return; } if (s.pending && !s.pending.raw) { s.pending = null; } T.print(promptOf(s) + (s.pending && s.pending.secret ? '' : T.input.value) + '^C'); T.input.value = ''; refreshPrompt(T.tab); return; }
       if (k === 'u') { e.preventDefault(); T.input.value = ''; return; }
       if (k === 'a') { e.preventDefault(); T.input.setSelectionRange(0, 0); return; }
       if (k === 'e') { e.preventDefault(); const n = T.input.value.length; T.input.setSelectionRange(n, n); return; }
-      if (k === 'l') { e.preventDefault(); T.clear(); return; }
+      if (k === 'l') { e.preventDefault(); T.clear(true); return; }
     }
   });
-  T.input.addEventListener('input', () => {
+  T.input.addEventListener('input', e => {
     const s = activeSession(T.tab); if (!s) return;
+    const pg = T.pg, composing = !!e.isComposing || e.inputType === 'insertCompositionText';
+    // the text whose first character was the pause key is still composing: it stays as the keyboard holds it
+    if (pg.ime !== null) { if (composing) return; imeEnd(T); }
     const v = T.input.value;
+    // at a --More-- pause the first character typed is the key (a soft keyboard often sends no usable keydown): a
+    // space shows the next page and anything else returns to the prompt. The character never stays in the input.
+    if (pg.paused) {
+      const typed = composing && typeof e.data === 'string' && e.data ? e.data : v;
+      // a composing keyboard (many phone keyboards hold each word this way) keeps its text in the input until the word
+      // is done, and a value changed under it comes back with the next letter. So the key acts at once, the input stays
+      // as it is, and imeEnd takes the key's character out when the composition ends.
+      if (!composing) T.input.value = '';
+      const kept = T.input.value;
+      if (typed) { if (typed[0] === ' ') T.more(pg.len); else T.stop(); }
+      // (text that the end of the pause put back into the input replaces the composing text, so nothing is left to take out)
+      if (composing && typed && T.input.value === kept) pg.ime = typed;
+      return;
+    }
     if (v.endsWith('?') && devOf(s).kind !== 'pc' && !s.pending && s.state === 'ready') {
       const q = v.slice(0, -1);
+      T.pg.shown = 0;
       T.print(promptOf(s) + q + '?');
+      T.input.value = '';
       iosHelpLine(s, q);
-      T.input.value = q;
+      // a long help list pauses like any output: the text typed so far comes back with the prompt
+      if (T.pg.paused) T.pg.held = q; else T.input.value = q;
       T.el.scrollTop = T.el.scrollHeight;
     }
   });
+  // the composition that carried a pause key ends here, or with its first plain input event, the next composition,
+  // or Enter, whichever the keyboard sends first
+  T.input.addEventListener('compositionend', () => imeEnd(T));
+  T.input.addEventListener('compositionstart', () => imeEnd(T));
+}
+/* the end of a composition whose first character was a pause key: that character leaves the command line, and what
+   the keyboard added after it stays, as letters typed after the key on a hardware keyboard do */
+function imeEnd(T) {
+  const key = T.pg.ime; if (key === null) return;
+  T.pg.ime = null;
+  const v = T.input.value;
+  if (v.startsWith(key[0])) T.input.value = v.slice(1);
 }
 function submitLine(T) {
+  imeEnd(T);
+  if (T.pg.paused) { T.more(1); return; }   // Enter at --More-- shows one more line (the key handler takes it first)
   const s = activeSession(T.tab); if (!s) return;
   const val = T.input.value; T.input.value = ''; s.hpos = -1;
+  T.pg.shown = 0;   // each line entered starts a new page count
   const d = devOf(s);
   if (s.state === 'boot') return;
   // a running command (ping -t) holds the console until Ctrl+C; the first line typed meanwhile brings its note once
@@ -7330,13 +7492,18 @@ function doReset() {
 }
 function openHelp() {
   const dl = el('dl');
-  const rows = [['?', 'Context help (IOS). Works after a space or glued to a word: sh?'], ['Tab', 'Complete a keyword'], ['Up / Down', 'Command history'], ['Ctrl+Z', 'Leave configuration mode (end)'], ['Ctrl+C', 'Cancel a prompt or the current line, and stop ping -t (the Ctrl+C button above the console does the same on a touch keyboard)'], ['Ctrl+U', 'Clear the line'], ['Ctrl+L', 'Clear the screen (browser convenience)'], ['Enter at "Press RETURN"', 'Starts the console session; console login if configured']];
+  const rows = [['?', 'Context help (IOS). Works after a space or glued to a word: sh?'], ['Tab', 'Complete a keyword'], ['Up / Down', 'Command history'],
+    ['Space at --More--', 'Show the next page. An IOS console pauses output longer than the terminal length (24 lines on a new session). A tap or a click on --More-- does the same'],
+    ['Enter at --More--', 'Show one more line'],
+    ['q at --More--', 'Return to the prompt (Esc, Ctrl+C, or any other character key does the same)'],
+    ['terminal length 0', 'Print long output in one piece for this console session; terminal length 24 brings the pauses back, and show terminal reports the length'],
+    ['Ctrl+Z', 'Leave configuration mode (end)'], ['Ctrl+C', 'Cancel a prompt or the current line, and stop ping -t (the Ctrl+C button above the console does the same on a touch keyboard)'], ['Ctrl+U', 'Clear the line'], ['Ctrl+L', 'Clear the screen (browser convenience)'], ['Enter at "Press RETURN"', 'Starts the console session; console login if configured']];
   for (const r of rows) { dl.appendChild(el('dt', { text: r[0] })); dl.appendChild(el('dd', { text: r[1] })); }
   const notes = el('ul', {}, [
     el('li', { text: 'Abbreviations work everywhere (conf t, int g0/0, sh run, wr). Ambiguous or unknown words give the real IOS errors.' }),
     el('li', { text: 'reload boots from startup-config: unsaved work is lost, exactly like the real device. copy running-config startup-config (or write) saves.' }),
     el('li', { text: 'PC tabs are Packet Tracer command prompts: ipconfig, ping, tracert, arp -a, ssh -l user host, telnet host. The IP Configuration button edits the PC addressing.' }),
-    el('li', { text: 'Out-of-scope commands answer with a [Range] note instead of pretending to work. Output scrolls without --More-- pauses.' }),
+    el('li', { text: 'Out-of-scope commands answer with a [Range] note instead of pretending to work.' }),
     el('li', { text: 'Progress is saved in this browser per scenario; Reset lab restores the snapshot and keeps your best score, with the hints you used on it.' }),
     el('li', { text: 'Coach, at the top of the Progress Check, sets how much the panel shows. Pick the to-do list with hints, the remaining count per area, or passed checks only.' }),
     el('li', { text: 'A hint opens in steps set by the scenario level. Recruit: the hardening area and the principle, then the command. Operator: the principle, then the commands to look up, each one a link to its Command Atlas entry at the Tool4That hub, then the command. Captain and Level 4: the principle, then the commands to look up; the full command stays in the solution walkthrough. A check whose hint names a setting alone opens that hint as its second step.' }),
@@ -7355,7 +7522,7 @@ function wireUI() {
   $('#tabs').addEventListener('keydown', e => { if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return; const all = $$('button[data-tab]', $('#tabs')); const i = all.findIndex(b => b.dataset.tab === RT.activeTab); const j = (i + (e.key === 'ArrowRight' ? 1 : -1) + all.length) % all.length; showTab(all[j].dataset.tab); all[j].focus(); e.preventDefault(); });
   $('#topo').addEventListener('click', e => { const g = e.target.closest('g.dev'); if (g) showTab(g.dataset.dev); });
   $('#topo').addEventListener('keydown', e => { if (e.key !== 'Enter' && e.key !== ' ') return; const g = e.target.closest('g.dev'); if (g) { e.preventDefault(); showTab(g.dataset.dev); } });
-  $('#btn-clear').addEventListener('click', () => { const T = RT.tabs[RT.activeTab]; if (T) { T.clear(); T.focus(); } });
+  $('#btn-clear').addEventListener('click', () => { const T = RT.tabs[RT.activeTab]; if (T) { T.clear(true); T.focus(); } });
   $('#btn-help').addEventListener('click', openHelp);
   $('#btn-break').addEventListener('click', sendBreak);
   $('#btn-ipconf').addEventListener('click', () => { RT.pcconfOpen = !RT.pcconfOpen; renderPcConf(RT.activeTab); });
@@ -7379,6 +7546,15 @@ function wireUI() {
   $('#activity').addEventListener('click', e => { if (e.target.closest('#l4-new')) l4AskNew(); if (e.target.closest('#l4-enter')) l4AskCode(); });
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('#modal-host').firstChild) closeModal(); });
   document.addEventListener('keydown', modalTrap);
+  // while the console on show waits at --More-- with its prompt row on screen and focus sits outside every control (on
+  // the page itself), the pause keys still go to the console, so Space shows the next page and the page stays where it
+  // is. A key pressed in a field, on a button, or under an open dialog stays with that control, and while the pause is
+  // scrolled out of sight every key keeps its usual job (Space scrolls the page, and the focus stays where it is).
+  document.addEventListener('keydown', e => {
+    const T = RT.tabs[RT.activeTab]; if (!T || !T.pg.paused || e.defaultPrevented || $('#modal-host').firstChild) return;
+    const t = e.target;
+    if ((t === document.body || t === document.documentElement || (t !== T.input && T.el.contains(t))) && moreInView(T)) moreKey(T, e, true);
+  });
   window.addEventListener('beforeunload', saveStoreNow);
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') saveStoreNow(); });
   setInterval(() => { if (!S || document.visibilityState !== 'visible') return; S.elapsed++; const e = $('#elapsed'); if (e) e.textContent = fmtTime(S.elapsed); if (S.elapsed % 15 === 0) saveStoreNow(); }, 1000);
