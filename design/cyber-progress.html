@@ -140,6 +140,77 @@ summary:hover{text-decoration:underline;text-underline-offset:3px}
 .cv-re{color:var(--warn-line)}
 .cv-un{color:var(--muted)}
 .cv-c{font-weight:700}
+/* Progress grid: bar length is the share of items right; shade is the mean mastery on one neutral ramp (light to dark
+   in the light theme, dark to light in the dark theme), every step at 3:1 or more against the card surface */
+:root{--pg-1:#7F8E9E;--pg-2:#637281;--pg-3:#495766;--pg-4:#303D4B;--pg-5:#192532}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--pg-1:#76828E;--pg-2:#8F9BA8;--pg-3:#A9B6C3;--pg-4:#C4D1DF;--pg-5:#E0EDFB}}
+:root[data-theme="dark"]{--pg-1:#76828E;--pg-2:#8F9BA8;--pg-3:#A9B6C3;--pg-4:#C4D1DF;--pg-5:#E0EDFB}
+.pg{margin:.3rem 0 1.2rem}
+.pg-filter{display:flex;flex-wrap:wrap;align-items:center;gap:.35rem .5rem;margin:.4rem 0 .5rem;padding:0;border:0;min-width:0}
+.pg-filter legend{float:left;margin:0 .3rem 0 0;padding:0;font-weight:650;font-size:var(--t-sm)}
+.pg-filter label{display:inline-flex;align-items:center;gap:.4rem;min-height:44px;padding:0 .7rem;border:1px solid var(--rule);border-radius:999px;font-weight:600;font-size:var(--t-sm);cursor:pointer}
+.pg-filter label:has(input:checked){border-color:var(--ink);background:var(--sel)}
+.pg-filter input{width:1rem;height:1rem;margin:0;accent-color:var(--accent)}
+.pg-key{margin:.2rem 0 .4rem;font-size:var(--t-sm);color:var(--muted)}
+.pg-key b{color:var(--ink)}
+.pg-sw{display:inline-block;width:1.5em;height:.75em;margin:0 .25em 0 .45em;border:1px solid var(--muted);border-radius:2px;vertical-align:-.05em;background:var(--face);forced-color-adjust:none}
+.pg-print{display:none}
+.pg-scroll{overflow-x:auto;margin:.3rem 0 .4rem}
+.pg-t{width:100%;min-width:44rem;table-layout:fixed;border-collapse:collapse;font-size:var(--t-sm);font-variant-numeric:tabular-nums}
+.pg-one .pg-t{min-width:0}
+.pg-t .pg-cn{width:10rem}
+.pg-one .pg-t .pg-cn{width:6rem}
+.pg-t th,.pg-t td{padding:.35rem .5rem;border-bottom:1px solid var(--rule);text-align:left;vertical-align:top;background:var(--face)}
+.pg-t thead th{vertical-align:bottom}
+.pg-t thead tr:last-child th{position:relative}
+.pg-t thead tr:first-child th{text-align:center;border-bottom:0}
+.pg-t thead th.pg-name{text-align:left;border-bottom:1px solid var(--rule)}
+.pg-t .pg-g{border-left:1px solid var(--rule)}
+.pg-st{display:block;font-weight:400;font-size:var(--t-xs);color:var(--muted)}
+.pg-sc{position:relative;height:1.2rem;margin-top:.15rem;font-size:var(--t-xs);font-weight:650;color:var(--muted)}
+.pg-sc span{position:absolute;top:0;bottom:0;overflow:hidden;white-space:nowrap;text-align:center;border-left:1px solid var(--muted)}
+.pg-sc span:first-child{border-left:0}
+.pg-rh{font-weight:650;overflow-wrap:anywhere}
+.pg-c{cursor:pointer}
+.pg-c:focus-visible{outline:3px solid var(--focus);outline-offset:-3px}
+.pg-c:hover .pg-x{text-decoration:underline;text-underline-offset:2px}
+/* the open cell: a ring in the ink inside its edge (3:1 and more in both themes) as well as the selection tint */
+.pg-c[aria-expanded="true"]{background:var(--sel);box-shadow:inset 0 0 0 2px var(--ink)}
+.pg-vh{display:inline-block;width:1px;height:1px;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+/* a bar is one box: the fill (its width --pg-w, its shade by data-s) and up to three marks (--pg-m1 to --pg-m3, each an ink
+   line between two lines of the card's surface, so it shows on every shade and on the empty track) are background layers */
+.pg-bar{--pg-img:none;--pg-tk:linear-gradient(90deg,var(--face) 0 1px,var(--ink) 1px 2px,var(--face) 2px 3px);
+  height:.75rem;margin:.3rem 0;border:1px solid var(--muted);border-radius:3px;background-color:var(--face);
+  background-image:var(--pg-tk),var(--pg-tk),var(--pg-tk),var(--pg-img);background-repeat:no-repeat;
+  background-size:3px 100%,3px 100%,3px 100%,var(--pg-w,0%) 100%;
+  background-position:var(--pg-m1,-9px) 0,var(--pg-m2,-9px) 0,var(--pg-m3,-9px) 0,0 0;forced-color-adjust:none}
+.pg-bar[data-s="1"],.pg-sw[data-s="1"]{--pg-img:linear-gradient(var(--pg-1),var(--pg-1))}
+.pg-bar[data-s="2"],.pg-sw[data-s="2"]{--pg-img:linear-gradient(var(--pg-2),var(--pg-2))}
+.pg-bar[data-s="3"],.pg-sw[data-s="3"]{--pg-img:linear-gradient(var(--pg-3),var(--pg-3))}
+.pg-bar[data-s="4"],.pg-sw[data-s="4"]{--pg-img:linear-gradient(var(--pg-4),var(--pg-4))}
+.pg-bar[data-s="5"],.pg-sw[data-s="5"]{--pg-img:linear-gradient(var(--pg-5),var(--pg-5))}
+/* not measured: a hatch in the muted ink, apart from every shade by pattern, and always beside the words */
+.pg-bar[data-s="0"],.pg-sw[data-s="0"]{--pg-img:repeating-linear-gradient(45deg,var(--muted) 0 1.5px,transparent 1.5px 4.5px)}
+.pg-sw{background-image:var(--pg-img)}
+.pg-x{display:block;font-size:var(--t-xs);line-height:1.4}
+.pg-lab,.pg-csc{display:none}
+.pg-panel{margin:.6rem 0 0;padding:.7rem .9rem;border:1px solid var(--rule);border-left:4px solid var(--accent);border-radius:6px;background:var(--face)}
+.pg-panel[hidden]{display:none}
+.pg-panel ol{margin:.3rem 0 .5rem;padding-left:1.3rem}
+.pg-panel li{margin:.35rem 0;overflow-wrap:anywhere}
+.pg-why{display:block;font-size:var(--t-sm);color:var(--muted)}
+@media (max-width:40rem){
+  .pg-one .pg-t,.pg-one .pg-t tbody,.pg-one .pg-t tr,.pg-one .pg-t td,.pg-one .pg-t tbody th{display:block;width:auto}
+  .pg-one .pg-t thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  .pg-one .pg-t colgroup{display:none}
+  .pg-one .pg-t td{border-bottom:1px solid var(--rule)}
+  .pg-one .pg-lab{display:block;font-weight:650}
+  .pg-one .pg-csc{display:block}
+}
+@media (forced-colors:active){
+  .pg-c[aria-expanded="true"]:not(:focus-visible){outline:2px solid Highlight;outline-offset:-2px}
+  .pg-bar,.pg-sw{--face:Canvas;--ink:CanvasText;--muted:CanvasText;--pg-1:CanvasText;--pg-2:CanvasText;--pg-3:CanvasText;--pg-4:CanvasText;--pg-5:CanvasText;border-color:CanvasText;background-color:Canvas}
+}
 footer.foot{margin-top:1.6rem;padding-top:.8rem;border-top:1px solid var(--rule);font-size:var(--t-sm);color:var(--muted)}
 #app{display:none}
 .js #app{display:block}
@@ -186,6 +257,36 @@ footer.foot{margin-top:1.6rem;padding-top:.8rem;border-top:1px solid var(--rule)
   .cv-sum .go{display:inline;min-height:0}
   .cv-t tr,.cv-sum li{break-inside:avoid}
   @page cvwide{size:landscape;margin:10mm}
+  /* the progress grid on paper: light shades whatever the theme, black ink, a bar line and a text line a row, so a
+     class of 30 with the legend fits one landscape page; the filter prints as the line that names its choice */
+  :root,:root:not([data-theme="light"]),:root[data-theme]{--pg-1:#7F8E9E;--pg-2:#637281;--pg-3:#495766;--pg-4:#303D4B;--pg-5:#192532}
+  .pg-filter,.pg-panel,.pg-how{display:none!important}
+  .pg,.pg-key,.pg-key b,.pg-t th,.pg-t td,.pg-st,.pg-sc{color:#000}
+  .pg{margin:0}
+  .pg-print{display:block;margin:0 0 .4mm;font-size:6.5pt;line-height:1.2}
+  .pg-key{margin:0 0 .8mm;font-size:6pt;line-height:1.2}
+  .pg-sw{border-color:#333;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+  .pg-scroll{overflow:visible;margin:0}
+  .pg-t{min-width:0;font-size:7pt;line-height:1.05}
+  .pg-t .pg-cn{width:15%}
+  .pg-t th,.pg-t td{padding:.2mm 1.2mm;border-bottom:.5pt solid #777;background:none}
+  .pg-t .pg-g{border-left:.5pt solid #777}
+  .pg-t thead{display:table-header-group}
+  .pg-t tbody tr{break-inside:avoid}
+  .pg-rh{white-space:nowrap;overflow:hidden}
+  /* a long name ends in an ellipsis; a repeated name's suffix " (2)" stays whole after it */
+  .pg-rn{display:flex}
+  .pg-nm{min-width:0;overflow:hidden;text-overflow:ellipsis}
+  .pg-tw{flex:none;white-space:pre}
+  .pg-st{display:inline;margin-left:.3em;font-size:6pt}
+  .pg-sc{height:2.4mm;margin-top:.2mm;font-size:6pt}
+  .pg-sc span{border-left-color:#333}
+  .pg-bar{--face:#fff;--ink:#000;--muted:#333;height:1.4mm;margin:.15mm 0 .25mm;border:.5pt solid #333;border-radius:1px;--pg-tk:linear-gradient(90deg,#fff 0 .75pt,#000 .75pt 1.5pt,#fff 1.5pt 2.25pt);background-size:2.25pt 100%,2.25pt 100%,2.25pt 100%,var(--pg-w,0%) 100%;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+  .pg-bar[data-s="0"],.pg-sw[data-s="0"]{--pg-img:repeating-linear-gradient(45deg,#333 0 .5pt,transparent .5pt 1.6pt)}
+  .pg-x{margin-bottom:-.4mm;padding-bottom:.4mm;font-size:6pt;line-height:1.05;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .pg-c:focus-visible,.pg-c[aria-expanded="true"]{background:none;box-shadow:none;outline:0}
+  /* the page's bottom padding would open a blank upright page after a landscape class print (Phase 3, section 7) */
+  :root[data-print="class"] .wrap{padding-bottom:0}
 }
 </style>
 </head>
@@ -219,6 +320,7 @@ footer.foot{margin-top:1.6rem;padding-top:.8rem;border-top:1px solid var(--rule)
 
   <section class="card" id="tools" aria-labelledby="h-tools">
     <h2 id="h-tools">By tool</h2>
+    <div id="pg-own"></div>
     <div id="tools-body"></div>
     <p class="note scope">These counts follow questions and checks with a right answer. Each tool’s own page also counts labs, reflections, and second-day reviews, so its numbers can differ.</p>
   </section>
@@ -950,6 +1052,8 @@ footer.foot{margin-top:1.6rem;padding-top:.8rem;border-top:1px solid var(--rule)
       var dg = function (g) { return M[g] || ''; };
       drawCode();
       drawTools($('tools-body'), dg, true, function (g) { return W[g] || []; }, 1);
+      /* the own row's progress grid redraws once it is built (the boot builds it in a task of its own) */
+      if (PG_G['pg-own']) pgOwn();
       drawAgain($('again-body'), dg, true, 3);
       [].forEach.call(doc.querySelectorAll('details[data-keep]'), function (d) { if (open[d.getAttribute('data-keep')]) d.open = true; });
       if (fk && !doc.contains(f)) { var again = doc.querySelector('#tools-body [data-g="' + fk.getAttribute('data-g') + '"] summary'); if (again) again.focus(); }
@@ -1025,6 +1129,7 @@ footer.foot{margin-top:1.6rem;padding-top:.8rem;border-top:1px solid var(--rule)
       tell(say, lines);
       var body = $('look-body'), dg = function (g) { return LOOKED[g] || ''; };
       body.textContent = '';
+      pgLook(add(body, el('div')).lastChild);
       drawTools(add(body, el('div')).lastChild, dg, false, function (g) { return LOOKED_W[g] || []; }, r.detail || 1);
       if (held) add(body, el('p', 'note', plural(held, 'result', 'results') + ' for a tool this page learns about in a later update.'));
       add(body, el('h4', null, 'Worth another look'));
@@ -1670,6 +1775,398 @@ footer.foot{margin-top:1.6rem;padding-top:.8rem;border-top:1px solid var(--rule)
         get: function (p) { return p.m.n ? Math.floor(p.m.sum / p.m.n + 0.5) : -1; },
         text: function (p) { return p.m.n ? Math.floor(p.m.sum / p.m.n + 0.5) + ' (' + p.m.n + ')' : p.m.re ? 'to retry' : 'not measured'; }});
     });
+    /* ---- Progress grid (Phase 5): learners down the side, the three stages of learning across the top. Each cell is a
+       bar whose length is the share of items right and whose shade is the mean mastery of the right, measured items; its
+       text states both. The grid reads marks and mastery values, keeps its state in memory, and writes nothing to storage ---- */
+    var PG_COLS = [
+      {id: 'dl', name: 'Defense Ladder', types: {dl: 1}},
+      {id: 'ld', name: 'Lockdown Drills', types: {drill: 1}},
+      {id: 'nd', name: 'Net Drills', types: {cli: 1, audit: 1, tickets: 1}},
+      {id: 'lr', name: 'Lockdown Range', types: {range: 1}}
+    ];
+    /* the heading row above the columns: a stage and the columns it spans */
+    var PG_HEADS = [['Defense Ladder', 'Knowledge', 1], ['Drills', 'Interacting', 2], ['Lockdown Range', 'Complete hands-on', 1]];
+    /* each bar's scale: its parts in course order, each [full name, short label] */
+    var PG_PARTS = {
+      dl: [['Freshman', 'Fr'], ['Sophomore', 'So'], ['Junior', 'Jr'], ['Senior', 'Sr']],
+      ld: [['Doorman', 'L1'], ['Watchman', 'L2'], ['Hunter', 'L3']],
+      nd: [['Sophomore', 'So'], ['Junior', 'Jr'], ['Senior', 'Sr'], ['Trouble Tickets', 'TT']],
+      lr: [['Recruit', 'L1'], ['Operator', 'L2'], ['Captain', 'L3']]
+    };
+    var PG_GRADE = {freshman: 0, sophomore: 1, junior: 2, senior: 3}, PG_NET = {Sophomore: 0, Junior: 1, Senior: 2};
+    var PG_FILTERS = [['all', 'All'], ['windows', 'Windows'], ['unix', 'Unix-like'], ['cisco', 'Cisco']], PG_BIT = {windows: 1, unix: 2, cisco: 4};
+    /* the five shades: a mean under 50 is step 1, 50 to 64 step 2, 65 to 79 step 3, 80 to 89 step 4, 90 to 100 step 5 */
+    var PG_STEPS = [50, 65, 80, 90], PG_BINS = ['under 50', '50 to 64', '65 to 79', '80 to 89', '90 to 100'];
+    var PG_WEAK = 8, PG_SLICE = 12, PG_ROWS = 10, PG = null, PG_G = {};
+    /* the part of its bar an item sits in. An item whose group names no known grade or level sits in the last part */
+    function pgPart(s, r) {
+      var x = s.grp[r[3]] || {}, last = PG_PARTS[s.pgc.id].length - 1, v;
+      if (s.type === 'dl') v = PG_GRADE[x.grade];
+      else if (s.type === 'drill') v = r[3] === 'L0' ? 0 : r[3] === 'L1' ? 1 : r[3] === 'L2' || r[3] === 'imp' ? 2 : null;
+      else if (s.type === 'range') v = x.level >= 1 && x.level <= 3 ? x.level - 1 : null;
+      else if (s.type === 'tickets') v = 3;
+      else v = PG_NET[x.grade];
+      return v == null ? last : v;
+    }
+    /* the systems an item belongs to, as bits: its row flag sys, else its group's sys, else its tool's sys (Phase 4, 7.1).
+       Every system, no system, or a value this page does not know: all three bits */
+    function pgMask(s, r) {
+      var m = 0;
+      pgSys(s, r).forEach(function (z) { m |= PG_BIT[z]; });
+      return m || 7;
+    }
+    /* once per page: each counted slot's column, part, and systems (retired slots and Range Level 4 are left out, as the
+       table leaves them out), the items each view keeps (by slot id, for mastery()'s pick), and the scale an empty
+       record gives, for the heading marks */
+    function pgPrep() {
+      if (PG) return PG;
+      PG = {segs: []};
+      cvPage().forEach(function (s) {
+        var c = -1, part = [], mask = [], inv = [{}, {}, {}, {}], i, f, r, p;
+        PG_COLS.forEach(function (k, j) { if (k.types[s.type]) c = j; });
+        if (c < 0) return;
+        s.pgc = PG_COLS[c];
+        for (i = 0; i < s.slots.length; i++) {
+          r = s.slots[i]; p = retired(r) || !core(s, r) ? -1 : pgPart(s, r); part.push(p); mask.push(pgMask(s, r));
+          if (p >= 0) for (f = 0; f < 4; f++) if (!f || mask[i] & (1 << (f - 1))) inv[f][r[0]] = 1;
+        }
+        PG.segs.push({s: s, c: c, part: part, mask: mask, pick: inv.map(function (o) { return function (r) { return has.call(o, r[0]); }; })});
+      });
+      PG.scale = pgTally({dg: function () { return ''; }, hw: function () { return []; }, live: false});
+      return PG;
+    }
+    /* one learner's bars under every filter at once: T[filter][column] = {t: items counted, r: right, n: right and
+       measured, sum: their ratings, re: to retry and measured, un: right and not measured, pt: items per part}. The
+       counts come from one pass over the slots; n, sum, and re come from Phase 4's mastery() over the same items (core, in
+       the view), so the shade always follows the Mastery column's rule */
+    function pgTally(row) {
+      var T = [], f, c;
+      for (f = 0; f < 4; f++) { T.push([]); for (c = 0; c < 4; c++) T[f].push({t: 0, r: 0, n: 0, sum: 0, re: 0, un: 0, pt: [0, 0, 0, 0]}); }
+      PG.segs.forEach(function (q) {
+        var s = q.s, dg = row.dg(s.g) || '', hw = row.hw(s.g) || [], use = used(s, dg, row.live), i, r, p, d, o, m, x;
+        for (i = 0; i < s.slots.length; i++) {
+          p = q.part[i];
+          if (p < 0) continue;
+          r = s.slots[i];
+          if (use && r[4] && r[4].only && !use[r[4].only]) continue;
+          d = at(dg, i); m = q.mask[i];
+          for (f = 0; f < 4; f++) {
+            if (f && !(m & (1 << (f - 1)))) continue;
+            o = T[f][q.c]; o.t++; o.pt[p]++;
+            if (d === '2') o.r++;
+          }
+        }
+        if (dg) for (f = 0; f < 4; f++) { x = mastery(s, dg, hw, use, q.pick[f]); o = T[f][q.c]; o.n += x.n; o.sum += x.sum; o.re += x.re; }
+      });
+      T.forEach(function (a) { a.forEach(function (o) { o.un = o.r - o.n; }); });
+      return T;
+    }
+    function pgMean(o) { return o.n ? Math.floor(o.sum / o.n + 0.5) : null; }
+    /* the shade: 1 to 5 by the mean, 0 for right items that are not measured, null for an empty bar */
+    function pgStep(o) { var m = pgMean(o), k = 1; if (!o.r) return null; if (m == null) return 0; PG_STEPS.forEach(function (x) { if (m >= x) k++; }); return k; }
+    /* where each part ends, as a share of the bar: the marks */
+    function pgEnds(o) { var a = 0, out = []; o.pt.forEach(function (n) { a += n; out.push(o.t ? a / o.t : 0); }); return out; }
+    /* a cell's words: [the share in words, the mastery in words, the rest for a screen reader] */
+    function pgWords(o, sys) {
+      var m = pgMean(o);
+      if (!o.t) return ['zero items for ' + sys, '', ''];
+      return [o.r + ' of ' + o.t + ' right', !o.r ? '' : m == null ? 'mastery not measured' : 'mastery ' + m,
+        !o.r || m == null ? '' : ' of 100' + (o.un ? ', measured on ' + o.n + ' of ' + o.r : '')];
+    }
+    function pgFacts(d, v, detail) {
+      var x = parts(d, v), t;
+      if (!x) return d === '2' ? 'Right; mastery not measured.' : 'To retry; mastery not measured.';
+      if (!x.right) return 'To retry after ' + N_TRIES[Math.min(x.tries, 3) - 1] + ', with ' + N_HELP[x.help] + '.';
+      t = detail === 3 ? 'time left out of this code' : detail === 2 && x.time === 1 ? 'longer than the expected time' : N_TIME[x.time];
+      return (x.accuracy + x.hints + x.repetition + x.pace) + ' of 100: ' + (x.first ? 'right first time' : 'right on a later attempt') + ', ' + N_HELP[x.help] + ', ' + N_AGAIN[x.again] + ', and ' + t + '.';
+    }
+    function pgNext(d, x) {
+      if (d !== '2') return 'Next: try it again.';
+      return x.again < 2 ? 'Next: get it right again on a later visit, with zero hints, for 10 more.' : 'Repetition is full here, so the next gain is on another item.';
+    }
+    function pgSysName(f) { return f ? (D.sysNames && D.sysNames[PG_FILTERS[f][0]]) || PG_FILTERS[f][1] : 'all systems'; }
+
+    /* ---- drawing ---- */
+    function pgScale(k, ends, cls) {
+      var box = el('div', cls), a = 0;
+      box.setAttribute('aria-hidden', 'true');
+      ends.forEach(function (e, p) {
+        var sp;
+        if (e <= a) return;
+        sp = el('span', null, PG_PARTS[k.id][p][1]);
+        sp.title = PG_PARTS[k.id][p][0];
+        sp.style.left = (a * 100).toFixed(2) + '%'; sp.style.width = ((e - a) * 100).toFixed(2) + '%';
+        add(box, sp); a = e;
+      });
+      return box;
+    }
+    function pgMarksSay(k, ends) {
+      var a = 0, names = [];
+      ends.forEach(function (e, p) { if (e > a) names.push(PG_PARTS[k.id][p][0]); a = e; });
+      return names.length ? ' Marks: ' + and(names) + '.' : '';
+    }
+    function pgHead(G) {
+      var head = el('thead'), a = el('tr'), b = el('tr'), th;
+      a.setAttribute('role', 'row'); b.setAttribute('role', 'row');
+      th = el('th', 'pg-name', 'Learner'); th.rowSpan = 2; th.setAttribute('role', 'columnheader'); add(a, th);
+      PG_HEADS.forEach(function (h) {
+        th = add(el('th', 'pg-g'), h[0], el('span', 'pg-st', '(' + h[1] + ')'));
+        th.colSpan = h[2]; th.setAttribute('role', 'columnheader'); add(a, th);
+      });
+      PG_COLS.forEach(function (k, c) {
+        th = el('th', c === 0 || c === 1 || c === 3 ? 'pg-g' : null); th.setAttribute('role', 'columnheader');
+        add(th, c === 1 || c === 2 ? el('span', null, k.name) : el('span', 'pg-vh', k.name), el('span', 'pg-vh pg-ms'), el('div', 'pg-sc'));
+        add(b, th);
+      });
+      return add(head, a, b);
+    }
+    function pgCell(G, i, c) {
+      var td = el('td', 'pg-c' + (c === 0 || c === 1 || c === 3 ? ' pg-g' : '')), k = PG_COLS[c], bar = el('div', 'pg-bar'), x = el('span', 'pg-x');
+      td.setAttribute('role', 'gridcell'); td.tabIndex = -1;
+      td.setAttribute('data-r', i); td.setAttribute('data-c', c);
+      td.setAttribute('aria-controls', G.key + '-panel'); td.setAttribute('aria-expanded', 'false');
+      /* the cell's name says it all in words (aria-label); the bar and the words on screen are hidden from screen readers */
+      bar.setAttribute('aria-hidden', 'true'); x.setAttribute('aria-hidden', 'true');
+      /* the parts a repaint changes, kept on the cell so a repaint of 200 rows looks nothing up */
+      td.pgr = {bar: bar, x: x, k: k};
+      if (G.one) { add(td, el('span', 'pg-lab', k.name), td.pgr.sc = pgScale(k, [], 'pg-sc pg-csc')); td.firstChild.setAttribute('aria-hidden', 'true'); }
+      return add(td, bar, x);
+    }
+    /* one bar is one element: its fill and its marks are layers of its background, placed by custom properties */
+    function pgPaintCell(G, td, row, c) {
+      var o = row.T[G.f][c], w = pgWords(o, pgSysName(G.f)), R = td.pgr, st = R.bar.style, s = pgStep(o), ends = pgEnds(o), j, sc;
+      R.o = o;
+      st.setProperty('--pg-w', (o.t ? Math.floor(o.r * 1000 / o.t + 0.5) / 10 : 0) + '%');
+      if (s == null) R.bar.removeAttribute('data-s'); else R.bar.setAttribute('data-s', s);
+      /* a mark where a part with items ends inside the bar; a mark not in use sits outside the bar's box */
+      for (j = 0; j < 3; j++) st.setProperty('--pg-m' + (j + 1), o.t && ends[j] > (j ? ends[j - 1] : 0) && ends[j] < 1 ? 'calc(' + (ends[j] * 100).toFixed(2) + '% - 1.5px)' : '-9px');
+      R.x.textContent = w[0] + (w[1] ? ' · ' + w[1] : '');
+      td.setAttribute('aria-label', R.k.name + ': ' + w[0] + (w[1] ? ', ' + w[1] : '') + w[2] + '.');
+      if (G.one) { sc = pgScale(PG_COLS[c], ends, 'pg-sc pg-csc'); R.sc.parentNode.replaceChild(sc, R.sc); R.sc = sc; }
+    }
+    function pgPaintHead(G) {
+      var ths = G.table.tHead.rows[1].cells;
+      PG_COLS.forEach(function (k, c) {
+        var o = PG.scale[G.f][c], ends = pgEnds(o), sc = ths[c].querySelector('.pg-sc');
+        sc.parentNode.replaceChild(pgScale(k, ends, 'pg-sc'), sc);
+        ths[c].querySelector('.pg-ms').textContent = pgMarksSay(k, ends);
+      });
+      G.now.textContent = 'Showing items for ' + (G.f ? pgSysName(G.f) + ', with the items that cover every system.' : 'all systems.');
+    }
+    /* the row's label: a repeated name's suffix (Phase 3's " (2)") in a span of its own, so a long name that print cuts
+       with an ellipsis keeps the suffix in sight */
+    function pgRow(G, row, i) {
+      var tr = el('tr'), th = el('th', 'pg-rh'), tw = / \(\d+\)$/.exec(row.label), c;
+      add(th, add(el('span', 'pg-rn'), el('span', 'pg-nm', tw ? row.label.slice(0, tw.index) : row.label), tw ? el('span', 'pg-tw', tw[0]) : null));
+      tr.setAttribute('role', 'row'); th.setAttribute('role', 'rowheader'); th.scope = 'row';
+      add(tr, th);
+      for (c = 0; c < 4; c++) { add(tr, pgCell(G, i, c)); pgPaintCell(G, tr.lastChild, row, c); }
+      row.tr = tr;
+      return tr;
+    }
+    /* a new filter: the heading at once, then the placed rows PG_ROWS at a time in slices of PG_SLICE ms, as pgFill places
+       them; the open panel follows at the end. A newer filter takes over from one at work */
+    function pgPaint(G) {
+      var run = ++G.paint, i = 0;
+      pgPaintHead(G);
+      G.table.setAttribute('aria-busy', 'true');
+      (function step() {
+        var t0 = Date.now(), j, c, row;
+        if (run !== G.paint) return;
+        do {
+          for (j = 0; j < PG_ROWS && i < G.placed; j++, i++) { row = G.rows[i]; for (c = 0; c < 4; c++) pgPaintCell(G, row.tr.cells[c + 1], row, c); }
+          void G.table.offsetHeight;
+        } while (i < G.placed && Date.now() - t0 < PG_SLICE);
+        if (i < G.placed) { setTimeout(step, 0); return; }
+        if (G.placed === G.rows.length) G.table.removeAttribute('aria-busy');
+        if (G.open) pgOpen(G, G.open[0], G.open[1], true);
+      })();
+    }
+    function pgKey() {
+      var p = el('p', 'pg-key');
+      add(p, el('b', null, 'Length'), ': the share of items right. ', el('b', null, 'Shade'), ': the mean mastery of the right, measured items:');
+      PG_BINS.forEach(function (t, j) { var sw = el('span', 'pg-sw'); sw.setAttribute('data-s', j + 1); sw.setAttribute('aria-hidden', 'true'); add(p, sw, t + (j < 4 ? ',' : ', and')); });
+      var sw0 = el('span', 'pg-sw'); sw0.setAttribute('data-s', 0); sw0.setAttribute('aria-hidden', 'true');
+      add(p, sw0, 'not measured. ', el('b', null, 'Marks'), ': Defense Ladder by grade (Fr Freshman, So Sophomore, Jr Junior, and Sr Senior); Lockdown Drills by level (L1 Doorman, L2 Watchman, and L3 Hunter, which also holds Who is the imposter); Net Drills by grade (So, Jr, and Sr), then TT Trouble Tickets; Lockdown Range by level (L1 Recruit, L2 Operator, and L3 Captain, with Level 4 left out as extra credit). A bar that reaches a mark has as many items right as the parts before that mark hold.');
+      return p;
+    }
+    /* a grid: host is emptied and filled. o = {lvl (its heading level), one (a single row), name (the table's accessible
+       name, distinct for each of the three grids), intro, rows: [{label, dg(g), hw(g), live, detail, who}]} */
+    function pgGrid(host, key, o) {
+      var G = {key: key, f: 0, lvl: o.lvl, one: !!o.one, rows: o.rows, open: null, at: [0, 0], placed: 0, run: 0, paint: 0}, fs, wrap, cg, i, panel;
+      pgPrep();
+      host.textContent = '';
+      G.box = add(el('div', 'pg' + (G.one ? ' pg-one' : '')), el('h' + o.lvl, null, 'Progress grid'), el('p', 'note pg-how', o.intro));
+      G.box.id = key;
+      fs = el('fieldset', 'pg-filter');
+      add(fs, el('legend', null, 'Show items for'));
+      PG_FILTERS.forEach(function (x, f) {
+        var lab = el('label'), inp = el('input'), t = el('span', f ? 't4t-chip' : null, f ? pgSysName(f) : x[1]);
+        inp.type = 'radio'; inp.name = key + '-sys'; inp.value = x[0]; inp.checked = !f;
+        if (f) t.setAttribute('data-t4t-sys', x[0]);
+        inp.addEventListener('change', function () { if (inp.checked) { G.f = f; pgPaint(G); } });
+        add(fs, add(lab, inp, t));
+      });
+      G.now = el('p', 'pg-print');
+      add(G.box, fs, G.now, pgKey(), el('p', 'note pg-how', 'Arrow keys move between cells; Enter or Space opens one. Each system’s view keeps the items that cover every system.'));
+      G.table = el('table', 'pg-t');
+      G.table.setAttribute('role', 'grid');
+      G.table.setAttribute('aria-label', o.name);
+      cg = el('colgroup'); add(cg, el('col', 'pg-cn')); for (i = 0; i < 4; i++) add(cg, el('col'));
+      add(G.table, cg, pgHead(G), el('tbody'));
+      G.table.tBodies[0].setAttribute('role', 'rowgroup'); G.table.tHead.setAttribute('role', 'rowgroup');
+      wrap = add(el('div', 'pg-scroll'), G.table);
+      panel = el('section', 'pg-panel'); panel.id = key + '-panel'; panel.hidden = true; panel.tabIndex = -1;
+      panel.setAttribute('aria-labelledby', key + '-ph');
+      G.panel = panel;
+      add(G.box, wrap, panel);
+      add(host, G.box);
+      pgPaintHead(G);
+      G.table.addEventListener('click', function (e) { var td = e.target.closest && e.target.closest('td.pg-c'); if (td) { pgFocus(G, +td.getAttribute('data-r'), +td.getAttribute('data-c')); pgOpen(G, +td.getAttribute('data-r'), +td.getAttribute('data-c')); } });
+      G.table.addEventListener('keydown', function (e) { pgNav(G, e); });
+      panel.addEventListener('keydown', function (e) { if (e.key === 'Escape') { e.preventDefault(); pgClose(G, true); } });
+      PG_G[key] = G;
+      return G;
+    }
+    /* rows CV-style: tally and place ten at a time in slices of PG_SLICE ms, each slice a task of its own */
+    function pgFill(G, done) {
+      var run = ++G.run, tb = G.table.tBodies[0], i = 0;
+      G.table.setAttribute('aria-busy', 'true');
+      (function step() {
+        var t0 = Date.now(), j;
+        if (run !== G.run) return;
+        do {
+          for (j = 0; j < PG_ROWS && i < G.rows.length; j++, i++) {
+            G.rows[i].T = G.rows[i].T || pgTally(G.rows[i]);
+            tb.appendChild(pgRow(G, G.rows[i], i));
+            if (i === 0) tb.rows[0].cells[1].tabIndex = 0;
+          }
+          G.placed = i;
+          void tb.offsetHeight;
+        } while (i < G.rows.length && Date.now() - t0 < PG_SLICE);
+        if (i < G.rows.length) { setTimeout(step, 0); return; }
+        G.table.removeAttribute('aria-busy');
+        if (done) done();
+      })();
+    }
+    function pgTd(G, r, c) { var tr = G.table.tBodies[0].rows[r]; return tr ? tr.cells[c + 1] : null; }
+    function pgFocus(G, r, c) {
+      var old = pgTd(G, G.at[0], G.at[1]), td = pgTd(G, r, c);
+      if (!td) return;
+      if (old) old.tabIndex = -1;
+      td.tabIndex = 0; G.at = [r, c];
+      td.focus();
+    }
+    /* the grid pattern: one tab stop; arrows, Home, End, Page Up, and Page Down move; Enter or Space opens the cell */
+    function pgNav(G, e) {
+      var td = e.target.closest && e.target.closest('td.pg-c'), r, c, n = G.placed, k = e.key;
+      if (!td) return;
+      r = +td.getAttribute('data-r'); c = +td.getAttribute('data-c');
+      if (k === 'Enter' || k === ' ' || k === 'Spacebar') { e.preventDefault(); pgOpen(G, r, c); return; }
+      if (k === 'ArrowRight') c = Math.min(3, c + 1); else if (k === 'ArrowLeft') c = Math.max(0, c - 1);
+      else if (k === 'ArrowDown') r = Math.min(n - 1, r + 1); else if (k === 'ArrowUp') r = Math.max(0, r - 1);
+      else if (k === 'PageDown') r = Math.min(n - 1, r + 10); else if (k === 'PageUp') r = Math.max(0, r - 10);
+      else if (k === 'Home') { c = 0; if (e.ctrlKey) r = 0; } else if (k === 'End') { c = 3; if (e.ctrlKey) r = n - 1; }
+      else return;
+      e.preventDefault();
+      pgFocus(G, r, c);
+    }
+    function pgClose(G, back) {
+      var td = G.open && pgTd(G, G.open[0], G.open[1]);
+      G.panel.hidden = true; G.panel.textContent = ''; G.open = null;
+      if (td) { td.setAttribute('aria-expanded', 'false'); if (back) td.focus(); }
+    }
+    /* a cell's weakest items: to retry first (measured by most tries, then the rest), then the right, measured items from the
+       lowest rating; ties keep course order (part, then tool, then item). Also the first untouched item, for an empty list */
+    function pgWeak(G, row, c) {
+      var out = [], first = null;
+      PG.segs.forEach(function (q, k) {
+        if (q.c !== c) return;
+        var s = q.s, dg = row.dg(s.g) || '', hw = row.hw(s.g) || [], use = used(s, dg, row.live), i, r, d, x, o;
+        for (i = 0; i < s.slots.length; i++) {
+          if (q.part[i] < 0 || (G.f && !(q.mask[i] & (1 << (G.f - 1))))) continue;
+          r = s.slots[i];
+          if (use && r[4] && r[4].only && !use[r[4].only]) continue;
+          d = at(dg, i);
+          o = {s: s, r: r, d: d, v: hw[i] || 0, p: q.part[i], k: k, i: i};
+          if (d === '0') { if (!first || o.p < first.p || (o.p === first.p && (k < first.k || (k === first.k && i < first.i)))) first = o; continue; }
+          x = o.x = parts(d, o.v);
+          if (d === '1') { o.g = x ? 0 : 1; o.w = x ? -x.tries : 0; out.push(o); }
+          else if (x) { o.g = 2; o.w = x.accuracy + x.hints + x.repetition + x.pace; out.push(o); }
+        }
+      });
+      out.sort(function (a, b) { return a.g - b.g || a.w - b.w || a.p - b.p || a.k - b.k || a.i - b.i; });
+      return {list: out, first: first};
+    }
+    /* an item's systems by the rule of pgMask, as names of Phase 2's systems (windows, unix, cisco) */
+    function pgSys(s, r) {
+      var x = s.grp[r[3]] || {}, y = r[4] && r[4].sys != null ? r[4].sys : x.sys != null ? x.sys : s.sys;
+      return (Array.isArray(y) ? y : [y]).filter(function (z) { return has.call(PG_BIT, z); });
+    }
+    function pgLine(o, c, detail) {
+      var s = o.s, r = o.r, w = place(s, r), li = el('li'), lab = s.type === 'dl' ? cut(r[2] || '', 100) : r[2] || '', u = r[4] && r[4].u && s.type === 'dl' ? s.grp[r[4].u] : null, why;
+      add(li, c ? s.name + ': ' : null, w.own || !lab ? null : lab + ' ', link(w.rel, w.text, 'go'));
+      if (r[4] && r[4].core) add(li, el('span', 'tag', 'Core skill'));
+      /* the item's own system, as Phase 2's chip with its name: one chip a system, none for an item of every system */
+      pgSys(s, r).forEach(function (y) { var ch = sysChip(y, true); if (ch) add(li, ' ', ch); });
+      why = el('span', 'pg-why', pgFacts(o.d, o.v, detail) + ' ' + (o.x ? pgNext(o.d, o.x) : 'Next: try it again.'));
+      /* a Capstone task names the teaching unit it draws on (Phase 6, the slot flag u) */
+      if (u) add(why, ' Study first: ', link('../' + s.href + '#' + u.grade + '/' + u.id, 'Review: ' + u.name));
+      return add(li, why);
+    }
+    function pgStart(o, c) {
+      var w = place(o.s, o.r), lab = o.s.type === 'dl' ? cut(o.r[2] || '', 100) : o.r[2] || '';
+      return add(el('li'), c ? o.s.name + ': ' : null, w.own || !lab ? null : lab + ' ', link(w.rel, w.text, 'go'));
+    }
+    function pgOpen(G, ri, c, keep) {
+      var row = G.rows[ri], k = PG_COLS[c], o, wk, n, h, ol, td, close, say, view;
+      if (!row || !row.T) return;
+      if (G.open) { td = pgTd(G, G.open[0], G.open[1]); if (td) td.setAttribute('aria-expanded', 'false'); }
+      G.open = [ri, c];
+      td = pgTd(G, ri, c); td.setAttribute('aria-expanded', 'true');
+      o = row.T[G.f][c]; wk = pgWeak(G, row, c); n = wk.list.length;
+      view = G.f ? ' in the ' + pgSysName(G.f) + ' view' : '';
+      G.panel.textContent = '';
+      h = el('h' + (G.lvl + 1), null, 'Where to invest next: ' + k.name + (row.who ? ', ' + row.who : ''));
+      h.id = G.key + '-ph';
+      add(G.panel, h);
+      if (!o.t) say = 'This view holds zero ' + pgSysName(G.f) + ' items in ' + k.name + '.';
+      else if (n) say = (n > PG_WEAK ? 'The ' + PG_WEAK + ' weakest of ' + n + ' items worth a look' : plural(n, 'item', 'items') + ' worth a look') + view + ': items to retry first, then right items from the lowest mastery.';
+      else if (wk.first) say = 'Zero items here to retry and zero right items with a rating yet' + view + '. Start here next:';
+      else say = 'Every item here is right' + view + '. Their mastery reads not measured, so ratings to compare start with the next attempt at each item.';
+      add(G.panel, el('p', null, say));
+      if (n) { ol = el('ol'); wk.list.slice(0, PG_WEAK).forEach(function (x) { add(ol, pgLine(x, c, row.detail || 1)); }); add(G.panel, ol); }
+      else if (wk.first) { ol = el('ul'); add(ol, pgStart(wk.first, c)); add(G.panel, ol); }
+      close = el('button', 'btn sec', 'Close');
+      close.type = 'button';
+      close.addEventListener('click', function () { pgClose(G, true); });
+      add(G.panel, add(el('div', 'row'), close));
+      G.panel.hidden = false;
+      if (!keep) try { G.panel.focus(); } catch (e) { /* stays */ }
+    }
+
+    /* ---- the three places the grid shows ---- */
+    /* the class view: one row per learner, mounted in Phase 3's #cv-grid; an empty class empties it */
+    cvExtra.push(function (CV) {
+      var host = $('cv-grid'), G = PG_G['pg-class'];
+      if (G) { G.run++; G.paint++; }
+      if (!CV.learners.length) { host.textContent = ''; delete PG_G['pg-class']; return; }
+      G = pgGrid(host, 'pg-class', {lvl: 3, name: 'Progress grid: class', intro: 'Each learner’s share of items right in the three stages of learning, with the mean mastery as the shade. Select a cell for that learner’s weakest items in that stage.',
+        rows: CV.learners.map(function (p) { var m = (p.read && p.read.mastery) || {}; return {label: p.label, who: p.label, live: false, detail: (p.read && p.read.detail) || 1, dg: function (g) { return p.rec[g] || ''; }, hw: function (g) { return m[g] || []; }}; })});
+      setTimeout(function () { pgFill(G); }, 0);
+    });
+    /* this browser's own results: one row in the By tool card, kept across redraws with its filter and open panel */
+    function pgOwn() {
+      var G = PG_G['pg-own'], row = {label: 'You', who: '', live: true, detail: 1, dg: function (g) { return M[g] || ''; }, hw: function (g) { return W[g] || []; }};
+      if (!G) { G = pgGrid($('pg-own'), 'pg-own', {lvl: 3, one: true, name: 'Progress grid: your results', intro: 'Your share of items right in the three stages of learning, with your mean mastery as the shade. Select a cell for your weakest items in that stage.', rows: [row]}); pgFill(G); return; }
+      row.T = pgTally(row); row.tr = G.rows[0].tr; G.rows[0] = row;
+      pgPaint(G);
+    }
+    /* a looked-at code: one row inside "This code shows" */
+    function pgLook(host) {
+      var R = LOOKED_R, row = {label: 'This code', who: 'this code', live: false, detail: (R && R.detail) || 1, dg: function (g) { return LOOKED[g] || ''; }, hw: function (g) { return LOOKED_W[g] || []; }};
+      pgFill(pgGrid(host, 'pg-look', {lvl: 4, one: true, name: 'Progress grid: this code', intro: 'This code’s share of items right in the three stages of learning, with its mean mastery as the shade. Select a cell for its weakest items in that stage.', rows: [row]}));
+    }
     /* ---- Finish on this computer: a second tap within 5 seconds clears every Cyber tool's progress save ---- */
     var F = D.finish || {prefixes: ['t4t.done.', 't4t.mastery.'], clear: [], set: {}}, armed = null, clr = $('fin-clear'), fsay = $('fin-say');
     function disarm() { armed = null; clr.textContent = 'Clear Cyber progress on this browser'; clr.classList.remove('armed'); }
@@ -1745,6 +2242,8 @@ footer.foot{margin-top:1.6rem;padding-top:.8rem;border-top:1px solid var(--rule)
       var last = +(get(SEEN) || 0) || 0;
       if (LS && anyResults() && Date.now() - last >= VISIT_GAP && !sget(KEEP)) $('banner').hidden = false;
       seen();
+      /* the own row's progress grid in a task of its own, before the page reads as ready */
+      setTimeout(pgOwn, 0);
       setTimeout(function () {
         rangesLoad();
         if (SEGS.some(function (s) { return s.type === 'range' && Object.keys(RANGE[s.g] || {}).length; })) draw();
