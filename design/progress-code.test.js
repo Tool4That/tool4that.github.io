@@ -124,7 +124,8 @@ function randomSet() {
   for (const g in rec) if (rnd() < 0.85) how[g] = facts(rec[g], ['all', 'some', 'none'][Math.floor(rnd() * 3)]);
   return { rec, how };
 }
-// a learner part-way through today's course: cy1Sample gives the digits alone, sample adds mastery facts
+// a learner part-way through the course (its 12 segments as they stood before Phase 6's 62 Capstone slots; the lengths
+// in section 6 add them): cy1Sample gives the digits alone, sample adds mastery facts
 const SEG = { 1: 662, 2: 84, 3: 92, 4: 71, 5: 53, 6: 47, 7: 140, 8: 117, 9: 146, 10: 182, 11: 60, 12: 67 };
 function cy1Sample() {
   const rec = {};
@@ -528,8 +529,8 @@ const gam = v => { const s = v.toString(2); return Array(s.length - 1).fill(0).c
 }
 
 // 6. Lengths
-// The course model: the registry's shape, {g: {fam, runs: [{n, hint, grp}]}}: today's 12 segments (1,721 slots) with
-// `extra` Capstone slots appended to Defense Ladder. hint: the share of a run's items that offer hints or a shown answer.
+// The course model: the registry's shape, {g: {fam, runs: [{n, hint, grp}]}}: the 12 segments before Phase 6 (1,721 slots)
+// with `extra` Capstone slots appended to Defense Ladder (Phase 6 adds 62: 1,783 slots). hint: the share of a run's items that offer hints or a shown answer.
 function course(extra) {
   const Cs = {};
   // Defense Ladder: 164 quizzes (113 of one item, 51 unit quizzes; 580 items), 26 match, 38 spot, 17 order, 1 typein
@@ -689,8 +690,14 @@ function greedy(segs, d, digits, eps, seed, any) {
   }
   return { rec, how };
 }
-// the help classes with `extra` Capstone quiz items (no help) after Defense Ladder's
-const withCapstone = extra => HELP.segs.map(S => ({ g: S.g, cls: S.g === 1 ? S.cls.concat(Array(extra).fill(0)) : S.cls }));
+// the help classes of the slots before Phase 6 (SEG), then `extra` Capstone slots after Defense Ladder's: the page
+// data's own Capstone slots as far as it holds them (since Phase 6, 62), then quiz items with no help
+const withCapstone = extra => HELP.segs.map(S => {
+  const n = SEG[S.g] || S.cls.length;
+  if (S.g !== 1) return { g: S.g, cls: S.cls.slice(0, n) };
+  const cap = S.cls.slice(n, n + extra);
+  return { g: S.g, cls: S.cls.slice(0, n).concat(cap, Array(extra - cap.length).fill(0)) };
+});
 // a code built at detail level d whatever its length, with a placement section of `bits` bits: its length as copied
 function lengthAt(rec, how, d, bits) {
   const gs = Object.keys(rec).map(Number).sort((a, b) => a - b).filter(g => trimD(rec[g]));
@@ -780,6 +787,7 @@ const countsWith = extra => { const o = {}; for (const g in SEG) o[g] = SEG[g] +
     let total = null;
     try { total = JSON.parse(fs.readFileSync(reg, 'utf8')).segments.reduce((a, s) => a + (s.slots || []).length, 0); } catch (e) { total = null; }
     if (total === null) console.log('INFO  the registry ' + reg + ' is unreadable, so the course model was not compared with it');
+    else if (total >= slotsOf(COURSE) && total <= slotsOf(FULL)) console.log('INFO  the registry holds ' + total + ' slots: the ' + slotsOf(COURSE) + ' course() models and ' + (total - slotsOf(COURSE)) + ' Capstone slots, inside the allowance of ' + ALLOW + ' (' + slotsOf(FULL) + ')');
     else if (total + ALLOW !== slotsOf(FULL)) console.log('INFO  the registry holds ' + total + ' slots; with the allowance of ' + ALLOW + ' that is ' + (total + ALLOW) + ', but course() in this test models ' + slotsOf(FULL) +
       ': update SEG and course() to the registry, then read the length checks below again (Capstone slots past the allowance need the length proof run again)');
     else console.log('INFO  the registry holds ' + total + ' slots, as course() models; with the allowance of ' + ALLOW + ': ' + slotsOf(FULL));
@@ -798,11 +806,11 @@ const countsWith = extra => { const o = {}; for (const g in SEG) o[g] = SEG[g] +
   }
   for (const [name, mean, t, coarse] of table) console.log('INFO  finished course, ' + name + ': mean ' + mean + ', longest ' + t + ' characters as copied' + (coarse ? '; time in two steps in ' + coarse + ' of ' + N : ''));
   check(unread === 0, 'every finished-course sample reads back to its data at the detail level it was written with, its placement section skipped and handed back', unread + ' differ');
-  check(table.every(x => x[2] < 2000), 'a fully finished course (1,881 slots: today\'s 1,721 and 160 more, with the largest placement section) stays under 2,000 characters as copied, for every profile, the uniform one included', table.map(x => x[0] + ' ' + x[2]).join('; '));
+  check(table.every(x => x[2] < 2000), 'a fully finished course (1,881 slots: the 1,721 before Phase 6 and 160 more, with the largest placement section) stays under 2,000 characters as copied, for every profile, the uniform one included', table.map(x => x[0] + ' ' + x[2]).join('; '));
   check(table.filter(x => ['steady', 'average', 'half measured', 'unmeasured', 'perfect'].includes(x[0])).every(x => x[3] === 0), 'the steady, average, half measured, unmeasured, and perfect profiles keep time in three steps');
   check(table.filter(x => ['erratic', 'uniform'].includes(x[0])).every(x => x[3] === N), 'the erratic and uniform profiles carry time in two steps, which keeps them under the limit');
   const today = makeRnd(7); let t0 = 0; for (let k = 0; k < 10; k++) { const L = finished(COURSE, PROFILES.average, today); t0 = Math.max(t0, C.group(C.encode(L.rec, L.how)).length); }
-  console.log('INFO  finished course at today\'s 1,721 slots, average profile: longest ' + t0 + ' characters as copied');
+  console.log('INFO  finished course at the 1,721 slots before Phase 6, average profile: longest ' + t0 + ' characters as copied');
   // other shapes: a beginner, a learner half way, and the longest code any mix of states can make at these counts
   const partial = (C0, share, P, r) => { const L = finished(C0, P, r); for (const g in L.rec) { const n = Math.floor(L.rec[g].length * share); L.rec[g] = L.rec[g].slice(0, n).replace(/2/g, () => r() < 0.85 ? '2' : '1'); L.how[g] = L.how[g].slice(0, n).map((v, i) => L.rec[g][i] === '1' ? 1 + (v % 4) : v); } return L; };
   const rb = makeRnd(11), beg = partial(FULL, 0.15, PROFILES.average, rb), half = partial(FULL, 0.5, PROFILES.average, rb);
@@ -815,7 +823,8 @@ const countsWith = extra => { const o = {}; for (const g in SEG) o[g] = SEG[g] +
   }
   console.log('INFO  the longest code found for any mix of untouched, to retry, and right with even odds on every fact: ' + any + ' characters as copied');
   check(any < 2000 && anyBad === 0, 'random mixes of states and facts at these counts stay under 2,000 characters as copied, and each reads back', any + ' characters; ' + anyBad + ' differ');
-  // the adversary at today's 1,721 slots, at 1,783 (Phase 6's 62 Capstone slots), and at the 1,881-slot allowance
+  // the adversary at the 1,721 slots before Phase 6, at 1,783 (with Phase 6's 62 Capstone slots), and at the 1,881-slot
+  // allowance
   console.log('INFO  the adversary\'s help classes come from ' + HELP.from);
   const adv = {};
   for (const [extra, slots] of [[0, '1,721'], [62, '1,783'], [ALLOW, '1,881']]) for (const any of [false, true]) {
