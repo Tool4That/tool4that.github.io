@@ -9,7 +9,9 @@
   box-sizing:border-box;
   padding-top:env(safe-area-inset-top,0px);
   padding-bottom:env(safe-area-inset-bottom,0px);
-  --bg:#E8ECF0;--face:#F7F9FA;--ink:#17212B;--muted:#55647A;--rule:#C6D0DA;--accent:#1F5C9E;--star:#9A6700;
+  /* --accent is the teal of pages that cover every system; the system colors arrive as --t4t-* tokens from the
+     block prepare_tool.py adds, each read with a fallback, so that block stays the one home of every system color */
+  --bg:#E8ECF0;--face:#F7F9FA;--ink:#17212B;--muted:#55647A;--rule:#C6D0DA;--accent:#0B6E8C;--star:#8F6000;
   --app:#1F5C9E;--tra:#23794A;--int:#A8461A;--lnk:#6E4526;--host:#4E5D70;--none:#8593A3;
   --focus:#1F5C9E;--on-ink:#F7F9FA;--sel:#DCE6F2;--ut:#B84A00;
   --title:"Bahnschrift","DIN Alternate","Roboto Condensed","Avenir Next Condensed","Arial Narrow",system-ui,sans-serif;
@@ -21,19 +23,19 @@
 }
 @media (prefers-color-scheme:dark){
   :root:not([data-theme="light"]){
-    --bg:#111922;--face:#19242F;--ink:#E2E9F0;--muted:#98A8B9;--rule:#2E3D4C;--accent:#6AA5EA;--star:#E3B341;
+    --bg:#111922;--face:#19242F;--ink:#E2E9F0;--muted:#98A8B9;--rule:#2E3D4C;--accent:#4FC3DB;--star:#E3B341;
     --app:#6AA5EA;--tra:#4DBB7F;--int:#F0874A;--lnk:#C08B63;--host:#A3B1C2;--none:#6F7F90;
     --focus:#8CC4F2;--on-ink:#111922;--sel:#22344A;--ut:#FB923C;color-scheme:dark;
   }
 }
 :root[data-theme="dark"]{
-  --bg:#111922;--face:#19242F;--ink:#E2E9F0;--muted:#98A8B9;--rule:#2E3D4C;--accent:#6AA5EA;--star:#E3B341;
+  --bg:#111922;--face:#19242F;--ink:#E2E9F0;--muted:#98A8B9;--rule:#2E3D4C;--accent:#4FC3DB;--star:#E3B341;
   --app:#6AA5EA;--tra:#4DBB7F;--int:#F0874A;--lnk:#C08B63;--host:#A3B1C2;--none:#6F7F90;
   --focus:#8CC4F2;--on-ink:#111922;--sel:#22344A;--ut:#FB923C;color-scheme:dark;
 }
 *,*::before,*::after{box-sizing:inherit}
 html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
-body{margin:0;background:var(--bg);color:var(--ink);font:400 var(--t-lg)/1.5 var(--body)}
+body{margin:0;background:var(--t4t-page,var(--bg));color:var(--ink);font:400 var(--t-lg)/1.5 var(--body)}
 a{color:var(--accent);text-underline-offset:2px}
 button,input{font:inherit;color:inherit}
 :focus-visible{outline:3px solid var(--focus);outline-offset:2px}
@@ -42,6 +44,7 @@ button,input{font:inherit;color:inherit}
 .skip:focus{left:.5rem}
 .wrap{max-width:74rem;margin:0 auto;padding:0 1rem 1.2rem}
 .top{display:flex;flex-wrap:wrap;align-items:baseline;gap:.2rem 1.2rem;padding:1.4rem 0 .6rem}
+.top[data-t4t-band]::before{content:"";display:block;flex:0 0 100%;height:4px;margin:0 0 .5rem;border-radius:2px;background:var(--t4t-band,transparent)}
 h1{margin:0;font:700 var(--t-title)/1 var(--title)}
 .lede{flex:1 1 22rem;margin:0;font-size:var(--t-base);color:var(--muted)}
 .star{color:var(--star);font-weight:700}
@@ -82,6 +85,10 @@ h1{margin:0;font:700 var(--t-title)/1 var(--title)}
 .it{display:flex;align-items:center;gap:.45rem;width:100%;min-height:2.3rem;padding:.35rem .55rem;border:0;border-left:4px solid transparent;border-radius:4px;background:none;text-align:left;font-size:var(--t-md);line-height:1.3;cursor:pointer}
 .it:hover{background:var(--face)}
 .it[aria-current="true"]{background:var(--sel);box-shadow:inset 0 0 0 1px var(--accent)}
+/* an app's row carries its system: an edge in the system color and a letter mark with a spoken name */
+.it[data-t4t-sys]{box-shadow:inset 3px 0 0 var(--t4t-sys,transparent)}
+.it[data-t4t-sys][aria-current="true"]{box-shadow:inset 3px 0 0 var(--t4t-sys,transparent),inset 0 0 0 1px var(--accent)}
+.it .t4t-mark:not([data-t4t-sys="all"]){background:var(--face)}
 #side[data-tab="layer"] .it{border-left-color:var(--gc)}
 .it .t{flex:1}
 .it .tg{flex:none;font-size:var(--t-xs);font-weight:600;color:var(--muted);white-space:nowrap}
@@ -89,6 +96,9 @@ h1{margin:0;font:700 var(--t-title)/1 var(--title)}
 .rt-shaky{background:linear-gradient(90deg,var(--muted) 50%,transparent 50%)}
 .rt-solid{background:var(--muted)}
 .inline{margin:.2rem 0 .7rem .3rem;padding:.8rem .9rem;border:1px solid var(--rule);border-radius:8px;background:var(--face)}
+/* a details card: its system's band on the top edge, and in the dark theme the outline and glow of a one-system card */
+.inline,.detail{border-color:var(--t4t-sys-edge,var(--rule));border-width:var(--t4t-sys-ow,1px);box-shadow:var(--t4t-sys-glow,none);
+  background-image:var(--t4t-band,linear-gradient(transparent,transparent));background-size:100% 3px;background-repeat:no-repeat}
 /* layer stack (Layer tab only) */
 .stack{display:grid;grid-template-columns:minmax(0,1fr) 6rem;gap:3px 5px;margin:0 0 .4rem}
 .ly{grid-column:1;display:grid;grid-template-columns:1.7rem minmax(0,1fr) auto;align-items:center;min-height:2.2rem;padding:0 .6rem 0 0;border:0;border-left:6px solid var(--gc);border-radius:4px;background:color-mix(in srgb,var(--gc) 13%,var(--face));text-align:left;font-size:var(--t-md);cursor:pointer}
@@ -156,8 +166,10 @@ code{font:var(--t-sm) var(--mono);overflow-wrap:anywhere}
 #all .list{margin:.3rem 0 .9rem;padding-left:1.1rem}
 #all .toc{columns:2 14rem;margin:.6rem 0 0;padding-left:1.1rem}
 /* CLI tab: a light search that opens Command Atlas; command chips in concept details */
-.sb{flex:none;padding:.05rem .5rem;border:1.5px solid var(--sbc,var(--muted));border-radius:999px;font-size:var(--t-xs);font-weight:700;line-height:1.4;color:var(--sbc,var(--muted));white-space:nowrap}
-.sb-windows{--sbc:var(--app)}.sb-linux{--sbc:var(--tra)}.sb-freebsd{--sbc:var(--int)}.sb-cisco{--sbc:var(--lnk)}
+/* a system's name in its color (data-t4t-sys), on a surface of its own so it reads on a selected row too */
+.sb{flex:none;padding:.05rem .5rem;border:1.5px solid var(--t4t-sys,var(--muted));border-radius:999px;background:var(--face);font-size:var(--t-xs);font-weight:700;line-height:1.4;color:var(--t4t-sys,var(--muted));white-space:nowrap}
+.sys dt .sb{display:inline-block}
+.d h2 .t4t-chip{margin-left:.15rem}
 .atl{margin:.2rem 0 .7rem;font-size:var(--t-base)}
 a.chip{text-decoration:none}
 .cmdc code{font-size:var(--t-sm)}
@@ -172,18 +184,18 @@ a.chip{text-decoration:none}
 .cqd{margin:.5rem 0 0;font-size:var(--t-sm);color:var(--muted)}
 @media (max-width:520px){.it.has-cq{flex-wrap:wrap}.it.has-cq .t{flex:1 1 50%}.it.has-cq .cq{flex-basis:100%;text-align:right}}
 @media print{
-  #app,.skip{display:none!important}
+  #app,.skip,.top[data-t4t-band]::before{display:none!important}
   #all{display:block!important}
   body{background:#fff}
   #all .c{break-inside:avoid}
 }
-@media (prefers-reduced-motion:no-preference){.it{transition:background .1s}}
+@media (prefers-reduced-motion:no-preference){.it:not([data-t4t-sys]){transition:background .1s}}
 </style>
 </head>
 <body>
 <a class="skip" href="#q">Skip to search</a>
 <div class="wrap">
-<header class="top">
+<header class="top" data-t4t-band>
   <h1>Study Map</h1>
   <p class="lede">Every concept in the course: where to learn it and where to practice it. <span class="star">&#9733;</span> marks what every track needs, and the CLI tab opens Command Atlas, home of every command.</p>
 </header>
@@ -252,6 +264,18 @@ a.chip{text-decoration:none}
   /* ratings keep their stored values (new, shaky, solid), so saved ratings stay as they are; the course's words show */
   var RATE = {'new': 'Explore', shaky: 'Revisit', solid: 'Strong'};
   var TABS = ['topic', 'track', 'grade', 'layer', 'app', 'cli', 'path'];
+  /* system colors: each command's system maps to a color family (Linux and FreeBSD share one), and each app carries
+     its own system (D.tools[slug].sys); the names and letters come with the page data */
+  var OS_SYS = {windows: 'windows', linux: 'unix', freebsd: 'unix', cisco: 'cisco'};
+  var SYS_NAME = D.sysNames || {}, SYS_MARK = D.sysMarks || {}, SYS_ALL = ['windows', 'unix', 'cisco', 'all', 'none'];
+  function toolSys(slug) { var t = D.tools[slug]; return t && SYS_ALL.indexOf(t.sys) >= 0 ? t.sys : null; }
+  function sysChip(sys) { return sys && SYS_NAME[sys] ? el('span', {cls: 't4t-chip', 'data-t4t-sys': sys, text: SYS_NAME[sys]}) : null; }
+  /* a letter mark and its spoken name (three stripes for an app of every system); the row itself carries data-t4t-sys */
+  function sysMark(sys) {
+    if (!sys || !SYS_NAME[sys] || (sys !== 'all' && !SYS_MARK[sys])) return [];
+    return [el('span', {cls: 't4t-mark', 'aria-hidden': 'true', 'data-t4t-sys': sys === 'all' ? 'all' : null, text: SYS_MARK[sys] || ''}),
+      el('span', {cls: 'vh', text: ' ' + SYS_NAME[sys]})];
+  }
   var KR = 't4t.study-map.ratings', KP = 't4t.study-map.prefs';
   var store = {
     get: function (k) { try { var v = localStorage.getItem(k); return v ? JSON.parse(v) : null; } catch (e) { return null; } },
@@ -419,7 +443,7 @@ a.chip{text-decoration:none}
     if (sys.length) {
       d.appendChild(el('h3', {text: 'On each system'}));
       var dl = el('dl', {cls: 'sys'});
-      sys.forEach(function (k) { dl.appendChild(el('dt', {text: D.systems[k]})); dl.appendChild(el('dd', null, [el('code', {text: c.impl[k]})])); });
+      sys.forEach(function (k) { dl.appendChild(el('dt', null, [sysBubble(k)])); dl.appendChild(el('dd', null, [el('code', {text: c.impl[k]})])); });
       d.appendChild(dl);
     }
     if (c.cmds && c.cmds.length) {
@@ -447,7 +471,7 @@ a.chip{text-decoration:none}
   function appDetail(slug) {
     var t = D.tools[slug], cs = appConcepts(slug);
     var d = el('div', {cls: 'd'});
-    d.appendChild(el('h2', {text: t.name}));
+    d.appendChild(el('h2', null, [t.name, ' ', sysChip(toolSys(slug))]));
     d.appendChild(el('p', {cls: 'meta', text: [t.group, plural(cs.length, 'concept', 'concepts')].join(' · ')}));
     if (t.tagline) d.appendChild(el('p', {text: t.tagline}));
     d.appendChild(el('p', null, [el('a', {href: href(slug + '/'), text: 'Open ' + t.name})]));
@@ -504,7 +528,7 @@ a.chip{text-decoration:none}
     }).filter(function (x) { return x[1] >= 0; }).sort(function (a, z) { return z[1] - a[1] || a[0].name.length - z[0].name.length; })
       .slice(0, max).map(function (x) { return x[0]; });
   }
-  function sysBubble(os) { return el('span', {cls: 'sb sb-' + os, text: D.systems[os] || os}); }
+  function sysBubble(os) { return el('span', {cls: 'sb', 'data-t4t-sys': OS_SYS[os] || null, text: D.systems[os] || os}); }
   function cmdLink(id, name, os, xp) {
     // xp: a command that only Cyber PUG's experimental checklist lines use so far
     return el('a', {cls: 'chip cmdc', href: atlasHref('cmd=' + encodeURIComponent(id)), title: xp ? 'Experimental: only in ' + (D.pugName || 'Cyber PUG') + ' so far' : null},
@@ -678,9 +702,10 @@ a.chip{text-decoration:none}
       box.appendChild(el('h3', {cls: 'gh', text: g}));
       var ul = el('ul', {cls: 'items'});
       byGroup[g].forEach(function (a) {
-        var li = el('li', null, [el('button', {cls: 'it', type: 'button', 'data-app': a.slug, 'aria-current': String(S.app === a.slug),
-          'aria-expanded': wide.matches ? null : String(S.app === a.slug)}, [el('span', {cls: 't', text: a.t.name}), el('span', {cls: 'tg', text: String(a.n)})])]);
-        if (!wide.matches && S.app === a.slug) li.appendChild(el('div', {cls: 'inline'}, [appDetail(a.slug)]));
+        var sys = toolSys(a.slug);
+        var li = el('li', null, [el('button', {cls: 'it', type: 'button', 'data-app': a.slug, 'data-t4t-sys': sys, 'aria-current': String(S.app === a.slug),
+          'aria-expanded': wide.matches ? null : String(S.app === a.slug)}, sysMark(sys).concat([el('span', {cls: 't', text: a.t.name}), el('span', {cls: 'tg', text: String(a.n)})]))]);
+        if (!wide.matches && S.app === a.slug) li.appendChild(el('div', {cls: 'inline', 'data-t4t-sys': sys}, [appDetail(a.slug)]));
         ul.appendChild(li);
       });
       box.appendChild(ul);
@@ -758,13 +783,15 @@ a.chip{text-decoration:none}
     else if (S.tab === 'app') renderApp(box);
     else if (S.tab === 'cli') renderCli(box);
     else renderPath(box);
-    var det = $('#detail');
+    var det = $('#detail'), appShown = false;
     det.textContent = '';
     if (S.tab === 'cli') det.appendChild(cliPlaceholder());
-    else if (S.tab === 'app' && S.app && !S.sel) det.appendChild(appDetail(S.app));
+    else if (S.tab === 'app' && S.app && !S.sel) { det.appendChild(appDetail(S.app)); appShown = true; }
     else if (S.sel && byId[S.sel]) det.appendChild(conceptDetail(byId[S.sel]));
-    else if (S.tab === 'app' && S.app) det.appendChild(appDetail(S.app));
+    else if (S.tab === 'app' && S.app) { det.appendChild(appDetail(S.app)); appShown = true; }
     else det.appendChild(placeholder());
+    // the details card takes an app's system while that app shows
+    if (appShown && toolSys(S.app)) det.setAttribute('data-t4t-sys', toolSys(S.app)); else det.removeAttribute('data-t4t-sys');
     store.set(KP, {tab: S.tab, track: S.track});
   }
 

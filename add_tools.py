@@ -13,19 +13,23 @@ For each manifest tool whose source page is found in SOURCE_DIR (matched by the 
 patterns against file names first, then page titles), it:
   1. cleans a copy: removes Google Fonts tags, applies the manifest's exact text replacements, and
      links the series strip (<span class="jack">Name</span>) to the other tools of the series;
-  2. runs prepare_tool.py on it, which writes SLUG/index.html (hash-pinned CSP, preview tags, hub link);
+  2. runs prepare_tool.py on it, which writes SLUG/index.html (hash-pinned CSP, preview tags, hub link, and, for a
+     Cyber tool, the site bar and the colors of its "system");
   3. copies its reference .txt into SLUG/, when the manifest asks for one and it is found;
   4. adds or updates its tools.json entry (build_hub.py then fills in size, SHA-256, and date);
   5. prepares each of the tool's "variants" (a second download built from its own source page, e.g. an offline
      edition) into SLUG/<out> with the variant's prep options, and records it in the entry's "extras".
-Tools with no source page are skipped and left as they are. Next: build_hub.py. Standard library only.
+Tools with no source page are skipped and left as they are. A tool of a category with the site bar (Cyber) names its
+"system" in the manifest (windows, unix, cisco, all, or none), which picks its page's system colors; the run stops
+before anything is prepared when one is missing. Next: build_hub.py. Standard library only.
 """
 import argparse, json, os, re, subprocess, sys, tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 CFG = ROOT / "tools.json"
-CARD = ("name", "tagline", "description", "badges", "file", "download_as", "download_label", "download_note", "icon", "category", "series", "section")
+CARD = ("name", "tagline", "description", "badges", "file", "download_as", "download_label", "download_note", "icon", "category", "series", "section", "system")
+SYSTEMS = ("windows", "unix", "cisco", "all", "none")   # the same list as prepare_tool.py's SYSTEMS, which holds the palette
 GFONT_LINK = re.compile(r'[ \t]*<link\b[^>]*\bhref\s*=\s*["\']https?://fonts\.(?:googleapis|gstatic)\.com[^>]*>[ \t]*\r?\n?', re.I)
 GFONT_IMPORT = re.compile(r'@import\s+(?:url\()?\s*["\']?https?://fonts\.googleapis\.com[^;]*;', re.I)
 JACK = re.compile(r'<span class="jack( on)?"((?:\s+style="[^"]*")?)>([^<]+)</span>')
@@ -71,7 +75,7 @@ def prep_cmd(staged, s, prep, out=None):
         cmd += ["--pin-block", h]
     cmd += ["--out", out] if out else []
     # where the tool sits, so a tool new to tools.json (written only after preparing) still gets its category's site bar
-    for k in ("category", "series", "section"):
+    for k in ("category", "series", "section", "system"):
         cmd += [f"--{k}", s[k]] if s.get(k) else []
     return cmd
 
@@ -132,6 +136,8 @@ def main():
     cfg = json.loads(CFG.read_text(encoding="utf-8"))
     cats, sers = {c["slug"] for c in cfg["categories"]}, {s["slug"] for s in cfg.get("series", [])}
     secs = {s["slug"] for s in cfg.get("sections", [])}
+    # categories with the site bar: their tools carry a "system", and tools of every other category carry none
+    with_bar = {c["slug"]: c["nav_label"] for c in cfg["categories"] if c.get("nav_label")}
 
     d = man.get("defaults", {})
     specs = []
@@ -148,6 +154,10 @@ def main():
             sys.exit(f'{s["slug"]}: series "{s["series"]}" is not in tools.json; add it under "series" first.')
         if s.get("section") and s["section"] not in secs:
             sys.exit(f'{s["slug"]}: section "{s["section"]}" is not in tools.json; add it under "sections" first.')
+        if s["category"] in with_bar and s.get("system") not in SYSTEMS:
+            sys.exit(f'{s["slug"]}: a {with_bar[s["category"]]} tool needs "system" in its manifest entry (windows, unix, cisco, all, or none).')
+        if s["category"] not in with_bar and s.get("system") is not None:
+            sys.exit(f'{s["slug"]}: "system" belongs to {" and ".join(with_bar.values()) or "site bar"} tools alone; take it out of this manifest entry.')
         variants = []
         for v in t.get("variants", []):
             v = {**v, "prep": {**s["prep"], **v.get("prep", {})}}

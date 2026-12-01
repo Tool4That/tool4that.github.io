@@ -15,13 +15,18 @@ Usage:
       [--out NAME]                  write SLUG/NAME (e.g. pfat-offline.html, a second download) instead of SLUG/index.html
       [--category C] [--series S] [--section X]   where the tool sits, when tools.json doesn't list it yet (add_tools.py
                                     passes them; a new Cyber tool prepared by hand needs --category cyber for its site bar)
+      [--system S]                  the Cyber tool's system (windows, unix, cisco, all, or none), when tools.json
+                                    doesn't give it yet (add_tools.py passes it); it picks the page's system colors
   py prepare_tool.py --refresh-nav [FILE ...]
-      bring the site bar and footer link of published tool pages (every tool page in tools.json when no FILE is
-      named) up to date with tools.json, in place, after a tool is added, renamed, or moved; build_hub.py refuses to
-      build until they are
+      bring the site bar, footer link, and system colors of published tool pages (every tool page in tools.json when
+      no FILE is named) up to date with tools.json and SYS_PALETTE, in place, after a tool is added, renamed, or
+      moved, or the palette or a tool's "system" changes; build_hub.py refuses to build until they are
   py prepare_tool.py --check-codec
       confirm that design/progress-code.js's encode part equals CODE_ENC (the progress code encoder every Cyber
       tool page's site bar carries) byte for byte
+  py prepare_tool.py --sys-palette
+      print the system colors as one JSON object (systems, labels, palette, and each system's block CSS), so tests
+      read their expected values from here
 
 It refuses pages that aren't self-contained or safe. With --allow-script-blob it also reads every element the way a
 browser does, decodes every data block (exactly <script type="application/octet-stream" id="vendor-NAME">), and accepts
@@ -33,6 +38,8 @@ Otherwise it writes SLUG/index.html (or SLUG/NAME with --out) with:
   - a small "More free tools at Tool4That" link back to the hub
   - for a tool in a category with a "nav_label" (Cybersecurity: "Cyber"), the site bar right after <body> (see nav_block)
     and a footer link to the category page in place of the hub link
+  - for such a tool with a "system", the system colors: one <!-- tool4that:sys --> style block right after the head
+    block, holding the palette (SYS_PALETTE, its one home) as --t4t-* tokens for that system (see sys_css)
 Re-running is safe: everything it adds sits between tool4that marker comments and is replaced.
 Next: add the tool to tools.json, then run build_hub.py. Standard library only.
 """
@@ -59,8 +66,10 @@ BLOCKERS = [
 SCRIPT = re.compile(r"<script\b([^>]*)>([\s\S]*?)</script\s*>", re.I)
 SCRIPT_TYPE = re.compile(r"\btype\s*=\s*[\"']?([^\"'\s>]+)", re.I)
 RUNS = ("text/javascript", "application/javascript", "module")
-MARK = re.compile(r"<!-- tool4that:(head|foot|nav) -->[\s\S]*?<!-- /tool4that:\1 -->\n?")
+MARK = re.compile(r"<!-- tool4that:(head|foot|nav|sys) -->[\s\S]*?<!-- /tool4that:\1 -->\n?")
 NAV_MARK = re.compile(r"<!-- tool4that:nav -->[\s\S]*?<!-- /tool4that:nav -->\n?")
+SYS_MARK = re.compile(r"<!-- tool4that:sys -->[\s\S]*?<!-- /tool4that:sys -->\n?")
+HEAD_END = "<!-- /tool4that:head -->\n"
 FOOT_MARK = re.compile(r"<!-- tool4that:foot -->[\s\S]*?<!-- /tool4that:foot -->\n?")
 CSP_META = re.compile(r'(<meta http-equiv="Content-Security-Policy" content=")([^"]*)(">)')
 # where the site bar goes: right after the real <body ...> tag (one inside a comment, script, or style doesn't count),
@@ -74,6 +83,13 @@ def nav_at(page):
     """Where the site bar goes in the page, or None when the page has no <body> tag."""
     m = BODY_TAG.search(RAW_TEXT.sub(lambda x: " " * len(x.group(0)), page))
     return SKIP_LINKS.match(page, m.end()).end() if m else None
+
+
+def head_at(page):
+    """Where the head block goes in the page (right after its charset tag, else right after <head>), or None when
+    the page has neither. The system-color block follows the head block."""
+    m = re.search(r"<meta\s+charset[^>]*>\s*", page, re.I) or re.search(r"<head\b[^>]*>\s*", page, re.I)
+    return m.end() if m else None
 
 # ---- The site bar -------------------------------------------------------------------------------------------------
 # A category with a "nav_label" in tools.json (only Cybersecurity, labelled "Cyber") gets a slim bar at the top of
@@ -282,6 +298,130 @@ NAV_SCRIPT = (
     "place();new MutationObserver(place).observe(document.body,{childList:true});})();"
 )
 
+# ---- System colors -------------------------------------------------------------------------------------------------
+# Every Cyber page shows which system it covers: blue for Windows, purple for Unix-like systems (Linux and FreeBSD),
+# orange for Cisco, a three-stripe band for a page of every system, and plain green for a page of none. SYS_PALETTE
+# below is the palette's one home. A tool in a category with a "nav_label" names its system in tools.json ("system":
+# windows, unix, cisco, all, or none), and its page gets one <!-- tool4that:sys --> style block right after the head
+# block, so the page's own CSS, which follows, wins any tie. The block holds the palette as --t4t-* custom properties
+# (light values, the dark values in the house theme pattern, more contrast, print, and forced colors), the page's own
+# family (--t4t-sys, --t4t-sys-tint, --t4t-sys-edge, --t4t-sys-glow, --t4t-sys-ow, --t4t-page, --t4t-band), one
+# [data-t4t-sys="..."] rule per system that sets the same family for an item inside a page, and two shared classes:
+# .t4t-chip (a system's name) and .t4t-mark (its letter). A source page reads the tokens with a fallback, var(--t4t-sys,
+# <the value it ships with today>), and carries no palette value of its own. build_hub.py puts sys_css("none") and its
+# card rules on the Cyber hub pages. nav_refresh rebuilds the block, so --refresh-nav carries a palette or mapping
+# change to every published page, and build_hub.py refuses to build until it has. The block is a style, so the
+# policy's script hashes stay as they are. Every token name starts --t4t- (the site bar's start --t4t-nav-).
+SYSTEMS = ("windows", "unix", "cisco", "all", "none")
+# key, the name on chips, the letter mark
+SYS_LABELS = {"windows": ("Windows", "W"), "unix": ("Unix-like", "U"), "cisco": ("Cisco", "C"), "all": ("Every system", ""), "none": ("", "")}
+# short name -> (line or chip or text color on light pages, outline on dark pages, light tint), the brief's values
+SYS_PALETTE = {"win": ("#1D5FBF", "#4DA3FF", "#E3EEFB"), "nix": ("#6B3FA0", "#B388FF", "#EDE4F8"), "cis": ("#A84F00", "#FF9F43", "#FDEBD8")}
+SYS_GREEN = "#EAF5EA"          # the plain light green page
+SYS_SHORT = {"windows": "win", "unix": "nix", "cisco": "cis"}
+SYS_ON = ("#FFFFFF", "#0B1118")  # text on a fill of the system color: light theme, dark theme
+SYS_WASH, SYS_GLOW = ".08", ".35"  # dark theme: chip and row wash, glow strength
+NO_GLOW = "0 0 0 0 transparent"
+ANY = ':root:not([data-theme="light"]),:root[data-theme]'  # every theme state, at the weight of the dark rules
+# the every-system mark where its stripes are gone (print leaves backgrounds out, forced colors drop gradients):
+# a glyph on a plain square
+ALL_GLYPH = '.t4t-mark[data-t4t-sys="all"]{background:none}.t4t-mark[data-t4t-sys="all"]::after{content:"\\2261"}'
+
+
+def _rgb(h):
+    return ",".join(str(int(h[i:i + 2], 16)) for i in (1, 3, 5))
+
+
+def _alias(system):
+    """The --t4t-sys* family for one system: what a page (on :root) or an item ([data-t4t-sys]) reads."""
+    k = SYS_SHORT.get(system)
+    if k:
+        return (f"--t4t-sys:var(--t4t-{k});--t4t-sys-tint:var(--t4t-{k}-tint);--t4t-sys-edge:var(--t4t-{k}-edge);"
+                f"--t4t-sys-glow:var(--t4t-{k}-glow);--t4t-sys-ow:var(--t4t-ow);--t4t-page:var(--t4t-{k}-page);"
+                f"--t4t-band:linear-gradient(var(--t4t-{k}),var(--t4t-{k}))")
+    band = "var(--t4t-band3)" if system == "all" else "initial"
+    return ("--t4t-sys:initial;--t4t-sys-tint:initial;--t4t-sys-edge:initial;--t4t-sys-glow:initial;--t4t-sys-ow:initial;"
+            f"--t4t-page:var(--t4t-green);--t4t-band:{band}")
+
+
+def sys_css(system):
+    """The whole block's CSS for a page of this system (no <style> tags, no newline, the same text on every run)."""
+    if system not in SYSTEMS:
+        raise ValueError(f"unknown system {system!r}")
+    ks = list(SYS_PALETTE)
+    const = "".join(f"--t4t-{k}-l:{l};--t4t-{k}-d:{d};--t4t-{k}-t:{t};" for k, (l, d, t) in SYS_PALETTE.items())
+    # light: --t4t-ow stays unset, so every edge keeps the width its page gives it today
+    light = ("".join(f"--t4t-{k}:var(--t4t-{k}-l);--t4t-{k}-tint:var(--t4t-{k}-t);--t4t-{k}-page:var(--t4t-{k}-t);--t4t-{k}-glow:{NO_GLOW};" for k in ks)
+             + f"--t4t-green:{SYS_GREEN};--t4t-on:{SYS_ON[0]};")
+    dark = ("".join(f"--t4t-{k}:var(--t4t-{k}-d);--t4t-{k}-tint:rgba({_rgb(SYS_PALETTE[k][1])},{SYS_WASH});--t4t-{k}-page:initial;"
+                    f"--t4t-{k}-edge:var(--t4t-{k}-d);--t4t-{k}-glow:0 0 10px rgba({_rgb(SYS_PALETTE[k][1])},{SYS_GLOW});" for k in ks)
+            + f"--t4t-green:initial;--t4t-on:{SYS_ON[1]};--t4t-ow:2px")
+    paper = ("".join(f"--t4t-{k}:var(--t4t-{k}-l);--t4t-{k}-tint:var(--t4t-{k}-t);--t4t-{k}-page:initial;--t4t-{k}-edge:initial;--t4t-{k}-glow:{NO_GLOW};" for k in ks)
+             + f"--t4t-green:initial;--t4t-on:{SYS_ON[0]};--t4t-ow:initial")
+    # forced colors: --t4t-<system> and --t4t-on keep their theme values, so the browser forces every use of them (text,
+    # borders, fills) the way it forces any page color. As system colors they would stay as written, and a fill of
+    # CanvasText under Canvas text loses its label in Chromium, which paints its Canvas plate behind the text.
+    forced = ("".join(f"--t4t-{k}-tint:Canvas;--t4t-{k}-page:initial;--t4t-{k}-edge:CanvasText;--t4t-{k}-glow:{NO_GLOW};" for k in ks)
+              + "--t4t-green:initial;--t4t-ow:2px")
+    more = "--t4t-ow:2px;" + "".join(f"--t4t-{k}-edge:var(--t4t-{k});" for k in ks)
+    band3 = "--t4t-band3:linear-gradient(90deg,var(--t4t-win) 0 33.33%,var(--t4t-nix) 33.33% 66.67%,var(--t4t-cis) 66.67% 100%);"
+    out = [
+        ":root{" + const + light + band3 + f"--t4t-system:{system};" + _alias(system) + "}",
+        '@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){' + dark + "}}",
+        ':root[data-theme="dark"]{' + dark + "}",
+        "@media (prefers-contrast:more){:root{" + more.rstrip(";") + "}}",
+    ]
+    out += [f'[data-t4t-sys="{s}"]{{' + _alias(s) + "}" for s in SYSTEMS]
+    out += [
+        # two shared parts every Cyber page may use: the system chip (a name) and the system mark (a letter)
+        ".t4t-chip{display:inline-block;padding:.05em .55em;border:1.5px solid var(--t4t-sys,currentColor);border-radius:999px;"
+        "background:var(--t4t-sys-tint,transparent);color:var(--t4t-sys,inherit);font-size:.78em;font-weight:700;line-height:1.45;"
+        "white-space:nowrap;vertical-align:.08em}",
+        ".t4t-mark{display:inline-grid;place-items:center;flex:none;width:1.35em;height:1.35em;border:1.5px solid var(--t4t-sys,currentColor);"
+        "border-radius:4px;color:var(--t4t-sys,inherit);font:700 .72em/1 system-ui,-apple-system,\"Segoe UI\",Arial,sans-serif}",
+        # the mark of an item that covers every system: the three stripes in place of a letter
+        '.t4t-mark[data-t4t-sys="all"]{background:var(--t4t-band3);border-color:currentColor}',
+        # print and forced colors come last and match the dark rules' weight, so they win in either theme. There the
+        # every-system mark shows a glyph, and names, letter marks, and (forced colors) 2px edges carry the system.
+        "@media print{" + ANY + "{" + paper + "}" + ALL_GLYPH + "}",
+        "@media (forced-colors:active){" + ANY + "{" + forced + "}" + ALL_GLYPH + "}",
+    ]
+    return "".join(out)
+
+
+def sys_block(system):
+    """The marked block as prepare_tool.py writes it right after its head block."""
+    return "<!-- tool4that:sys --><style>" + sys_css(system) + "</style><!-- /tool4that:sys -->\n"
+
+
+def tool_system(cfg, slug, a=None):
+    """The tool's system: the command line's --system when given (add_tools.py passes it before tools.json has the
+    tool), else the "system" of its tools.json entry, else None."""
+    if a is not None and getattr(a, "system", None):
+        return a.system
+    return (next((t for t in cfg["tools"] if t["slug"] == slug), None) or {}).get("system")
+
+
+def sys_palette():
+    """--sys-palette: the system colors as one JSON object, so tests read their expected values from here."""
+    names = [s for s in SYSTEMS if s in SYS_SHORT]
+    pal = {s: dict(zip(("line", "outline", "tint"), SYS_PALETTE[SYS_SHORT[s]])) for s in names}
+    for s in names:
+        rgb = _rgb(pal[s]["outline"])
+        pal[s].update(wash=f"rgba({rgb},{SYS_WASH})", glow=f"0 0 10px rgba({rgb},{SYS_GLOW})")
+    print(json.dumps({
+        "systems": list(SYSTEMS),
+        "labels": {s: {"name": SYS_LABELS[s][0], "letter": SYS_LABELS[s][1]} for s in SYSTEMS},
+        "short": SYS_SHORT,
+        "palette": pal,
+        "green": SYS_GREEN,
+        "on": {"light": SYS_ON[0], "dark": SYS_ON[1]},
+        "wash": float(SYS_WASH),
+        "glow": float(SYS_GLOW),
+        "css": {s: sys_css(s) for s in SYSTEMS},
+    }, indent=2))
+    sys.exit(0)
+
 
 def nav_category(cfg, cat):
     """The category's entry when it carries a site bar ("nav_label"), else None."""
@@ -377,12 +517,13 @@ def page_hashes(page):
 
 
 def nav_refresh(cfg, t, page):
-    """A published page of tool t with its site bar and footer link as tools.json has them now, and its policy's
-    script hashes brought along: the same bytes a full re-prepare with the tool's usual options gives, without the
-    source or those options. A page without the bar whose tool has none comes back as it is. Raises ValueError for a
-    page prepare_tool.py didn't write, or one whose policy no longer matches its scripts."""
+    """A published page of tool t with its site bar, footer link, and system colors as tools.json and SYS_PALETTE
+    have them now, and its policy's script hashes brought along: the same bytes a full re-prepare with the tool's
+    usual options gives, without the source or those options. A page without the bar or the colors whose tool has
+    neither comes back as it is. Raises ValueError for a page prepare_tool.py didn't write, one whose policy no longer
+    matches its scripts, or a tool whose "system" is outside SYSTEMS."""
     cat, nav = t.get("category"), nav_category(cfg, t.get("category"))
-    if not nav and not NAV_MARK.search(page):
+    if not nav and not NAV_MARK.search(page) and not SYS_MARK.search(page):
         return page
     if "<!-- tool4that:head -->" not in page or not FOOT_MARK.search(page) or not CSP_META.search(page):
         raise ValueError("isn't a page prepare_tool.py wrote (its tool4that head, policy, or foot is missing); prepare it from source")
@@ -396,6 +537,16 @@ def nav_refresh(cfg, t, page):
             raise ValueError("has no <body> tag")
         new = new[:at] + nav_block(cfg, cat, t["slug"] + "/", ("tool", t["slug"]), tool_page=True) + new[at:]
     new = FOOT_MARK.sub(lambda m: foot_block(cfg, t["slug"], cat), new, count=1)
+    # the system colors: the block sits right after the head block, where main() writes it
+    new = SYS_MARK.sub("", new)
+    system = t.get("system") if nav else None
+    if system:
+        if system not in SYSTEMS:
+            raise ValueError(f'has the system "{system}" in tools.json; use one of: ' + ", ".join(SYSTEMS))
+        at = new.find(HEAD_END)
+        if at < 0:
+            raise ValueError("isn't a page prepare_tool.py wrote (the end of its tool4that head block is missing); prepare it from source")
+        new = new[:at + len(HEAD_END)] + sys_block(system) + new[at + len(HEAD_END):]
     m = CSP_META.search(new)
     parts = m.group(2).split("; ")
     i = next((i for i, d in enumerate(parts) if d.startswith("script-src ")), None)
@@ -415,8 +566,9 @@ def tool_files(cfg):
 
 
 def refresh_nav(files):
-    """--refresh-nav [FILE ...]: bring the site bar and footer of published tool pages up to date in place (every
-    tool page in tools.json when no FILE is named). Re-run safe; pages already up to date are left untouched."""
+    """--refresh-nav [FILE ...]: bring the site bar, footer, and system colors of published tool pages up to date in
+    place (every tool page in tools.json when no FILE is named). Re-run safe; pages already up to date are left
+    untouched."""
     pages = dict(tool_files(CFG))
     named = []
     for f in files:
@@ -769,6 +921,7 @@ def main():
     ap.add_argument("--category", help="the tool's category slug (add_tools.py passes it; otherwise read from tools.json)")
     ap.add_argument("--series", help="with --category: the tool's series slug")
     ap.add_argument("--section", help="with --category: the tool's section slug")
+    ap.add_argument("--system", choices=SYSTEMS, help="a Cyber tool's system, for its system colors (add_tools.py passes it; otherwise read from tools.json)")
     a = ap.parse_args()
     pins = {h.lower() for h in a.pin_block}
     if any(not re.fullmatch(r"[0-9a-f]{64}", h) for h in pins):
@@ -816,6 +969,12 @@ def main():
         print(f"Note: {slug} isn't in tools.json yet, so it gets no site bar. For a Cyber tool, pass --category cyber "
               "(plus --series or --section), or prepare it again once tools.json lists it.")
     nav = nav_category(CFG, cat) if cat else None
+    # the system colors go to a tool of a category with the site bar; a tool of any other category gets none
+    system = tool_system(CFG, slug, a) if nav else None
+    if system is not None and system not in SYSTEMS:
+        sys.exit(f'Not written: tools.json gives {slug} the system "{system}"; use one of: ' + ", ".join(SYSTEMS) + ".")
+    if nav and not system:
+        print('Note: system colors left out. Give the tool a "system" in tools.json (windows, unix, cisco, all, or none), or pass --system.')
     if nav:
         # the site bar, script included, goes in before the hashes are worked out, so the policy pins its script
         at, before = nav_at(page), len(executable_scripts(page))
@@ -844,8 +1003,10 @@ def main():
              f'<meta property="og:url" content="{url}">', f'<meta property="og:image" content="{SITE}/og-image.png">',
              '<meta name="twitter:card" content="summary_large_image">']
     block = "<!-- tool4that:head -->\n" + "\n".join(tags) + "\n<!-- /tool4that:head -->\n"
-    cm = re.search(r"<meta\s+charset[^>]*>\s*", page, re.I) or re.search(r"<head\b[^>]*>\s*", page, re.I)
-    page = page[:cm.end()] + block + page[cm.end():]
+    # the head block goes in right after the charset tag, and the system-color block right after it, before the
+    # page's own <style>, so the page's CSS wins any tie
+    at = head_at(page)
+    page = page[:at] + block + (sys_block(system) if system else "") + page[at:]
     foot = foot_block(CFG, slug, cat)
     body_end = list(re.finditer(r"</body\s*>", page, re.I))[-1]
     page = page[:body_end.start()] + foot + page[body_end.start():]
@@ -865,5 +1026,7 @@ if __name__ == "__main__":
         refresh_nav(sys.argv[2:])
     elif sys.argv[1:] == ["--check-codec"]:
         check_codec()
+    elif sys.argv[1:] == ["--sys-palette"]:
+        sys_palette()
     else:
         main()

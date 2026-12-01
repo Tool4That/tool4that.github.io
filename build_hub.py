@@ -5,6 +5,8 @@ Usage:  python3 build_hub.py
 Each tool's size and SHA-256 are computed from its file; "updated" changes only when the file changes.
 An extra that is a second .html download (e.g. an offline edition) gets its own size, SHA-256, and date the same way.
 A series (tools.json "series") groups tools inside a category and gets its own page at /<series-slug>/.
+A category with a "nav_label" (Cybersecurity) gets the site bar and the system colors on its own page and its series
+pages (HUB_SYS): each card takes the tint, band, and name chip of its tool's "system". Every other page stays plain.
 Standard library only.
 """
 import datetime, hashlib, html, importlib.util, json, sys
@@ -132,7 +134,32 @@ footer { border-top: 1px solid var(--rule); padding: 18px 0 30px; font-size: 13p
 }
 """
 
-def head(title, desc, url, image):
+# System colors, on the hub pages of a category with the site bar alone (the Cyber page and its series pages): the
+# block prepare_tool.py writes into the tool pages (its palette lives there, in SYS_PALETTE), for a page of no system,
+# then the hub's own rules. The page takes the plain green tint in the light theme and keeps its dark surface; a card
+# with data-t4t-sys takes its system's tint and 4px band (light) or 2px outline, glow, and band (dark), and opens its
+# badge list with a chip that names the system. A card of every system shows the three-stripe band and keeps its
+# neutral edge; a card of no system stays plain. Light muted text darkens so it holds 4.5:1 on the tints. Links and
+# buttons keep the site's blue. head() appends this after STYLE, so every other page keeps its bytes.
+HUB_SYS = prep.sys_css("none") + """
+body { background: var(--t4t-page, var(--paper)); }
+@media (prefers-color-scheme: light) { :root { --muted:#546575; } }
+.tool[data-t4t-sys] { border-color: var(--t4t-sys-edge, var(--rule)); border-width: var(--t4t-sys-ow, 1px); box-shadow: var(--t4t-sys-glow, none);
+  background-image: var(--t4t-band, linear-gradient(transparent, transparent)), linear-gradient(var(--t4t-sys-tint, transparent), var(--t4t-sys-tint, transparent));
+  background-size: 100% 4px, 100% 100%; background-repeat: no-repeat; }
+.badges li.sys { background: var(--t4t-sys-tint, transparent); color: var(--t4t-sys, var(--ink-2)); border-radius: 999px; font-size: 12.5px; }
+.syskey { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; margin: 0 0 14px; font-size: 14px; color: var(--ink-2); }
+"""
+def sys_key(label):
+    """The one-line color key under a category's note: a chip for each named system, then what the colors mean. The
+    color words follow prepare_tool.py's SYS_PALETTE; the names come from its SYS_LABELS."""
+    name = {s: prep.SYS_LABELS[s][0] for s in prep.SYSTEMS}
+    chips = "".join(f'<span class="t4t-chip" data-t4t-sys="{s}">{e(name[s])}</span>' for s in prep.SYSTEMS if name[s])
+    return (f'    <p class="syskey">{chips}<span>Each system keeps its color on every {e(label)} page: blue for {e(name["windows"])}, '
+            f'purple for {e(name["unix"])} systems (Linux and FreeBSD), and orange for {e(name["cisco"])}. '
+            'A three-color band marks pages that cover every system.</span></p>\n')
+
+def head(title, desc, url, image, extra=""):
     return f"""<!doctype html>
 <html lang="en">
 <head>
@@ -154,7 +181,7 @@ def head(title, desc, url, image):
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
-<style>{STYLE}</style>
+<style>{STYLE}{extra}</style>
 </head>
 """
 
@@ -170,8 +197,13 @@ def size(kb): return f"{kb} KB" if kb < 1024 else f"{kb / 1024:.1f} MB"
 # A card with a second .html download lists one meta line per file; SHA&#8209;256 uses a non-breaking hyphen, so the
 # label stays on one line next to its fingerprint.
 
-def tool_card(t, base, lvl=3):
-    badges = "".join(f"<li>{e(b)}</li>" for b in t.get("badges", []))
+def tool_card(t, base, lvl=3, colored=False):
+    """One tool's card. colored (the hub pages of a category with the site bar): the card carries its tool's system
+    as data-t4t-sys, and its badge list opens with a chip that names the system; a badge with the same text is left
+    out, so the name shows once."""
+    chip = prep.SYS_LABELS[t["system"]][0] if colored else ""
+    tool = f'<li class="tool" data-t4t-sys="{e(t["system"])}">' if colored else '<li class="tool">'
+    badges = (f'<li class="sys t4t-chip">{e(chip)}</li>' if chip else "") + "".join(f"<li>{e(b)}</li>" for b in t.get("badges", []) if not chip or b.lower() != chip.lower())
     extras = "".join(f'<a class="btn" href="{base}{e(x["file"])}" download="{e(x.get("download_as") or Path(x["file"]).name)}">{e(x["label"])}</a>' for x in t.get("extras", []))
     # an extra with "open_label" also opens in the browser, beside the main Open button
     opens = "".join(f'<a class="btn" href="{base}{e(x["file"])}">{e(x["open_label"])}</a>' for x in t.get("extras", []) if x.get("open_label"))
@@ -184,7 +216,7 @@ def tool_card(t, base, lvl=3):
         lis = "".join(f'<li><a href="{base}{e(f)}" download="{e(da)}">{e(lab)}</a><span class="dlm">{size(x["_kb"])} &middot; Updated {x["updated"]} &middot; SHA&#8209;256<code>{x["sha256"]}</code></span></li>'
                       for lab, x, f, da in items)
         menu = f'<details class="dlmenu"><summary class="btn">{e(t.get("download_menu_label", "Download"))}</summary><ul>{lis}</ul></details>'
-        return f"""      <li class="tool">
+        return f"""      {tool}
         <div class="tool-head">{mark(t.get('icon', 'four'), 44)}<div><h{lvl} class="tool-name"><a href="{base}{e(t['slug'])}/">{e(t['name'])}</a></h{lvl}><p class="tagline">{e(t['tagline'])}</p></div></div>
         <p class="desc">{e(t['description'])}</p>
         <ul class="badges" aria-label="Tags">{badges}</ul>
@@ -196,7 +228,7 @@ def tool_card(t, base, lvl=3):
                        for lab, x in [(label, t)] + [(x["label"], x) for x in html_extras(t)])
     else:
         meta = f"Updated {t['updated']} &middot; {t['_kb']} KB &middot; SHA-256<code>{t['sha256']}</code>"
-    return f"""      <li class="tool">
+    return f"""      {tool}
         <div class="tool-head">{mark(t.get('icon', 'four'), 44)}<div><h{lvl} class="tool-name"><a href="{base}{e(t['slug'])}/">{e(t['name'])}</a></h{lvl}><p class="tagline">{e(t['tagline'])}</p></div></div>
         <p class="desc">{e(t['description'])}</p>
         <ul class="badges" aria-label="Tags">{badges}</ul>
@@ -228,12 +260,18 @@ for t in cfg["tools"]:
         if not t.get("section"): problems.append(f'tool "{t["slug"]}": category "{t.get("category")}" uses sections, so this loose tool needs a "section"')
     for f in [t["file"]] + [x["file"] for x in t.get("extras", [])]:
         if not (ROOT / f).is_file(): problems.append(f'tool "{t["slug"]}": file not found: {f}')
+    # system colors: every tool of a category with the site bar names its system, and a tool of any other category names none
+    if prep.nav_category(cfg, t.get("category")):
+        if t.get("system") not in prep.SYSTEMS: problems.append(f'tool "{t["slug"]}": needs a "system" (' + ", ".join(prep.SYSTEMS[:-1]) + f', or {prep.SYSTEMS[-1]}) for its system colors')
+    elif "system" in t: problems.append(f'tool "{t["slug"]}": "system" belongs to tools of a category with the site bar alone; take it out')
 for s in SERIES:
     if sectioned_cat(s.get("category")) and not s.get("section"): problems.append(f'series "{s["slug"]}": category "{s.get("category")}" uses sections, so this series needs a "section"')
 if problems:
     sys.exit("tools.json problems, nothing written:\n  " + "\n  ".join(problems))
 # Each tool page with the site bar carries its Menu as it was when the page was prepared, so after a tool of that
 # category is added, renamed, or moved (or a tool leaves the category), its pages need prepare_tool.py --refresh-nav.
+# The same pages carry the system colors as SYS_PALETTE and the tool's "system" had them, so a change to either needs
+# the same run.
 stale = []
 for f, t in prep.tool_files(cfg):
     text = (ROOT / f).read_text(encoding="utf-8")
@@ -243,7 +281,7 @@ for f, t in prep.tool_files(cfg):
     except ValueError as err:
         stale.append(f"{f} ({err})")
 if stale:
-    sys.exit("Site bar out of date, nothing written. Run py prepare_tool.py --refresh-nav, then build_hub.py again:\n  " + "\n  ".join(stale))
+    sys.exit("Site bar or system colors out of date, nothing written. Run py prepare_tool.py --refresh-nav, then build_hub.py again:\n  " + "\n  ".join(stale))
 # Once tools.json lists My Cyber progress, its code reader and slot lists must match the Cyber tools': every segment
 # of its page data has a published tool page (Defense Ladder's grade downloads included) whose /*@t4t-done*/ block
 # carries the same g, k, and slot list, no other Cyber page carries a block, design/progress-code.js's encode part
@@ -316,32 +354,36 @@ home = head(title, desc, SITE + "/", SITE + "/og-image.png") + f"""<body>
 
 # ---- one page per category, plus an all-tools page
 def note(x): return f'    <p class="cat-note">{e(x["note"])}</p>\n' if x.get("note") else ""
-def cards(ts, base, lvl): return '    <ul class="tools">\n' + "".join(tool_card(t, base, lvl) for t in ts) + "    </ul>\n"
-def series_block(s, base, lvl):
+def cards(ts, base, lvl, colored=False): return '    <ul class="tools">\n' + "".join(tool_card(t, base, lvl, colored) for t in ts) + "    </ul>\n"
+def series_block(s, base, lvl, colored=False):
     n = len(in_series(s["slug"]))
     return (f'    <h{lvl} class="series-h" id="s-{e(s["slug"])}"><a href="{base}{e(s["slug"])}/">{e(s["title"])}</a><span class="count">{n} tool{"s" if n != 1 else ""}</span></h{lvl}>\n'
-            f'    <p class="cat-note">{e(s["description"])}</p>\n' + cards(in_series(s["slug"]), base, lvl + 1))
-def listing(c, base, lvl=2, sectioned=False):
+            f'    <p class="cat-note">{e(s["description"])}</p>\n' + cards(in_series(s["slug"]), base, lvl + 1, colored))
+def listing(c, base, lvl=2, sectioned=False, colored=False):
     """A category's tools: loose tools first (names at heading level lvl), then one group per series (heading lvl, names lvl+1).
-    When sectioned, group everything under its section (heading lvl), with loose tools and series one level below."""
+    When sectioned, group everything under its section (heading lvl), with loose tools and series one level below.
+    colored (the category's own page, when it has the site bar): cards carry their system colors, and the color key
+    follows the category note."""
+    key = sys_key(prep.nav_category(cfg, c["slug"])["nav_label"]) if colored else ""
     secs = sections_in(c["slug"]) if sectioned else []
     if not secs:
         loose = loose_in(c["slug"])
-        out = note(c) + (cards(loose, base, lvl) if loose else "")
+        out = note(c) + key + (cards(loose, base, lvl, colored) if loose else "")
         for s in series_in(c["slug"]):
-            out += series_block(s, base, lvl)
+            out += series_block(s, base, lvl, colored)
         return out
-    out = note(c)
+    out = note(c) + key
     for sec in secs:
         out += f'    <h{lvl} class="section-h" id="sec-{e(sec["slug"])}">{e(sec["title"])}</h{lvl}>\n'
         if sec.get("intro"): out += f'    <p class="section-intro">{e(sec["intro"])}</p>\n'
         loose = loose_in(c["slug"], sec["slug"])
-        if loose: out += cards(loose, base, lvl + 1)
+        if loose: out += cards(loose, base, lvl + 1, colored)
         for s in series_in_sec(c["slug"], sec["slug"]):
-            out += series_block(s, base, lvl + 1)
+            out += series_block(s, base, lvl + 1, colored)
     return out
 for c in CATS:
-    page = head(f"{c['title']} | {cfg['name']}", c["description"], f"{SITE}/{c['slug']}/", SITE + "/og-image.png") + f"""<body>{hub_nav(c["slug"], c["slug"] + "/", ("category", c["slug"]))}
+    colored = bool(prep.nav_category(cfg, c["slug"]))   # system colors go with the site bar
+    page = head(f"{c['title']} | {cfg['name']}", c["description"], f"{SITE}/{c['slug']}/", SITE + "/og-image.png", HUB_SYS if colored else "") + f"""<body>{hub_nav(c["slug"], c["slug"] + "/", ("category", c["slug"]))}
 <header class="hero small">
   <div class="wrap">
     {LOGO("../")}
@@ -352,7 +394,7 @@ for c in CATS:
 </header>
 <main class="wrap">
   <section aria-label="{e(c['title'])} tools">
-{listing(c, "../", 2, sectioned=True)}  </section>
+{listing(c, "../", 2, sectioned=True, colored=colored)}  </section>
 </main>
 """ + FOOT
     (ROOT / c["slug"]).mkdir(exist_ok=True)
@@ -362,8 +404,9 @@ for s in SERIES:
         continue
     c = next(c for c in CATS if c["slug"] == s["category"])
     # the site bar's trail already links up to the category page, so a series page with the bar skips the back link
-    crumb = "" if prep.nav_category(cfg, c["slug"]) else f'\n    <p class="crumb"><a href="../{e(c["slug"])}/">&larr; {e(c["title"])}</a></p>'
-    page = head(f"{s['title']} | {cfg['name']}", s["description"], f"{SITE}/{s['slug']}/", SITE + "/og-image.png") + f"""<body>{hub_nav(c["slug"], s["slug"] + "/", ("series", s["slug"]))}
+    colored = bool(prep.nav_category(cfg, c["slug"]))
+    crumb = "" if colored else f'\n    <p class="crumb"><a href="../{e(c["slug"])}/">&larr; {e(c["title"])}</a></p>'
+    page = head(f"{s['title']} | {cfg['name']}", s["description"], f"{SITE}/{s['slug']}/", SITE + "/og-image.png", HUB_SYS if colored else "") + f"""<body>{hub_nav(c["slug"], s["slug"] + "/", ("series", s["slug"]))}
 <header class="hero small">
   <div class="wrap">
     {LOGO("../")}{crumb}
@@ -373,7 +416,7 @@ for s in SERIES:
 </header>
 <main class="wrap">
   <section aria-label="{e(s['title'])} tools">
-{note(s)}{cards(in_series(s["slug"]), "../", 2)}  </section>
+{note(s)}{cards(in_series(s["slug"]), "../", 2, colored)}  </section>
 </main>
 """ + FOOT
     (ROOT / s["slug"]).mkdir(exist_ok=True)

@@ -7,8 +7,11 @@
 <style>
 :root{
   box-sizing:border-box;
-  --bg:#EEF2F5;--face:#FFFFFF;--ink:#17212B;--muted:#4A5868;--rule:#C3CDD7;--accent:#1F5C9E;--focus:#1F5C9E;
-  --ok:#23794A;--retry:#B35A00;--track:#D5DDE5;--warn-bg:#FFF4E5;--warn-line:#B35A00;--sel:#DFE9F5;--on-accent:#FFFFFF;
+  /* --accent is the teal of pages that cover every system; to retry is the gold family (--retry, --retry-ink,
+     --warn-line); the system colors arrive as --t4t-* tokens from the block prepare_tool.py adds, each read with a
+     fallback, so that block stays the one home of every system color */
+  --bg:#EEF2F5;--face:#FFFFFF;--ink:#17212B;--muted:#4A5868;--rule:#C3CDD7;--accent:#0B6E8C;--focus:#1F5C9E;
+  --ok:#23794A;--retry:#F2B134;--retry-ink:#5A3E00;--track:#D5DDE5;--warn-bg:#FFF4E5;--warn-line:#5A3E00;--sel:#DFE9F5;--on-accent:#FFFFFF;
   --body:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
   --mono:ui-monospace,"Cascadia Mono","SF Mono",SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;
   --t-xs:.8125rem;--t-sm:.875rem;--t-base:1rem;--t-lg:1.125rem;--t-xl:1.375rem;--t-title:2rem;
@@ -16,17 +19,17 @@
 }
 @media (prefers-color-scheme:dark){
   :root:not([data-theme="light"]){
-    --bg:#111922;--face:#19242F;--ink:#E2E9F0;--muted:#A3B1C0;--rule:#34465A;--accent:#8CC4F2;--focus:#8CC4F2;
-    --ok:#4DBB7F;--retry:#F0A04B;--track:#2A3949;--warn-bg:#2B2216;--warn-line:#F0A04B;--sel:#22344A;--on-accent:#111922;color-scheme:dark;
+    --bg:#111922;--face:#19242F;--ink:#E2E9F0;--muted:#A3B1C0;--rule:#34465A;--accent:#4FC3DB;--focus:#8CC4F2;
+    --ok:#4DBB7F;--retry:#F5D442;--retry-ink:#2B1D00;--track:#2A3949;--warn-bg:#2B2216;--warn-line:#F5D442;--sel:#22344A;--on-accent:#111922;color-scheme:dark;
   }
 }
 :root[data-theme="dark"]{
-  --bg:#111922;--face:#19242F;--ink:#E2E9F0;--muted:#A3B1C0;--rule:#34465A;--accent:#8CC4F2;--focus:#8CC4F2;
-  --ok:#4DBB7F;--retry:#F0A04B;--track:#2A3949;--warn-bg:#2B2216;--warn-line:#F0A04B;--sel:#22344A;--on-accent:#111922;color-scheme:dark;
+  --bg:#111922;--face:#19242F;--ink:#E2E9F0;--muted:#A3B1C0;--rule:#34465A;--accent:#4FC3DB;--focus:#8CC4F2;
+  --ok:#4DBB7F;--retry:#F5D442;--retry-ink:#2B1D00;--track:#2A3949;--warn-bg:#2B2216;--warn-line:#F5D442;--sel:#22344A;--on-accent:#111922;color-scheme:dark;
 }
 *,*::before,*::after{box-sizing:inherit}
 html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
-body{margin:0;background:var(--bg);color:var(--ink);font:400 var(--t-base)/1.5 var(--body)}
+body{margin:0;background:var(--t4t-page,var(--bg));color:var(--ink);font:400 var(--t-base)/1.5 var(--body)}
 a{color:var(--accent);text-underline-offset:2px;overflow-wrap:anywhere}
 button,textarea{font:inherit;color:inherit}
 :focus-visible{outline:3px solid var(--focus);outline-offset:2px}
@@ -35,6 +38,7 @@ button,textarea{font:inherit;color:inherit}
 .skip:focus{left:.5rem}
 .wrap{max-width:60rem;margin:0 auto;padding:0 16px 2rem}
 header.top{padding:1.4rem 0 .4rem}
+header.top[data-t4t-band]::before{content:"";display:block;height:4px;margin:0 0 .8rem;border-radius:2px;background:var(--t4t-band,transparent)}
 h1{margin:0 0 .3rem;font:700 var(--t-title)/1.15 var(--body)}
 h2{margin:0 0 .5rem;font:700 var(--t-xl)/1.25 var(--body)}
 h3{margin:1.2rem 0 .4rem;font:700 var(--t-lg)/1.3 var(--body)}
@@ -44,6 +48,10 @@ h6{margin:.6rem 0 .1rem;font:700 var(--t-sm)/1.35 var(--body)}
 p{margin:0 0 .6rem}
 .lede{font-size:var(--t-lg);color:var(--muted);max-width:44rem}
 .card{margin:1rem 0;padding:1rem 1.1rem;border:1px solid var(--rule);border-radius:10px;background:var(--face)}
+/* a card or a tool's row: its system's band on the top edge, and in the dark theme the outline and glow of a
+   one-system row; each keeps the card surface, so right and to-retry marks stay clear of every system tint */
+.card,.tool[data-t4t-sys]{border-color:var(--t4t-sys-edge,var(--rule));border-width:var(--t4t-sys-ow,1px);box-shadow:var(--t4t-sys-glow,none);
+  background-image:var(--t4t-band,linear-gradient(transparent,transparent));background-size:100% 3px;background-repeat:no-repeat}
 .note,.meta{font-size:var(--t-sm);color:var(--muted)}
 .btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:.45rem 1rem;border:2px solid var(--accent);
   border-radius:8px;background:var(--accent);color:var(--on-accent);font-weight:650;cursor:pointer;text-align:center}
@@ -70,13 +78,17 @@ label{display:block;font-weight:650}
 .print-code{display:none}
 /* By tool */
 .tool{padding:.7rem 0;border-top:1px solid var(--rule)}
-h4+.tool,h3+.tool{border-top:0}
+h4+.tool:not([data-t4t-sys]),h3+.tool:not([data-t4t-sys]){border-top:0}
+.tool[data-t4t-sys]{margin:.5rem 0;padding:.7rem .8rem;border-style:solid;border-radius:8px}
+.tool-h .t4t-chip,.grp .t4t-chip{margin-left:.15rem}
+.grp .t4t-chip{font-size:var(--t-xs)}
 .tool-h{margin:0 0 .15rem;font-weight:700;font-size:var(--t-lg)}
 .tool-n{margin:0 0 .35rem}
 .meter{display:flex;height:.55rem;max-width:28rem;margin:.1rem 0 .45rem;border-radius:4px;background:var(--track);overflow:hidden;forced-color-adjust:none}
 .meter span{display:block;height:100%}
 .meter .m-ok{background:var(--ok)}
-.meter .m-re{background:var(--retry)}
+/* to retry: gold stripes beside gold ink, so the bar reads apart from the solid green one by pattern as well */
+.meter .m-re{background:repeating-linear-gradient(135deg,var(--retry) 0 4px,var(--retry-ink) 4px 6px)}
 details{margin:.2rem 0 0}
 summary{display:inline-flex;align-items:center;min-height:44px;cursor:pointer;color:var(--accent);font-weight:600}
 summary:hover{text-decoration:underline;text-underline-offset:3px}
@@ -110,7 +122,7 @@ footer.foot{margin-top:1.6rem;padding-top:.8rem;border-top:1px solid var(--rule)
 @media (prefers-reduced-motion:no-preference){.btn,.more{transition:background-color .12s}}
 @media print{
   body{background:#fff;color:#000}
-  .skip,.btn,.more,#open,#finish,.banner,.row,#code,#paste{display:none!important}
+  .skip,.btn,.more,#open,#finish,.banner,.row,#code,#paste,header.top[data-t4t-band]::before{display:none!important}
   .print-code{display:block;margin:.3rem 0 .6rem;font:400 var(--t-base)/1.55 var(--mono);white-space:pre-wrap}
   .items li[hidden]{display:list-item!important}
   .card{border:0;padding:0}
@@ -120,7 +132,7 @@ footer.foot{margin-top:1.6rem;padding-top:.8rem;border-top:1px solid var(--rule)
 <body>
 <a class="skip" href="#main">Skip to your progress</a>
 <main id="main" class="wrap" tabindex="-1">
-<header class="top">
+<header class="top" data-t4t-band>
   <h1>My Cyber progress</h1>
   <p class="lede">Every question you check, every Range check you pass, and every task, finding, and ticket you solve shows up here.</p>
 </header>
@@ -230,6 +242,15 @@ footer.foot{margin-top:1.6rem;padding-top:.8rem;border-top:1px solid var(--rule)
       (s.save || []).forEach(function (key) { (SAVE_OF[key] = SAVE_OF[key] || []).push(s); });
     });
     function retired(r) { return !!(r[4] && r[4].retired); }
+    /* system colors: a tool's system (s.sys) and a Defense Ladder unit's (a group's sys: one system, or a list of two)
+       show as a chip with the system's name; D.sysNames holds the names */
+    var SYS_NAME = D.sysNames || {};
+    function sysChip(sys, own) {
+      if (!sys || !has.call(SYS_NAME, sys) || !SYS_NAME[sys]) return null;
+      var c = el('span', 't4t-chip', SYS_NAME[sys]);
+      if (own) c.setAttribute('data-t4t-sys', sys);
+      return c;
+    }
     /* Level 1 to 3 checks make a Range's total; Level 4 (generated layouts, and Cisco's original two-site layout) is extra credit */
     function core(s, r) { var x = s.grp[r[3]]; return s.type !== 'range' || !!(x && !x.l4 && (x.level || 0) <= 3); }
 
@@ -449,7 +470,8 @@ footer.foot{margin-top:1.6rem;padding-top:.8rem;border-top:1px solid var(--rule)
     function toolRow(s, dg, live) {
       var row = el('div', 'tool'), use = used(s, dg, live), c = count(s, dg, use, function (r) { return core(s, r); }), d, sm, x, open;
       row.setAttribute('data-g', s.g);
-      add(row, add(el('p', 'tool-h'), link('../' + s.href, s.name)));
+      if (s.sys && /^[a-z]+$/.test(s.sys)) row.dataset.t4tSys = s.sys;
+      add(row, add(el('p', 'tool-h'), link('../' + s.href, s.name), ' ', sysChip(s.sys, false)));
       var any = c.right + c.retry > 0 || (dg && /[12]/.test(dg)), audited = live && s.type === 'audit' ? json(s.save[0]) : null;
       audited = !!(audited && s.groups.some(function (x) { return audited[x.id] === true; }));
       open = live && s.type === 'range' ? toRevisit(s, dg) : [];
@@ -524,7 +546,11 @@ footer.foot{margin-top:1.6rem;padding-top:.8rem;border-top:1px solid var(--rule)
     }
     function group(s, x, rows, lvl) {
       var box = el('div', 'grp'), h = el('h' + lvl), meta = [], ul = el('ul', 'items'), base = '../' + s.href, first = rows[0][0], extra = rows.length - MAX;
-      if (s.type === 'dl') { add(h, link(base + '#' + x.grade + '/' + x.id, 'Review: ' + x.name)); meta.push(x.gradeName); }
+      if (s.type === 'dl') {
+        add(h, link(base + '#' + x.grade + '/' + x.id, 'Review: ' + x.name)); meta.push(x.gradeName);
+        /* the unit's system: one chip, or one for each system of a two-system unit */
+        (Array.isArray(x.sys) ? x.sys : [x.sys]).forEach(function (y) { var c = sysChip(y, true); if (c) add(h, ' ', c); });
+      }
       else if (s.type === 'range') { add(h, link(base + '#item=' + item(first), 'Open ' + s.name + ', ' + (x.l4 ? 'Level 4' : x.name))); if (x.title) meta.push(x.title); }
       else if (s.type === 'cli') { add(h, link(base + '#item=' + item(first), 'Open the mission ' + x.name)); if (x.grade) meta.push(x.grade); }
       else if (s.type === 'audit') { add(h, link(base + '#item=' + item(first), 'Open the configuration ' + x.name)); if (x.grade) meta.push(x.grade); }

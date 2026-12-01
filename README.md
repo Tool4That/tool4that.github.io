@@ -28,6 +28,8 @@ Live at https://freeapp4that.store/ (primary) and https://tool4that.github.io/ (
 
 Defense Ladder, Net Drills, Lockdown Drills, and Lockdown Range are unofficial, general cybersecurity study and practice, not affiliated with or endorsed by Microsoft, Canonical, Linux Mint, the FreeBSD Project, or Cisco. They teach defensive skills only. Lockdown Range machines are simulations that run entirely in the page. Try hardening commands on a practice VM, not a computer you depend on.
 
+**Color key for the Cybersecurity pages:** each system keeps one color on every page: blue for Windows, purple for Unix-like systems (Linux and FreeBSD), and orange for Cisco. A three-color band marks a tool that covers every system. Every color comes with the system's name on a chip or a letter mark, so the pages read the same with or without color. The palette lives in one place, `SYS_PALETTE` in `prepare_tool.py`, and each cybersecurity tool names its system in `tools.json` and in its manifest (`"system"`: `windows`, `unix`, `cisco`, `all`, or `none`).
+
 ## Add or update tools
 
 1. Keep source pages outside this repository, e.g. `../tool4that-src/<group>/`.

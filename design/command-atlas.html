@@ -9,7 +9,9 @@
   box-sizing:border-box;
   padding-top:env(safe-area-inset-top,0px);
   padding-bottom:env(safe-area-inset-bottom,0px);
-  --bg:#E8ECF0;--face:#F7F9FA;--ink:#17212B;--muted:#55647A;--rule:#C6D0DA;--accent:#1F5C9E;
+  /* --accent is the teal of pages that cover every system; the system colors arrive as --t4t-* tokens from the
+     block prepare_tool.py adds, each read with a fallback, so that block stays the one home of every system color */
+  --bg:#E8ECF0;--face:#F7F9FA;--ink:#17212B;--muted:#55647A;--rule:#C6D0DA;--accent:#0B6E8C;
   --app:#1F5C9E;--tra:#23794A;--int:#A8461A;--lnk:#6E4526;
   --focus:#1F5C9E;--on-ink:#F7F9FA;--sel:#DCE6F2;--ut:#B84A00;
   --title:"Bahnschrift","DIN Alternate","Roboto Condensed","Avenir Next Condensed","Arial Narrow",system-ui,sans-serif;
@@ -21,19 +23,19 @@
 }
 @media (prefers-color-scheme:dark){
   :root:not([data-theme="light"]){
-    --bg:#111922;--face:#19242F;--ink:#E2E9F0;--muted:#98A8B9;--rule:#2E3D4C;--accent:#6AA5EA;
+    --bg:#111922;--face:#19242F;--ink:#E2E9F0;--muted:#98A8B9;--rule:#2E3D4C;--accent:#4FC3DB;
     --app:#6AA5EA;--tra:#4DBB7F;--int:#F0874A;--lnk:#C08B63;
     --focus:#8CC4F2;--on-ink:#111922;--sel:#22344A;--ut:#FB923C;color-scheme:dark;
   }
 }
 :root[data-theme="dark"]{
-  --bg:#111922;--face:#19242F;--ink:#E2E9F0;--muted:#98A8B9;--rule:#2E3D4C;--accent:#6AA5EA;
+  --bg:#111922;--face:#19242F;--ink:#E2E9F0;--muted:#98A8B9;--rule:#2E3D4C;--accent:#4FC3DB;
   --app:#6AA5EA;--tra:#4DBB7F;--int:#F0874A;--lnk:#C08B63;
   --focus:#8CC4F2;--on-ink:#111922;--sel:#22344A;--ut:#FB923C;color-scheme:dark;
 }
 *,*::before,*::after{box-sizing:inherit}
 html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
-body{margin:0;background:var(--bg);color:var(--ink);font:400 var(--t-lg)/1.5 var(--body)}
+body{margin:0;background:var(--t4t-page,var(--bg));color:var(--ink);font:400 var(--t-lg)/1.5 var(--body)}
 a{color:var(--accent);text-underline-offset:2px}
 button,input{font:inherit;color:inherit}
 :focus-visible{outline:3px solid var(--focus);outline-offset:2px}
@@ -42,6 +44,7 @@ button,input{font:inherit;color:inherit}
 .skip:focus{left:.5rem}
 .wrap{max-width:74rem;margin:0 auto;padding:0 1rem 1.2rem}
 .top{display:flex;flex-wrap:wrap;align-items:baseline;gap:.2rem 1.2rem;padding:1.4rem 0 .6rem}
+.top[data-t4t-band]::before{content:"";display:block;flex:0 0 100%;height:4px;margin:0 0 .5rem;border-radius:2px;background:var(--t4t-band,transparent)}
 h1{margin:0;font:700 var(--t-title)/1 var(--title)}
 .lede{flex:1 1 22rem;margin:0;font-size:var(--t-base);color:var(--muted)}
 #app{display:none}
@@ -77,6 +80,10 @@ h1{margin:0;font:700 var(--t-title)/1 var(--title)}
 .seg{display:flex;flex-wrap:wrap;gap:.35rem;margin:.6rem 0}
 .pill{min-height:2.1rem;padding:.3rem .8rem;border:1.5px solid var(--rule);border-radius:999px;background:var(--face);font-weight:600;font-size:var(--t-md);cursor:pointer}
 .pill[aria-checked="true"]{border-color:var(--ink);background:var(--ink);color:var(--on-ink)}
+/* a system's pill, once chosen, fills with that system's color; its name stays on it */
+.pill[data-t4t-sys][aria-checked="true"]{border-color:var(--t4t-sys,var(--ink));background:var(--t4t-sys,var(--ink));color:var(--t4t-on,var(--on-ink))}
+/* forced colors: a chosen pill takes the highlight pair, drawn as written (the browser's plate behind text would cover a label in the on-color) */
+@media (forced-colors:active){.pill[aria-checked="true"],.pill[data-t4t-sys][aria-checked="true"]{forced-color-adjust:none;border-color:Highlight;background:Highlight;color:HighlightText}}
 /* list: group heading 15 bold > rows 14 regular */
 .gh{margin:1rem 0 .3rem;font:700 var(--t-base)/1.3 var(--body)}
 .gh:first-child{margin-top:.2rem}
@@ -84,10 +91,16 @@ h1{margin:0;font:700 var(--t-title)/1 var(--title)}
 .it{display:flex;align-items:center;gap:.45rem;width:100%;min-height:2.3rem;padding:.35rem .55rem;border:0;border-left:4px solid transparent;border-radius:4px;background:none;text-align:left;font-size:var(--t-md);line-height:1.3;cursor:pointer}
 .it:hover{background:var(--face)}
 .it[aria-current="true"]{background:var(--sel);box-shadow:inset 0 0 0 1px var(--accent)}
+/* a command's row carries its system: an edge in the system color, beside the system's name in the row */
+.it[data-t4t-sys]{box-shadow:inset 3px 0 0 var(--t4t-sys,transparent)}
+.it[data-t4t-sys][aria-current="true"]{box-shadow:inset 3px 0 0 var(--t4t-sys,transparent),inset 0 0 0 1px var(--accent)}
 .it .t{flex:1}
 .it code.t{font-size:var(--t-md);overflow-wrap:anywhere}
 .it .tg{flex:none;font-size:var(--t-xs);font-weight:600;color:var(--muted);white-space:nowrap}
 .inline{margin:.2rem 0 .7rem .3rem;padding:.8rem .9rem;border:1px solid var(--rule);border-radius:8px;background:var(--face)}
+/* a details card: its system's band on the top edge, and in the dark theme the outline and glow of a one-system card */
+.inline,.detail{border-color:var(--t4t-sys-edge,var(--rule));border-width:var(--t4t-sys-ow,1px);box-shadow:var(--t4t-sys-glow,none);
+  background-image:var(--t4t-band,linear-gradient(transparent,transparent));background-size:100% 3px;background-repeat:no-repeat}
 /* detail: title 18 > section heading 16 > body 15 > secondary 13 > badges 12 */
 .d{font-size:var(--t-base);overflow-wrap:anywhere}  /* a long path or setting name wraps in place of pushing the page sideways */
 .d h2{margin:0;font:700 var(--t-xl)/1.3 var(--body)}
@@ -98,8 +111,8 @@ h1{margin:0;font:700 var(--t-title)/1 var(--title)}
 .d ul{margin:0;padding-left:1.1rem}
 .d li{margin:.2rem 0}
 code{font:var(--t-sm) var(--mono);overflow-wrap:anywhere}
-.sb{flex:none;padding:.05rem .5rem;border:1.5px solid var(--sbc,var(--muted));border-radius:999px;font-size:var(--t-xs);font-weight:700;line-height:1.4;color:var(--sbc,var(--muted));white-space:nowrap}
-.sb-windows{--sbc:var(--app)}.sb-linux{--sbc:var(--tra)}.sb-freebsd{--sbc:var(--int)}.sb-cisco{--sbc:var(--lnk)}
+/* a system's name in its color (data-t4t-sys), on a surface of its own so it reads on a selected row too */
+.sb{flex:none;padding:.05rem .5rem;border:1.5px solid var(--t4t-sys,var(--muted));border-radius:999px;background:var(--face);font-size:var(--t-xs);font-weight:700;line-height:1.4;color:var(--t4t-sys,var(--muted));white-space:nowrap}
 .k{margin-left:.35rem;padding:.12rem .4rem;border:1px solid var(--muted);border-radius:3px;font-size:var(--t-xs);font-weight:600;line-height:1;color:var(--muted);white-space:nowrap;vertical-align:.08em}
 .k-try{display:inline-block;max-width:100%;border-color:var(--tra);color:var(--tra);white-space:normal;line-height:1.3}
 .k-exp{border-color:var(--ink);background:var(--ink);color:var(--on-ink)}
@@ -187,7 +200,7 @@ a.chip{color:var(--accent)}
 #all .list li{margin:.1rem 0}
 #all .pg{color:var(--ut);font-size:var(--t-sm)}
 @media print{
-  #app,.skip{display:none!important}
+  #app,.skip,.top[data-t4t-band]::before{display:none!important}
   #all{display:block!important}
   body{background:#fff}
   #all .list li{break-inside:avoid}
@@ -195,16 +208,15 @@ a.chip{color:var(--accent)}
   html.v-map #app{display:block!important}
   html.v-map #all,html.v-map .tabs,html.v-map .mapv .seg,html.v-map .mapv .flab,html.v-map .mapv details.more{display:none!important}
   /* paper is white in either theme, so print with the light theme's ink */
-  body{--ink:#17212B;--muted:#55647A;--rule:#C6D0DA;--accent:#1F5C9E;--app:#1F5C9E;--tra:#23794A;--int:#A8461A;--lnk:#6E4526;--ut:#B84A00;--face:#fff;--bg:#fff;color:var(--ink)}
+  body{--ink:#17212B;--muted:#55647A;--rule:#C6D0DA;--accent:#0B6E8C;--app:#1F5C9E;--tra:#23794A;--int:#A8461A;--lnk:#6E4526;--ut:#B84A00;--face:#fff;--bg:#fff;color:var(--ink)}
   .step{break-inside:avoid}
 }
-@media (prefers-reduced-motion:no-preference){.it{transition:background .1s}}
 </style>
 </head>
 <body>
 <a class="skip" href="#q">Skip to search</a>
 <div class="wrap">
-<header class="top">
+<header class="top" data-t4t-band>
   <h1>Command Atlas</h1>
   <p class="lede">Every command in the course on Windows, Linux, FreeBSD, and Cisco IOS: what it does, its options, and every lesson, drill, and lab that uses it. Concepts live in the <a id="to-map" href="../study-map/">Study Map</a>.<span id="map-note" hidden> The <a href="#map">Checklist map</a> traces each checklist step to its lessons and practice.</span></p>
 </header>
@@ -284,6 +296,9 @@ a.chip{color:var(--accent)}
   }
   function refocus(sel) { var x = document.querySelector(sel); if (x) x.focus({preventScroll: true}); }
 
+  /* system colors: each command's system maps to a color family (Linux and FreeBSD share one); the names on the
+     pills, rows, and details tell the two apart */
+  var OS_SYS = {windows: 'windows', linux: 'unix', freebsd: 'unix', cisco: 'cisco'};
   var ROLE = {answer: 'Answer', fix: 'Fix', hint: 'Hint', drill: 'Drill', teach: 'Lesson', reference: 'Walkthrough'};
   C.byId = {};
   C.sysName = {};
@@ -323,16 +338,16 @@ a.chip{color:var(--accent)}
     return list.map(function (f) { return [f, cliScore(f, q)]; }).filter(function (x) { return x[1] >= 0; })
       .sort(function (a, z) { return z[1] - a[1] || (a[0].name < z[0].name ? -1 : 1); }).map(function (x) { return x[0]; });
   }
-  function sysBubble(os) { return el('span', {cls: 'sb sb-' + os, text: C.sysName[os] || os}); }
+  function sysBubble(os) { return el('span', {cls: 'sb', 'data-t4t-sys': OS_SYS[os] || null, text: C.sysName[os] || os}); }
   function pugName() { return (C.pug && C.pug.name) || 'Cyber PUG'; }
   function cliItem(f) {
-    var li = el('li', null, [el('button', {cls: 'it', type: 'button', 'data-cmd': f.id, 'aria-current': String(S.cmd === f.id),
+    var li = el('li', null, [el('button', {cls: 'it', type: 'button', 'data-cmd': f.id, 'data-t4t-sys': OS_SYS[f.os] || null, 'aria-current': String(S.cmd === f.id),
       'aria-expanded': wide.matches ? null : String(S.cmd === f.id)}, [
       el('code', {cls: 't', text: f.name}), sysBubble(f.os),
       f.xp ? el('span', {cls: 'tg tg-pug', text: '⚠︎ ' + pugName(), title: 'Only in ' + pugName() + '’s experimental checklist lines so far'})
         : el('span', {cls: 'tg', text: String(f.n), title: plural(f.n, 'use', 'uses') + ' in the apps'})
     ])]);
-    if (!wide.matches && S.cmd === f.id) li.appendChild(el('div', {cls: 'inline'}, [cmdDetail(f)]));
+    if (!wide.matches && S.cmd === f.id) li.appendChild(el('div', {cls: 'inline', 'data-t4t-sys': OS_SYS[f.os] || null}, [cmdDetail(f)]));
     return li;
   }
   function renderList() {
@@ -340,7 +355,7 @@ a.chip{color:var(--accent)}
     filters.textContent = ''; box.textContent = '';
     var seg = el('div', {cls: 'seg', role: 'radiogroup', 'aria-label': 'System'});
     [['all', 'All systems']].concat(C.systems).forEach(function (s) {
-      seg.appendChild(el('button', {cls: 'pill', type: 'button', role: 'radio', 'aria-checked': String(S.sys === s[0]), 'data-sys': s[0], text: s[1]}));
+      seg.appendChild(el('button', {cls: 'pill', type: 'button', role: 'radio', 'aria-checked': String(S.sys === s[0]), 'data-sys': s[0], 'data-t4t-sys': OS_SYS[s[0]] || null, text: s[1]}));
     });
     filters.appendChild(seg);
     var list = cliList(), st = $('#status');
@@ -581,6 +596,7 @@ a.chip{color:var(--accent)}
     items.forEach(function (x) {
       var b = el('button', {cls: 'pill', type: 'button', role: 'radio', 'aria-checked': String(String(on) === String(x[0])), text: x[1]});
       b.setAttribute('data-' + key, x[0]);
+      if (key === 'msys' && OS_SYS[x[0]]) b.setAttribute('data-t4t-sys', OS_SYS[x[0]]);
       seg.appendChild(b);
     });
     return [el('p', {cls: 'flab', id: id, text: label}), seg];
@@ -681,7 +697,10 @@ a.chip{color:var(--accent)}
       renderList();
       var det = $('#detail');
       det.textContent = '';
-      det.appendChild(S.cmd && C.byId[S.cmd] ? cmdDetail(C.byId[S.cmd]) : placeholder());
+      var shown = S.cmd && C.byId[S.cmd] ? C.byId[S.cmd] : null;
+      det.appendChild(shown ? cmdDetail(shown) : placeholder());
+      // the details card takes the system of the command it shows
+      if (shown && OS_SYS[shown.os]) det.setAttribute('data-t4t-sys', OS_SYS[shown.os]); else det.removeAttribute('data-t4t-sys');
     }
     store.set(KP, {sys: S.sys, view: S.view, msys: S.msys, mp: S.mp});
     return back;
