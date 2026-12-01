@@ -27,13 +27,17 @@
    free). Each decision has its own adaptive model, a pair of counts [c0, c1] that starts at [1, 1], adds 2 to the
    count of the bit seen, and halves both (upward) when their sum passes 128; the chance of a 0 is
    floor(4096 * c0 / (c0 + c1)) in 4096ths, or 2048 for a decision at even odds. items() drives the writer and the
-   reader alike. In stream order: d, the detail level (1 time in three steps, 2 time in two steps, 3 time left out);
+   reader alike. In stream order: d, the detail level (1 time in three steps, 2 time in two steps, 3 time left out, 4
+   time and clean repeats left out, and an item to retry carries its tries alone);
    K, the segments; per segment with a mark, in ascending g: Elias-gamma(g - previous g) and Elias-gamma(n), the slots
    carried (1 to 4,095), all at even odds; then per slot: touched, right, measured, and for a measured right slot f,
    the help step, the clean repeats, and the time step (as d allows), or for a measured to-retry slot the tries and the
-   help step, each chosen by the context of the slot before it. The writer builds the code at detail level 1 and steps
-   down to 2, then 3, while it is longer than 1,818 characters (1,999 as copied, group spaces included). The reader
-   encodes what it read again and compares, so only a stream a writer can produce reads.
+   help step, each chosen by the context of the slot before it (level 4 reads clean repeats as 2 and the help step of
+   an item to retry as 0). The writer builds the code at detail level 1 and steps down to 2, 3, then 4, while it is
+   longer than 1,818 characters (1,999 as copied, group spaces included); the codec test proves that level 4 fits for
+   every record of up to 1,881 slots with a 125-bit placement section. The reader encodes what it read again and
+   compares, so only a stream a writer can produce reads, and it refuses a stream that carries more than 8,191 slots in
+   all, so one read costs little whatever the paste.
 
    Check characters: over the symbols of "2" + body (the version digit is the seed, so a CY1 body under CY2- fails),
    r = 0, then r = W*r XOR symbol for each symbol, and the check is W*r, in GF(32) with polynomial x^5 + x^2 + 1; W is
@@ -67,10 +71,10 @@
      so a code with one typo never reads as the start of a code. It gives one of
        {kind: "ok", version: 1, records}                       a valid CY1 code (no mastery key)
        {kind: "ok", version: 2, records, mastery, coarse, detail, sections, skipped}
-                                                               a valid CY2 code; detail is the detail level (1, 2, or
-                                                               3), coarse is true for 2 and 3
+                                                               a valid CY2 code; detail is the detail level (1 to 4),
+                                                               coarse is true for 2 to 4
        {kind: "damaged"}                                       a typo, a missing piece, or a broken structure
-       {kind: "newer"}                                         CY3- or later, or a detail level above 3
+       {kind: "newer"}                                         CY3- or later, or a detail level above 4
        {kind: "dl"}                                            a Defense Ladder code (DL1-), and no CY code
        {kind: "other"}                                         any other text
        {kind: "long"}                                          a paste over 20,000 characters
@@ -101,11 +105,11 @@ s=x.toString(2);for(i=1;i<s.length;i++)io.b(null,0);for(i=0;i<s.length;i++)io.b(
 end:function(){pend++;put(lo<4194304?0:1);return out;}};
 return io;}
 function mk(n){var a=[];while(n--)a.push([1,1]);return a;}
-function items(io,segs,d,known){var T=mk(3),R=mk(3),Me=mk(2),F=mk(2),H=mk(12),Cl=mk(6),B=mk(6),N=mk(6),Hr=mk(12),K,j,g=0,n,i,s,x,sg,dg,hw,ps,pm,pf,ph,pc,pb,pn,pq,t,c,h,f;
-d=io.n(d,63);if(d>3)throw 1;
+function items(io,segs,d,known){var T=mk(3),R=mk(3),Me=mk(2),F=mk(2),H=mk(12),Cl=mk(6),B=mk(6),N=mk(6),Hr=mk(12),K,j,g=0,n,i,s,x,sg,dg,hw,ps,pm,pf,ph,pc,pb,pn,pq,t,c,h,f,z=!segs.length,u=0;
+d=io.n(d,63);if(d>4)throw 1;
 K=io.n(segs.length,63);
 for(j=0;j<K;j++){sg=segs[j]||[0,'',[]];g+=io.n(sg[0]-g,63);if(g>63)throw 0;
-n=io.n(sg[1].length,4095);if(known&&has.call(known,g)&&n>known[g]+256)throw 0;
+n=io.n(sg[1].length,4095);if(known&&has.call(known,g)&&n>known[g]+256||z&&(u+=n)>8191)throw 0;
 dg='';hw=[];ps=0;pm=1;pf=1;ph=0;pc=0;pb=0;pn=0;pq=0;
 for(i=0;i<n;i++){s=+sg[1].charAt(i)||0;x=sg[2][i];
 s=io.b(T[ps],s?1:0)?(io.b(R[ps],s>1?1:0)?2:1):0;ps=s;dg+=s;
@@ -116,20 +120,20 @@ pm=1;x-=1;
 if(s>1){t=x%3;c=(x-t)/3%3;h=(x-x%9)/9%4;f=x<36?0:1;
 f=io.b(F[pf],f);pf=f;
 h=io.b(H[ph],h?1:0)?(io.b(H[4+ph],h>1?1:0)?(io.b(H[8+ph],h>2?1:0)?3:2):1):0;ph=h;
-c=io.b(Cl[pc],c?1:0)?(io.b(Cl[3+pc],c>1?1:0)?2:1):0;pc=c;
+c=d>3?2:io.b(Cl[pc],c?1:0)?(io.b(Cl[3+pc],c>1?1:0)?2:1):0;pc=c;
 t=d<3&&io.b(B[pb],t?1:0)?(d<2&&io.b(B[3+pb],t>1?1:0)?2:1):0;pb=t;
 hw.push(1+t+3*c+9*h+36*f);}
 else{h=x%4;c=(x-h)/4;
 c=io.b(N[pn],c?1:0)?(io.b(N[3+pn],c>1?1:0)?2:1):0;pn=c;
-h=io.b(Hr[pq],h?1:0)?(io.b(Hr[4+pq],h>1?1:0)?(io.b(Hr[8+pq],h>2?1:0)?3:2):1):0;pq=h;
+h=d<4&&io.b(Hr[pq],h?1:0)?(io.b(Hr[4+pq],h>1?1:0)?(io.b(Hr[8+pq],h>2?1:0)?3:2):1):0;pq=h;
 hw.push(1+h+4*c);}}
 if(!/[12]$/.test(dg))throw 0;
 segs[j]=[g,dg,hw];}
 return d;}
-function build(rec,how,extra,d){var b=[],gs=[],ss=[],segs=[],k,i,io,p=0,o='';
+function build(rec,how,extra,d){var b=[],gs=[],ss=[],segs=[],k,i,io,p=0,o='',u=0;
 for(k in rec)if(has.call(rec,k)&&/^[1-9]\d?$/.test(k)&&seg(+k,rec[k])&&trim(rec[k]))gs.push(+k);
 gs.sort(function(x,y){return x-y;});
-for(i=0;i<gs.length;i++)segs.push([gs[i],trim(rec[gs[i]]),how&&has.call(how,gs[i])&&how[gs[i]]||[]]);
+for(i=0;i<gs.length&&(u+=trim(rec[gs[i]]).length)<8192;i++)segs.push([gs[i],trim(rec[gs[i]]),how&&has.call(how,gs[i])&&how[gs[i]]||[]]);
 if(segs.length){io=ac();items(io,segs,d);ss.push([1,io.end()]);}
 for(k in extra)if(has.call(extra,k)&&/^[1-9]\d?$/.test(k)&&+k>1&&+k<64&&extra[k]&&extra[k].length<131071)ss.push([+k,extra[k]]);
 ss.sort(function(x,y){return x[0]-y[0];});
@@ -138,7 +142,7 @@ for(i=0;i<ss.length;i++){gam(b,ss[i][0]-p);p=ss[i][0];gam(b,ss[i][1].length+1);b
 while(b.length%5)b.push(0);
 for(i=0;i<b.length;i+=5)o+=A.charAt(b[i]*16+b[i+1]*8+b[i+2]*4+b[i+3]*2+b[i+4]);
 return 'CY2-'+o+check('2'+o)+check('2'+o,29);}
-function encode(rec,how,extra){var d=1,c=build(rec,how,extra,d);while(c.length>1818&&d<3)c=build(rec,how,extra,++d);return c;}
+function encode(rec,how,extra){var d=1,c=build(rec,how,extra,d);while(c.length>1818&&d<4)c=build(rec,how,extra,++d);return c;}
 function group(c){return c.slice(0,4)+c.slice(4).replace(/(.{10})(?=.)/g,'$1 ');}
 function rec(key,raw){var o;try{o=JSON.parse(raw);}catch(e){return null;}
 return o&&o.v===1&&typeof o.k==='string'&&'t4t.done.'+o.k===key&&seg(o.g,o.s)?{g:o.g,s:trim(o.s),k:o.k}:null;}
@@ -232,8 +236,12 @@ function kase(s){var up=/[A-Z]/.test(s),lo=/[a-z]/.test(s);return up?(lo?3:1):lo
 // may a shorter run stop between word a and the next word b? Not when they look like two groups of one code: a has
 // G characters (5 in CY1, 10 in CY2) and b one to G code characters, in the same letter case or with digits only on one side
 function stop(a,b,G){if(a.length!==G||b.length>G||!/^[0-9A-HJKMNP-TV-Z]+$/i.test(b))return true;var x=kase(a),y=kase(b);return y===3||x+y===3&&x!==3&&x*y>0;}
+// the last run that passed the check characters and failed its structure, with the known it was read with: a run
+// fails the same way every time, so a caller that reads a growing text (the class view joins a code's lines one at a
+// time) never decodes that run twice
+var last={run:null,known:null};
 C.read=function(text,known){
-  var t=text==null?'':String(text),u,m,v,w,ws=[],body='',ends=[],bad=-1,P,Q,G,b=[],i,j,x,out;
+  var t=text==null?'':String(text),u,m,v,w,ws=[],body='',ends=[],bad=-1,P,Q,G,b=[],i,j,x,out,run;
   if(t.length>20000)return {kind:'long'};
   u=t.replace(/[\u00ad\u200b-\u200d\u2060\ufeff]/g,'').replace(/(^|[\r\n])[ \t]*(?:>[ \t]?)+/g,'$1').replace(/[\u2010-\u2015\u2212]/g,'-');
   m=/(^|[^0-9A-Z.])CY[ \t]*([0-9OIL]+)[ \t]*-/i.exec(u);
@@ -253,14 +261,13 @@ C.read=function(text,known){
     i=ends[j];
     if(bad>=0&&i>bad||i<v)continue;
     if(j<ends.length-1&&!stop(ws[j],ws[j+1],G))continue;
-    if(v<2){
-      if(A.charAt(mul(P[i-1]))!==body.charAt(i-1))continue;
-      out=parse(body.slice(0,i-1),known);
-    }else{
-      if(A.charAt(mul(P[i-2]))!==body.charAt(i-2)||A.charAt(mul(Q[i-2],29))!==body.charAt(i-1))continue;
-      out=parse2(b,(i-2)*5,known);
-    }
+    if(v<2){if(A.charAt(mul(P[i-1]))!==body.charAt(i-1))continue;}
+    else if(A.charAt(mul(P[i-2]))!==body.charAt(i-2)||A.charAt(mul(Q[i-2],29))!==body.charAt(i-1))continue;
+    run=v+body.slice(0,i);
+    if(run===last.run&&known===last.known)continue;
+    out=v<2?parse(body.slice(0,i-1),known):parse2(b,(i-2)*5,known);
     if(out)return out;
+    last.run=run;last.known=known;
   }
   return {kind:'damaged'};
 };

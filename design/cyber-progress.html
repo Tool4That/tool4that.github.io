@@ -116,6 +116,8 @@ summary:hover{text-decoration:underline;text-underline-offset:3px}
 .steps>li::marker{font-weight:700}
 /* Class view */
 .vh{position:absolute;width:1px;height:1px;margin:-1px;padding:0;border:0;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap}
+/* words for paper only (the legend's line on the dash that stands for "not measured" there) */
+.cv-ppr{display:none}
 #cv-body[hidden],#cv-out[hidden],#cv-notes-box[hidden]{display:none}
 #cv-box{min-height:9rem;white-space:pre;overflow-x:auto}
 .cv-notes{margin:.2rem 0 0;padding-left:1.2rem}
@@ -171,6 +173,8 @@ summary:hover{text-decoration:underline;text-underline-offset:3px}
 .pg-sc span{position:absolute;top:0;bottom:0;overflow:hidden;white-space:nowrap;text-align:center;border-left:1px solid var(--muted)}
 .pg-sc span:first-child{border-left:0}
 .pg-rh{font-weight:650;overflow-wrap:anywhere}
+/* the learner's name stays in sight while a narrow screen scrolls the grid sideways, as the class table's does */
+.pg-t .pg-rh,.pg-t thead th.pg-name{position:sticky;left:0;z-index:1}
 .pg-c{cursor:pointer}
 .pg-c:focus-visible{outline:3px solid var(--focus);outline-offset:-3px}
 .pg-c:hover .pg-x{text-decoration:underline;text-underline-offset:2px}
@@ -210,6 +214,8 @@ summary:hover{text-decoration:underline;text-underline-offset:3px}
 @media (forced-colors:active){
   .pg-c[aria-expanded="true"]:not(:focus-visible){outline:2px solid Highlight;outline-offset:-2px}
   .pg-bar,.pg-sw{--face:Canvas;--ink:CanvasText;--muted:CanvasText;--pg-1:CanvasText;--pg-2:CanvasText;--pg-3:CanvasText;--pg-4:CanvasText;--pg-5:CanvasText;border-color:CanvasText;background-color:Canvas}
+  /* every shade is one color here, so the legend gives the five ranges in words and keeps the hatch's swatch */
+  .pg-key .pg-sw:not([data-s="0"]){display:none}
 }
 footer.foot{margin-top:1.6rem;padding-top:.8rem;border-top:1px solid var(--rule);font-size:var(--t-sm);color:var(--muted)}
 #app{display:none}
@@ -247,6 +253,10 @@ footer.foot{margin-top:1.6rem;padding-top:.8rem;border-top:1px solid var(--rule)
   .cv-xwide .cv-t th,.cv-xwide .cv-t td{padding:1pt}
   .cv-t .cv-grp,.cv-t .cv-first{border-left:.5pt solid #777;box-shadow:none}
   .cv-t .cv-name{position:static}
+  .cv-ppr{display:inline}
+  /* "not measured" in the Mastery column prints as a dash, so the column stays narrow (the legend says so) */
+  .cv-t td.cv-nm{font-size:0}
+  .cv-t td.cv-nm::after{content:"\2013";font-size:8pt}
   .cv-sort{min-width:0;min-height:0;padding:0}
   .cv-t thead{display:table-header-group}
   #cv-out{font-size:9.5pt}
@@ -274,6 +284,7 @@ footer.foot{margin-top:1.6rem;padding-top:.8rem;border-top:1px solid var(--rule)
   .pg-t thead{display:table-header-group}
   .pg-t tbody tr{break-inside:avoid}
   .pg-rh{white-space:nowrap;overflow:hidden}
+  .pg-t .pg-rh,.pg-t thead th.pg-name{position:static}
   /* a long name ends in an ellipsis; a repeated name's suffix " (2)" stays whole after it */
   .pg-rn{display:flex}
   .pg-nm{min-width:0;overflow:hidden;text-overflow:ellipsis}
@@ -282,8 +293,9 @@ footer.foot{margin-top:1.6rem;padding-top:.8rem;border-top:1px solid var(--rule)
   .pg-sc{height:2.4mm;margin-top:.2mm;font-size:6pt}
   .pg-sc span{border-left-color:#333}
   .pg-bar{--face:#fff;--ink:#000;--muted:#333;height:1.4mm;margin:.15mm 0 .25mm;border:.5pt solid #333;border-radius:1px;--pg-tk:linear-gradient(90deg,#fff 0 .75pt,#000 .75pt 1.5pt,#fff 1.5pt 2.25pt);background-size:2.25pt 100%,2.25pt 100%,2.25pt 100%,var(--pg-w,0%) 100%;print-color-adjust:exact;-webkit-print-color-adjust:exact}
-  .pg-bar[data-s="0"],.pg-sw[data-s="0"]{--pg-img:repeating-linear-gradient(45deg,#333 0 .5pt,transparent .5pt 1.6pt)}
+  .pg-bar[data-s="0"],.pg-sw[data-s="0"]{--pg-img:linear-gradient(#8A8A8A,#8A8A8A);border-style:dashed}
   .pg-x{margin-bottom:-.4mm;padding-bottom:.4mm;font-size:6pt;line-height:1.05;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .pg-mw{display:none}
   .pg-c:focus-visible,.pg-c[aria-expanded="true"]{background:none;box-shadow:none;outline:0}
   /* the page's bottom padding would open a blank upright page after a landscape class print (Phase 3, section 7) */
   :root[data-print="class"] .wrap{padding-bottom:0}
@@ -320,7 +332,7 @@ footer.foot{margin-top:1.6rem;padding-top:.8rem;border-top:1px solid var(--rule)
 
   <section class="card" id="tools" aria-labelledby="h-tools">
     <h2 id="h-tools">By tool</h2>
-    <div id="pg-own"></div>
+    <div id="pg-own-host"></div>
     <div id="tools-body"></div>
     <p class="note scope">These counts follow questions and checks with a right answer. Each tool’s own page also counts labs, reflections, and second-day reviews, so its numbers can differ.</p>
   </section>
@@ -385,7 +397,7 @@ footer.foot{margin-top:1.6rem;padding-top:.8rem;border-top:1px solid var(--rule)
         <p class="note cv-how">Export roster saves the names and codes as a text file on this computer; Load roster opens it again, and also reads learners’ progress files, each named for its learner. While a class shows, printing gives the class view alone; a wide table asks for landscape paper.</p>
         <div id="cv-grid"></div>
         <h3 id="h-cv-table">Learners</h3>
-        <p class="note" id="cv-key"><span id="cv-count"></span> <span class="cv-ok" aria-hidden="true">✓</span> right, <span class="cv-re" aria-hidden="true">↻</span> to retry, and <span class="cv-un" aria-hidden="true">○</span> untouched. Mastery is the mean rating, out of 100, of a learner’s right, measured items, with their count in brackets.<span class="cv-how"> Press a column heading to sort by it: once for the most first, twice for the least first, and a third time for roster order.</span></p>
+        <p class="note" id="cv-key"><span id="cv-count"></span> <span class="cv-ok" aria-hidden="true">✓</span> right, <span class="cv-re" aria-hidden="true">↻</span> to retry, and <span class="cv-un" aria-hidden="true">○</span> untouched. Mastery is the mean rating, out of 100, of a learner’s right, measured items, with their count in brackets.<span class="cv-how"> Press a column heading to sort by it: once for the most first, twice for the least first, and a third time for roster order.</span><span id="cv-coarse" hidden> An asterisk marks a code that carries less detail to stay short, so its mean can read higher than its owner’s own page.</span><span class="cv-ppr"> A dash reads not measured.</span></p>
         <div class="cv-scroll" id="cv-scroll" role="region" aria-labelledby="h-cv-table" tabindex="0"></div>
         <p class="note" id="cv-sorted" role="status"></p>
         <div id="cv-foot"></div>
@@ -732,9 +744,9 @@ footer.foot{margin-top:1.6rem;padding-top:.8rem;border-top:1px solid var(--rule)
     function itemWords(d, v, lvl) {
       var x = parts(d, v), t;
       if (!x) return 'not measured.';
-      if (!x.right) return 'to retry after ' + N_TRIES[x.tries - 1] + ', with ' + N_HELP[x.help] + '. Worth another look.';
-      t = lvl === 3 ? 'time left out of this code' : lvl === 2 && x.time === 1 ? 'longer than the expected time' : N_TIME[x.time];
-      return rate(d, v) + ' of 100. ' + (x.first ? 'Right first time' : 'Right on a later attempt') + ', ' + N_HELP[x.help] + ', ' + N_AGAIN[x.again] + ', and ' + t + '.';
+      if (!x.right) return 'to retry after ' + N_TRIES[x.tries - 1] + (lvl > 3 ? '' : ', with ' + N_HELP[x.help]) + '. Worth another look.';
+      t = lvl > 2 ? 'time left out of this code' : lvl === 2 && x.time === 1 ? 'longer than the expected time' : N_TIME[x.time];
+      return rate(d, v) + ' of 100. ' + (x.first ? 'Right first time' : 'Right on a later attempt') + ', ' + N_HELP[x.help] + ', ' + (lvl > 3 ? 'clean repeats left out of this code' : N_AGAIN[x.again]) + ', and ' + t + '.';
     }
     function words(s, c, o) {
       o = o || {};
@@ -928,6 +940,7 @@ footer.foot{margin-top:1.6rem;padding-top:.8rem;border-top:1px solid var(--rule)
       if (s.type === 'range') return {rel: base + '#item=' + item(r[0]), text: 'Open ' + s.name + ', ' + (x.l4 ? 'Level 4' : x.name)};
       if (s.type === 'cli') return {rel: base + '#item=' + item(r[0]), text: 'Open the mission ' + x.name};
       if (s.type === 'audit') return {rel: base + '#item=' + item(r[0]), text: 'Open the configuration ' + x.name};
+      if (s.type === 'tickets') return {rel: base + '#item=' + item(r[0]), text: 'Open Trouble Tickets, ' + x.name};
       if (s.type !== 'drill') return {rel: base, text: 'Open ' + s.name};
       if (r[1] === 'step') return {rel: base + '#item=' + item(r[0]), text: 'Open the Learn card: ' + lab, own: true};
       if (r[1] === 'judge') return {rel: base + '#item=' + item(r[0]), text: 'Open Fix or break: ' + lab, own: true};
@@ -1092,7 +1105,8 @@ footer.foot{margin-top:1.6rem;padding-top:.8rem;border-top:1px solid var(--rule)
       blocked: 'This window is set to forget saved work (a private window can do that). Your code still holds every result: open a regular window and add it there.',
       same: 'This browser already holds every result in this code.',
       fileBig: 'This file is larger than a progress file. Choose my-cyber-progress.json, or paste the code.',
-      fileNone: 'This file comes without a progress code. Choose my-cyber-progress.json, or paste the code.'
+      fileNone: 'This file comes without a progress code. Choose my-cyber-progress.json, or paste the code.',
+      fileBroken: 'This progress file is damaged, so its code stays unread. Save a fresh copy with Download my progress file, or paste the code.'
     };
     /* LOOKED: the looked-at code's records; LOOKED_W: its step values; LOOKED_R: the whole read (version, detail, skipped) */
     var LOOKED = null, LOOKED_W = {}, LOOKED_R = null, UNDO = null;
@@ -1124,6 +1138,7 @@ footer.foot{margin-top:1.6rem;padding-top:.8rem;border-top:1px solid var(--rule)
         else lines += t2.hm ? ' Mastery is measured on ' + t2.hm + ' of them.' : ' Mastery reads not measured: these results come from before mastery was measured.';
         if (r.detail === 2) lines += ' This code carries time in two steps to stay short, so a time longer than expected counts 5 of 10.';
         if (r.detail === 3) lines += ' This code leaves time out to stay short, so each item counts the full 10 for time.';
+        if (r.detail === 4) lines += ' This code leaves time, clean repeats, and the help on items to retry out to stay short, so each right item counts the full 10 for time and the full 20 for repetition.';
       }
       if (r.skipped && r.skipped.length) lines += ' It also carries a part this page learns about in a later update.';
       tell(say, lines);
@@ -1182,15 +1197,16 @@ footer.foot{margin-top:1.6rem;padding-top:.8rem;border-top:1px solid var(--rule)
       $('add-go').focus();
     }
     function apply() {
-      var p = plan(), undo = [], want = 0, got = 0, fams = {}, carried = [], stays = [], heldGot = 0, mwant = 0, mgot = 0;
+      /* mIn: mastery carried for a result this Add raised; mOut: for a result this browser already held */
+      var p = plan(), undo = [], want = 0, got = 0, fams = {}, carried = [], stays = [], heldGot = 0, mwant = 0, mgot = 0, mIn = 0;
       p.segs.forEach(function (x) {
-        var s = x.s, before = x.cur.raw, m, back, slots = [], i, ok = 0, mb, mo;
+        var s = x.s, before = x.cur.raw, m, back, slots = [], i, ok = 0, mb, mo, up = {};
         if (x.add) {
           m = C.max(x.cur.s, LOOKED[s.g]);
           want += x.add;
           put(s.key, recText(s, m));
           back = own(s).s;
-          for (i = 0; i < m.length; i++) if (at(m, i) > at(x.cur.s, i) && at(back, i) === at(m, i)) { slots.push([i, at(x.cur.s, i), at(m, i)]); ok++; }
+          for (i = 0; i < m.length; i++) if (at(m, i) > at(x.cur.s, i) && at(back, i) === at(m, i)) { slots.push([i, at(x.cur.s, i), at(m, i)]); ok++; up[i] = 1; }
           got += ok;
           if (ok) { undo.push({key: s.key, s: s, before: before, after: get(s.key), slots: slots}); fams[s.family] = s.carried; }
         }
@@ -1200,6 +1216,7 @@ footer.foot{margin-top:1.6rem;padding-top:.8rem;border-top:1px solid var(--rule)
           mb = get(s.mkey);
           mo = carry(s, x.cur.s, LOOKED[s.g], LOOKED_W[s.g] || []);
           mgot += mo.length;
+          mo.forEach(function (y) { if (up[y[0]]) mIn++; });
           if (mo.length) undo.push({key: s.mkey, mastery: true, s: s, before: mb, after: get(s.mkey), slots: mo});
         }
       });
@@ -1218,18 +1235,27 @@ footer.foot{margin-top:1.6rem;padding-top:.8rem;border-top:1px solid var(--rule)
         got += heldGot;
         if (heldGot) undo.push({key: HELD, held: true, before: beforeH, after: get(HELD), slots: slotsH});
       }
-      if (p.held && p.held.madd) {
-        var HW = p.held.HW, nw = {}, gw, beforeW = get(MHELD), slotsW = {}, back2;
+      /* held step values are bare numbers whose meaning rests on the digit beside them: a held digit this Add raised
+         without a value from the code keeps no value, so a to-retry value never reads as a right item's rating */
+      var zero = {}, nz = 0, gz;
+      if (p.held && slotsH) for (gz in slotsH) if (has.call(slotsH, gz)) slotsH[gz].forEach(function (x) {
+        if (p.held.hm[gz].indexOf(x[0]) < 0 && (p.held.HW[gz] || [])[x[0]] > 0) { (zero[gz] = zero[gz] || []).push(x[0]); nz++; }
+      });
+      if (p.held && (p.held.madd || nz)) {
+        var HW = p.held.HW, nw = {}, gw, beforeW = get(MHELD), slotsW = {}, back2, mc = 0;
         for (gw in HW) if (has.call(HW, gw)) nw[gw] = [].slice.call(HW[gw]);
         for (gw in p.held.hm) if (has.call(p.held.hm, gw) && p.held.hm[gw].length) {
           nw[gw] = nw[gw] || [];
           slotsW[gw] = [];
-          p.held.hm[gw].forEach(function (i) { while (nw[gw].length < i) nw[gw].push(0); slotsW[gw].push([i, nw[gw][i] || 0, LOOKED_W[gw][i]]); nw[gw][i] = LOOKED_W[gw][i]; });
+          p.held.hm[gw].forEach(function (i) { while (nw[gw].length < i) nw[gw].push(0); slotsW[gw].push([i, nw[gw][i] || 0, LOOKED_W[gw][i]]); nw[gw][i] = LOOKED_W[gw][i]; mc++; });
         }
+        for (gw in zero) if (has.call(zero, gw)) { slotsW[gw] = slotsW[gw] || []; zero[gw].forEach(function (i) { slotsW[gw].push([i, nw[gw][i], 0]); nw[gw][i] = 0; }); }
+        for (gw in nw) if (has.call(nw, gw) && ![].some.call(nw[gw], function (v) { return v > 0; })) delete nw[gw];
         mwant += p.held.madd;
-        if (put(MHELD, JSON.stringify({v: 1, held: nw}))) {
+        if (Object.keys(nw).length ? put(MHELD, JSON.stringify({v: 1, held: nw})) : (del(MHELD), get(MHELD) == null)) {
           back2 = get(MHELD);
-          for (gw in slotsW) if (has.call(slotsW, gw)) mgot += slotsW[gw].length;
+          mgot += mc;
+          for (gw in p.held.hm) if (has.call(p.held.hm, gw)) p.held.hm[gw].forEach(function (i) { if (slotsH && slotsH[gw] && slotsH[gw].some(function (y) { return y[0] === i; })) mIn++; });
           undo.push({key: MHELD, mheld: true, before: beforeW, after: back2, slots: slotsW});
         }
       }
@@ -1243,7 +1269,8 @@ footer.foot{margin-top:1.6rem;padding-top:.8rem;border-top:1px solid var(--rule)
         if (carried.length) parts.push(and(carried) + (carried.length === 1 ? ' shows' : ' show') + ' them, marked as from another device, the next time you open ' + (carried.length === 1 ? 'it.' : 'them.'));
         if (stays.length) parts.push(and(stays) + ' results stay here and in your code.');
         if (heldGot) parts.push('Results for a tool this page learns about in a later update stay here and in your code.');
-        if (mgot) parts.push('Mastery came along for ' + (mgot <= got ? mgot + ' of them.' : plural(mgot, 'result', 'results') + '.'));
+        if (mIn) parts.push('Mastery came along for ' + mIn + ' of them.');
+        if (mgot > mIn) parts.push('Added mastery for ' + plural(mgot - mIn, 'result', 'results') + ' this browser already held.');
       } else if (mgot) parts.push('Added mastery for ' + plural(mgot, 'result', 'results') + ' this browser already held.');
       if (want > got) parts.push('This browser’s storage for this site is full, so ' + plural(want - got, 'result stays', 'results stay') + ' only in your code. Keep your code: it holds them.');
       if (mwant > mgot) parts.push('This browser’s storage for this site is full, so mastery for ' + plural(mwant - mgot, 'result', 'results') + ' stays only in your code.');
@@ -1275,7 +1302,7 @@ footer.foot{margin-top:1.6rem;padding-top:.8rem;border-top:1px solid var(--rule)
         }
         if (u.mheld) {
           var HW = C.heldHow(cur), gw;
-          for (gw in u.slots) if (has.call(u.slots, gw) && HW[gw]) u.slots[gw].forEach(function (x) { if (HW[gw][x[0]] === x[2]) HW[gw][x[0]] = x[1]; });
+          for (gw in u.slots) if (has.call(u.slots, gw)) { if (!HW[gw]) HW[gw] = []; u.slots[gw].forEach(function (x) { var a = HW[gw]; if ((a[x[0]] || 0) === (x[2] || 0)) { while (a.length < x[0]) a.push(0); a[x[0]] = x[1]; } }); }
           for (gw in HW) if (has.call(HW, gw) && ![].some.call(HW[gw], function (v) { return v > 0; })) delete HW[gw];
           if (Object.keys(HW).length) put(MHELD, JSON.stringify({v: 1, held: HW})); else del(MHELD);
           return;
@@ -1310,16 +1337,28 @@ footer.foot{margin-top:1.6rem;padding-top:.8rem;border-top:1px solid var(--rule)
       tell(say, text, true);
       try { paste.focus(); } catch (e) { /* stays */ }
     }
+    /* a progress file's code: {code} from a readable file, or from a damaged one whose "code" line is whole; {broken} for
+       a progress file damaged past that; {other} for JSON of another kind; null for text that is not JSON */
+    function pfCode(t) {
+      var o = null, m;
+      if (!/^\s*[\[{]/.test(t)) return null;
+      try { o = JSON.parse(t); } catch (e) { o = null; }
+      if (o && o.format === 't4t-cyber-progress' && typeof o.code === 'string') return {code: o.code};
+      m = /"code"\s*:\s*"(CY[^"\\]{1,4000})"/.exec(t);
+      if (m && (!o || o.format === 't4t-cyber-progress')) return {code: m[1]};
+      return /t4t-cyber-progress/.test(t) ? {broken: true} : {other: true};
+    }
     $('load-file').addEventListener('click', function () { pfPick.value = ''; pfPick.click(); });
     pfPick.addEventListener('change', function () {
       var f = pfPick.files && pfPick.files[0];
       if (!f) return;
       if (f.size > CV_BYTES) { fileBad(MSG.fileBig); return; }
       cvFile(f, function (t) {
-        var o = null, was = paste.value, pc = null, kind;
+        var x, was = paste.value, pc = null, kind;
         if (t == null) { fileBad(MSG.fileNone); return; }
-        if (/^\s*\{/.test(t)) { try { o = JSON.parse(t); } catch (e) { o = null; } }
-        if (o && o.format === 't4t-cyber-progress' && typeof o.code === 'string') pc = o.code;
+        x = pfCode(t);
+        if (x && x.broken) { fileBad(MSG.fileBroken); return; }
+        if (x && x.code != null) pc = x.code;
         paste.value = pc != null ? pc : t;
         kind = look();
         /* text that holds no code at all: the box gets its earlier text back */
@@ -1377,10 +1416,39 @@ footer.foot{margin-top:1.6rem;padding-top:.8rem;border-top:1px solid var(--rule)
       cells = cells.map(function (c) { return c.replace(/[\u201c\u201d]/g, '').replace(/\s+/g, ' ').trim(); }).filter(function (c) { return c; });
       return cut(cells.join(', ').replace(/^[\s>]+/, '').replace(/^'(?=[=+\-@])/, '').replace(/[\s:=|>\-\u2013\u2014]+$/, ''), 60);
     }
+    /* the check characters as a join grows a code (added in the Phase 4 and 5 review). The reader tries runs that end where a word ends,
+       longest first, and a join only adds words: every run that ends at an earlier word was tried at an earlier join, and
+       a run's own words, and the word after it, are the same as then (a new word after the old last one can only rule a
+       run out). So a join whose new word ends all fail the check characters reads as the join before it did, and needs no
+       read. cvChk(ct) starts the running check values (P with weight 30 and Q with 29, over the version digit and the
+       code's characters as the reader reads them); cvAdd(o, words) adds words and says whether a new word end passes */
+    function cvChk(ct) {
+      var m = /^CY[ \t]*([0-9OIL]+)[ \t]*[-\u2010-\u2015\u2212]/i.exec(ct), v = m ? +m[1].toUpperCase().replace(/O/g, '0').replace(/[IL]/g, '1') : 0;
+      var o = {v: v, P: [v], Q: [v], body: '', ok: !!m && (v === 1 || v === 2)};
+      if (o.ok) cvAdd(o, ct.slice(m[0].length));
+      return o;
+    }
+    function cvAdd(o, words) {
+      var hit = false;
+      words.replace(/[\u2010-\u2015\u2212]/g, '-').split(/\s+/).forEach(function (w) {
+        var i, x, c, n;
+        w = w.replace(/-+/g, '').toUpperCase().replace(/O/g, '0').replace(/[IL]/g, '1');
+        if (!w || !o.ok) return;
+        for (i = 0; i < w.length; i++) {
+          c = w.charAt(i); x = C.A.indexOf(c);
+          if (x < 0) { o.ok = false; return; }
+          o.P.push(C.mul(o.P[o.P.length - 1]) ^ x); o.Q.push(C.mul(o.Q[o.Q.length - 1], 29) ^ x); o.body += c;
+        }
+        n = o.body.length;
+        if (o.v > 1 ? n >= 2 && C.A.charAt(C.mul(o.P[n - 2])) === o.body.charAt(n - 2) && C.A.charAt(C.mul(o.Q[n - 2], 29)) === o.body.charAt(n - 1)
+          : n >= 1 && C.A.charAt(C.mul(o.P[n - 1])) === o.body.charAt(n - 1)) hit = true;
+      });
+      return hit;
+    }
     /* one step: the entry that starts at line i (0-based). Gives {next, skip} for a line without an entry,
        {next, note} for a line to check, or {next, learner, note?} */
     function cvStep(L, i, st) {
-      var line = L[i], m, at0, ct, tab, whole, r, j, k, mm, text, name, label, twin, note = null;
+      var line = L[i], m, at0, ct, tab, whole, r, j, k, mm, text, name, label, twin, note = null, run;
       if (!CV_WORD.test(line)) return {next: i + 1, skip: true};
       if (line.length > CV_LINE) return {next: i + 1, note: {line: i + 1, label: '', kind: 'long'}};
       m = CV_PRE.exec(line);
@@ -1403,14 +1471,16 @@ footer.foot{margin-top:1.6rem;padding-top:.8rem;border-top:1px solid var(--rule)
          first join that reads wins (a code cut short never reads, so a whole code never takes a line it does not own) */
       whole = tab < 0 && !/[^0-9A-Za-z \u2010-\u2015\u2212-]/.test(ct);
       if (r.kind === 'damaged' && whole) {
-        text = ct;
+        text = ct; run = cvChk(ct);
         for (j = i + 1; j < L.length && j <= i + CV_WRAP; j++) {
           mm = CV_PRE.test(L[j]) ? null : CV_MORE.exec(L[j]);
           if (!mm || (/[A-Z]/.test(mm[1]) && /[a-z]/.test(mm[1]))) break;
           text += '\n' + mm[1];
           if (text.length > CV_JOIN) break;
-          r = C.read(text, KNOWN);
-          if (r.kind === 'ok') { ct = text; k = j + 1; break; }
+          if (cvAdd(run, mm[1])) {
+            r = C.read(text, KNOWN);
+            if (r.kind === 'ok') { ct = text; k = j + 1; break; }
+          }
           if (mm[2]) break;
         }
         if (r.kind !== 'ok') r = {kind: 'damaged'};
@@ -1514,7 +1584,9 @@ footer.foot{margin-top:1.6rem;padding-top:.8rem;border-top:1px solid var(--rule)
     function cvRow(p) {
       var tr = el('tr');
       CV.cols.forEach(function (c) {
-        var x = el(c.row ? 'th' : 'td', c.row ? 'cv-name' : c.first ? 'cv-first' : null, String(c.text ? c.text(p) : c.get(p)));
+        /* a cell's text, or {text, cls} for a cell with a class of its own */
+        var v = c.text ? c.text(p) : c.get(p), o = v && typeof v === 'object', x = el(c.row ? 'th' : 'td', c.row ? 'cv-name' : c.first ? 'cv-first' : null, String(o ? v.text : v));
+        if (o && v.cls) x.classList.add(v.cls);
         if (c.row) x.scope = 'row';
         add(tr, x);
       });
@@ -1567,7 +1639,7 @@ footer.foot{margin-top:1.6rem;padding-top:.8rem;border-top:1px solid var(--rule)
         btn.querySelector('.cv-arrow').textContent = up ? '▲' : '▼';
       }
       $('cv-sorted').textContent = !dir ? 'Rows are in roster order.'
-        : 'Sorted by ' + cvSays(col) + ': ' + (az ? (dir === 1 ? 'A to Z' : 'Z to A') : (dir === 1 ? 'most first' : 'least first')) + '.';
+        : 'Sorted by ' + cvSays(col) + ': ' + (az ? (dir === 1 ? 'A to Z' : 'Z to A') : (dir === 1 ? 'most first' : 'least first')) + '.' + (PG_G['pg-class'] ? ' The progress grid above keeps roster order.' : '');
     }
     /* the items with the most learners in one state (key: re or un), in the given tools; ties keep the page's tool order and each tool's item order */
     function cvTop(key, segs) {
@@ -1717,16 +1789,16 @@ footer.foot{margin-top:1.6rem;padding-top:.8rem;border-top:1px solid var(--rule)
     /* one picked file as roster text. A progress file becomes one line, "<file name>: <code>" (the code alone while the
        file has its stock name, so the row reads Learner N); other JSON stays out; any other text is roster lines */
     function cvFileText(name, text) {
-      var o = null, base;
-      if (!/^\s*[\[{]/.test(text)) return {text: text};
-      try { o = JSON.parse(text); } catch (e) { return {text: text}; }
-      if (!o || o.format !== 't4t-cyber-progress' || typeof o.code !== 'string') return {skip: true};
+      var o = pfCode(text), base;
+      if (!o) return {text: text};
+      if (o.broken) return {broken: true};
+      if (o.other) return {skip: true};
       base = String(name).replace(/\.[A-Za-z0-9]{1,5}$/, '').replace(/[\s:;"“”]+/g, ' ').trim();
       o = o.code.replace(/\s+/g, ' ').trim();
       return !base || CV_STOCK.test(base) ? {text: o, plain: true} : {text: cut(base, 60) + ': ' + o};
     }
     $('cv-file').addEventListener('change', function () {
-      var files = [].slice.call(this.files || []), out = [], i = 0, total = 0, plain = 0, left = 0;
+      var files = [].slice.call(this.files || []), out = [], i = 0, total = 0, plain = 0, left = 0, bad = [];
       if (!files.length) return;
       files.forEach(function (f) { total += f.size; });
       if (total > CV_BYTES) { cvRefuse(CV_MSG.big); return; }
@@ -1735,12 +1807,13 @@ footer.foot{margin-top:1.6rem;padding-top:.8rem;border-top:1px solid var(--rule)
         if (f) {
           cvFile(f, function (t) {
             var x = t == null ? {skip: true} : cvFileText(f.name, t);
-            if (x.skip) left++; else { out.push(x.text); if (x.plain) plain++; }
+            if (x.skip) left++; else if (x.broken) bad.push(cut(String(f.name), 60)); else { out.push(x.text); if (x.plain) plain++; }
             next();
           });
           return;
         }
-        if (!out.length) { cvRefuse(CV_MSG.file); return; }
+        if (bad.length) note.push((bad.length === 1 ? 'One progress file is damaged and stayed out: ' : bad.length + ' progress files are damaged and stayed out: ') + and(bad) + '. Ask for a fresh copy, saved with Download my progress file.');
+        if (!out.length) { cvRefuse(bad.length ? note[0] : CV_MSG.file); return; }
         if (plain) note.push(plural(plain, 'progress file still has', 'progress files still have') + ' the name my-cyber-progress, so ' + (plain === 1 ? 'it shows' : 'they show') + ' as Learner and a number. Rename each file with its learner’s name, or type the name before the code in the box.');
         if (left) note.push(plural(left, 'file', 'files') + ' of another kind stayed out.');
         text = out.join('\n');
@@ -1770,10 +1843,13 @@ footer.foot{margin-top:1.6rem;padding-top:.8rem;border-top:1px solid var(--rule)
     $('cv-scroll').addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('.cv-sort'); if (b) cvSort(b.getAttribute('data-col')); });
     /* Mastery (Phase 4): one column of its own, the mean rating of the learner's right, measured items and how many
        there are. get() is the sort key (-1, the none value, where the learner has no rating); text() is the cell */
-    cvMore.push(function (cols) {
+    cvMore.push(function (cols, CV) {
+      /* a code that carries less detail to stay short (detail level 2 to 4) gets an asterisk beside its mean, and the
+         legend says what it means while such a code shows. "not measured" prints as a dash, so the column stays narrow */
+      $('cv-coarse').hidden = !CV.learners.some(function (p) { return p.read && p.read.coarse && p.m.n; });
       cols.push({id: 'm.mean', name: 'Mastery', part: ['mean', 'Mean', 'mean rating', 'cv-mh'], width: 8.25, none: -1,
         get: function (p) { return p.m.n ? Math.floor(p.m.sum / p.m.n + 0.5) : -1; },
-        text: function (p) { return p.m.n ? Math.floor(p.m.sum / p.m.n + 0.5) + ' (' + p.m.n + ')' : p.m.re ? 'to retry' : 'not measured'; }});
+        text: function (p) { return p.m.n ? Math.floor(p.m.sum / p.m.n + 0.5) + ' (' + p.m.n + ')' + (p.read && p.read.coarse ? '*' : '') : p.m.re ? 'to retry' : {text: 'not measured', cls: 'cv-nm'}; }});
     });
     /* ---- Progress grid (Phase 5): learners down the side, the three stages of learning across the top. Each cell is a
        bar whose length is the share of items right and whose shade is the mean mastery of the right, measured items; its
@@ -1835,13 +1911,13 @@ footer.foot{margin-top:1.6rem;padding-top:.8rem;border-top:1px solid var(--rule)
       PG.scale = pgTally({dg: function () { return ''; }, hw: function () { return []; }, live: false});
       return PG;
     }
-    /* one learner's bars under every filter at once: T[filter][column] = {t: items counted, r: right, n: right and
+    /* one learner's bars under every filter at once: T[filter][column] = {t: items counted, r: right, mi: to retry, n: right and
        measured, sum: their ratings, re: to retry and measured, un: right and not measured, pt: items per part}. The
        counts come from one pass over the slots; n, sum, and re come from Phase 4's mastery() over the same items (core, in
        the view), so the shade always follows the Mastery column's rule */
     function pgTally(row) {
       var T = [], f, c;
-      for (f = 0; f < 4; f++) { T.push([]); for (c = 0; c < 4; c++) T[f].push({t: 0, r: 0, n: 0, sum: 0, re: 0, un: 0, pt: [0, 0, 0, 0]}); }
+      for (f = 0; f < 4; f++) { T.push([]); for (c = 0; c < 4; c++) T[f].push({t: 0, r: 0, mi: 0, n: 0, sum: 0, re: 0, un: 0, pt: [0, 0, 0, 0]}); }
       PG.segs.forEach(function (q) {
         var s = q.s, dg = row.dg(s.g) || '', hw = row.hw(s.g) || [], use = used(s, dg, row.live), i, r, p, d, o, m, x;
         for (i = 0; i < s.slots.length; i++) {
@@ -1853,7 +1929,7 @@ footer.foot{margin-top:1.6rem;padding-top:.8rem;border-top:1px solid var(--rule)
           for (f = 0; f < 4; f++) {
             if (f && !(m & (1 << (f - 1)))) continue;
             o = T[f][q.c]; o.t++; o.pt[p]++;
-            if (d === '2') o.r++;
+            if (d === '2') o.r++; else if (d === '1') o.mi++;
           }
         }
         if (dg) for (f = 0; f < 4; f++) { x = mastery(s, dg, hw, use, q.pick[f]); o = T[f][q.c]; o.n += x.n; o.sum += x.sum; o.re += x.re; }
@@ -1866,23 +1942,24 @@ footer.foot{margin-top:1.6rem;padding-top:.8rem;border-top:1px solid var(--rule)
     function pgStep(o) { var m = pgMean(o), k = 1; if (!o.r) return null; if (m == null) return 0; PG_STEPS.forEach(function (x) { if (m >= x) k++; }); return k; }
     /* where each part ends, as a share of the bar: the marks */
     function pgEnds(o) { var a = 0, out = []; o.pt.forEach(function (n) { a += n; out.push(o.t ? a / o.t : 0); }); return out; }
-    /* a cell's words: [the share in words, the mastery in words, the rest for a screen reader] */
+    /* a cell's words: [the share in words, the mastery in words, the rest for a screen reader, the items to retry]. sys:
+       the chosen system's name, or null for the view of every system */
     function pgWords(o, sys) {
       var m = pgMean(o);
-      if (!o.t) return ['zero items for ' + sys, '', ''];
+      if (!o.t) return [sys ? 'zero items for ' + sys : 'zero items yet', '', '', ''];
       return [o.r + ' of ' + o.t + ' right', !o.r ? '' : m == null ? 'mastery not measured' : 'mastery ' + m,
-        !o.r || m == null ? '' : ' of 100' + (o.un ? ', measured on ' + o.n + ' of ' + o.r : '')];
+        !o.r || m == null ? '' : ' of 100' + (o.un ? ', measured on ' + o.n + ' of ' + o.r : ''), o.mi ? o.mi + ' to retry' : ''];
     }
     function pgFacts(d, v, detail) {
       var x = parts(d, v), t;
       if (!x) return d === '2' ? 'Right; mastery not measured.' : 'To retry; mastery not measured.';
-      if (!x.right) return 'To retry after ' + N_TRIES[Math.min(x.tries, 3) - 1] + ', with ' + N_HELP[x.help] + '.';
-      t = detail === 3 ? 'time left out of this code' : detail === 2 && x.time === 1 ? 'longer than the expected time' : N_TIME[x.time];
-      return (x.accuracy + x.hints + x.repetition + x.pace) + ' of 100: ' + (x.first ? 'right first time' : 'right on a later attempt') + ', ' + N_HELP[x.help] + ', ' + N_AGAIN[x.again] + ', and ' + t + '.';
+      if (!x.right) return 'To retry after ' + N_TRIES[Math.min(x.tries, 3) - 1] + (detail > 3 ? '' : ', with ' + N_HELP[x.help]) + '.';
+      t = detail > 2 ? 'time left out of this code' : detail === 2 && x.time === 1 ? 'longer than the expected time' : N_TIME[x.time];
+      return (x.accuracy + x.hints + x.repetition + x.pace) + ' of 100: ' + (x.first ? 'right first time' : 'right on a later attempt') + ', ' + N_HELP[x.help] + ', ' + (detail > 3 ? 'clean repeats left out of this code' : N_AGAIN[x.again]) + ', and ' + t + '.';
     }
-    function pgNext(d, x) {
+    function pgNext(d, x, detail) {
       if (d !== '2') return 'Next: try it again.';
-      return x.again < 2 ? 'Next: get it right again on a later visit, with zero hints, for 10 more.' : 'Repetition is full here, so the next gain is on another item.';
+      return detail > 3 ? 'Next: get it right again on a later visit, with zero hints.' : x.again < 2 ? 'Next: get it right again on a later visit, with zero hints, for 10 more.' : 'Repetition is full here, so the next gain is on another item.';
     }
     function pgSysName(f) { return f ? (D.sysNames && D.sysNames[PG_FILTERS[f][0]]) || PG_FILTERS[f][1] : 'all systems'; }
 
@@ -1934,14 +2011,16 @@ footer.foot{margin-top:1.6rem;padding-top:.8rem;border-top:1px solid var(--rule)
     }
     /* one bar is one element: its fill and its marks are layers of its background, placed by custom properties */
     function pgPaintCell(G, td, row, c) {
-      var o = row.T[G.f][c], w = pgWords(o, pgSysName(G.f)), R = td.pgr, st = R.bar.style, s = pgStep(o), ends = pgEnds(o), j, sc;
+      var o = row.T[G.f][c], w = pgWords(o, G.f ? pgSysName(G.f) : null), R = td.pgr, st = R.bar.style, s = pgStep(o), ends = pgEnds(o), j, sc;
       R.o = o;
       st.setProperty('--pg-w', (o.t ? Math.floor(o.r * 1000 / o.t + 0.5) / 10 : 0) + '%');
       if (s == null) R.bar.removeAttribute('data-s'); else R.bar.setAttribute('data-s', s);
       /* a mark where a part with items ends inside the bar; a mark not in use sits outside the bar's box */
       for (j = 0; j < 3; j++) st.setProperty('--pg-m' + (j + 1), o.t && ends[j] > (j ? ends[j - 1] : 0) && ends[j] < 1 ? 'calc(' + (ends[j] * 100).toFixed(2) + '% - 1.5px)' : '-9px');
-      R.x.textContent = w[0] + (w[1] ? ' · ' + w[1] : '');
-      td.setAttribute('aria-label', R.k.name + ': ' + w[0] + (w[1] ? ', ' + w[1] : '') + w[2] + '.');
+      /* on paper "mastery not measured" prints as "not measured" (the legend's dashed swatch names it), so a cell's words fit its line */
+      R.x.textContent = w[0] + (w[3] ? ' · ' + w[3] : '') + (w[1] ? ' · ' : '');
+      if (w[1]) { if (w[1] === 'mastery not measured') add(R.x, el('span', 'pg-mw', 'mastery '), 'not measured'); else add(R.x, w[1]); }
+      td.setAttribute('aria-label', R.k.name + ': ' + w[0] + (w[3] ? ', ' + w[3] : '') + (w[1] ? ', ' + w[1] : '') + w[2] + '.');
       if (G.one) { sc = pgScale(PG_COLS[c], ends, 'pg-sc pg-csc'); R.sc.parentNode.replaceChild(sc, R.sc); R.sc = sc; }
     }
     function pgPaintHead(G) {
@@ -2063,6 +2142,8 @@ footer.foot{margin-top:1.6rem;padding-top:.8rem;border-top:1px solid var(--rule)
       if (!td) return;
       r = +td.getAttribute('data-r'); c = +td.getAttribute('data-c');
       if (k === 'Enter' || k === ' ' || k === 'Spacebar') { e.preventDefault(); pgOpen(G, r, c); return; }
+      /* a one-row grid stacks its cells on a narrow screen: up and down step through them as left and right do */
+      if (G.one && (k === 'ArrowDown' || k === 'ArrowUp')) k = k === 'ArrowDown' ? 'ArrowRight' : 'ArrowLeft';
       if (k === 'ArrowRight') c = Math.min(3, c + 1); else if (k === 'ArrowLeft') c = Math.max(0, c - 1);
       else if (k === 'ArrowDown') r = Math.min(n - 1, r + 1); else if (k === 'ArrowUp') r = Math.max(0, r - 1);
       else if (k === 'PageDown') r = Math.min(n - 1, r + 10); else if (k === 'PageUp') r = Math.max(0, r - 10);
@@ -2109,7 +2190,7 @@ footer.foot{margin-top:1.6rem;padding-top:.8rem;border-top:1px solid var(--rule)
       if (r[4] && r[4].core) add(li, el('span', 'tag', 'Core skill'));
       /* the item's own system, as Phase 2's chip with its name: one chip a system, none for an item of every system */
       pgSys(s, r).forEach(function (y) { var ch = sysChip(y, true); if (ch) add(li, ' ', ch); });
-      why = el('span', 'pg-why', pgFacts(o.d, o.v, detail) + ' ' + (o.x ? pgNext(o.d, o.x) : 'Next: try it again.'));
+      why = el('span', 'pg-why', pgFacts(o.d, o.v, detail) + ' ' + (o.x ? pgNext(o.d, o.x, detail) : 'Next: try it again.'));
       /* a Capstone task names the teaching unit it draws on (Phase 6, the slot flag u) */
       if (u) add(why, ' Study first: ', link('../' + s.href + '#' + u.grade + '/' + u.id, 'Review: ' + u.name));
       return add(li, why);
@@ -2119,8 +2200,10 @@ footer.foot{margin-top:1.6rem;padding-top:.8rem;border-top:1px solid var(--rule)
       return add(el('li'), c ? o.s.name + ': ' : null, w.own || !lab ? null : lab + ' ', link(w.rel, w.text, 'go'));
     }
     function pgOpen(G, ri, c, keep) {
-      var row = G.rows[ri], k = PG_COLS[c], o, wk, n, h, ol, td, close, say, view;
+      var row = G.rows[ri], k = PG_COLS[c], o, wk, n, h, ol, td, close, say, view, ae = doc.activeElement, back = -1, fl;
       if (!row || !row.T) return;
+      /* a redraw (another tab's change, Add, or Undo) rebuilds an open panel: focus inside it comes back to the same control */
+      if (keep && ae && ae !== G.panel && G.panel.contains(ae)) back = [].indexOf.call(G.panel.querySelectorAll('a,button'), ae);
       if (G.open) { td = pgTd(G, G.open[0], G.open[1]); if (td) td.setAttribute('aria-expanded', 'false'); }
       G.open = [ri, c];
       td = pgTd(G, ri, c); td.setAttribute('aria-expanded', 'true');
@@ -2130,8 +2213,8 @@ footer.foot{margin-top:1.6rem;padding-top:.8rem;border-top:1px solid var(--rule)
       h = el('h' + (G.lvl + 1), null, 'Where to invest next: ' + k.name + (row.who ? ', ' + row.who : ''));
       h.id = G.key + '-ph';
       add(G.panel, h);
-      if (!o.t) say = 'This view holds zero ' + pgSysName(G.f) + ' items in ' + k.name + '.';
-      else if (n) say = (n > PG_WEAK ? 'The ' + PG_WEAK + ' weakest of ' + n + ' items worth a look' : plural(n, 'item', 'items') + ' worth a look') + view + ': items to retry first, then right items from the lowest mastery.';
+      if (!o.t) say = G.f ? 'This view holds zero ' + pgSysName(G.f) + ' items in ' + k.name + '.' : k.name + ' holds zero items yet.';
+      else if (n) say = (n > PG_WEAK ? 'The ' + PG_WEAK + ' weakest of ' + n + ' items with a result' : plural(n, 'item', 'items') + ' with a result') + view + ': items to retry first, then right items from the lowest mastery.';
       else if (wk.first) say = 'Zero items here to retry and zero right items with a rating yet' + view + '. Start here next:';
       else say = 'Every item here is right' + view + '. Their mastery reads not measured, so ratings to compare start with the next attempt at each item.';
       add(G.panel, el('p', null, say));
@@ -2142,7 +2225,8 @@ footer.foot{margin-top:1.6rem;padding-top:.8rem;border-top:1px solid var(--rule)
       close.addEventListener('click', function () { pgClose(G, true); });
       add(G.panel, add(el('div', 'row'), close));
       G.panel.hidden = false;
-      if (!keep) try { G.panel.focus(); } catch (e) { /* stays */ }
+      if (back >= 0) { fl = G.panel.querySelectorAll('a,button'); try { (fl[back] || close).focus(); } catch (e) { /* stays */ } }
+      else if (!keep) try { G.panel.focus(); } catch (e) { /* stays */ }
     }
 
     /* ---- the three places the grid shows ---- */
@@ -2151,14 +2235,14 @@ footer.foot{margin-top:1.6rem;padding-top:.8rem;border-top:1px solid var(--rule)
       var host = $('cv-grid'), G = PG_G['pg-class'];
       if (G) { G.run++; G.paint++; }
       if (!CV.learners.length) { host.textContent = ''; delete PG_G['pg-class']; return; }
-      G = pgGrid(host, 'pg-class', {lvl: 3, name: 'Progress grid: class', intro: 'Each learner’s share of items right in the three stages of learning, with the mean mastery as the shade. Select a cell for that learner’s weakest items in that stage.',
+      G = pgGrid(host, 'pg-class', {lvl: 3, name: 'Progress grid: class', intro: 'Each learner’s share of items right in the three stages of learning, with the mean mastery as the shade. Select a cell for that learner’s weakest items in that stage. Rows keep roster order.',
         rows: CV.learners.map(function (p) { var m = (p.read && p.read.mastery) || {}; return {label: p.label, who: p.label, live: false, detail: (p.read && p.read.detail) || 1, dg: function (g) { return p.rec[g] || ''; }, hw: function (g) { return m[g] || []; }}; })});
       setTimeout(function () { pgFill(G); }, 0);
     });
     /* this browser's own results: one row in the By tool card, kept across redraws with its filter and open panel */
     function pgOwn() {
       var G = PG_G['pg-own'], row = {label: 'You', who: '', live: true, detail: 1, dg: function (g) { return M[g] || ''; }, hw: function (g) { return W[g] || []; }};
-      if (!G) { G = pgGrid($('pg-own'), 'pg-own', {lvl: 3, one: true, name: 'Progress grid: your results', intro: 'Your share of items right in the three stages of learning, with your mean mastery as the shade. Select a cell for your weakest items in that stage.', rows: [row]}); pgFill(G); return; }
+      if (!G) { G = pgGrid($('pg-own-host'), 'pg-own', {lvl: 3, one: true, name: 'Progress grid: your results', intro: 'Your share of items right in the three stages of learning, with your mean mastery as the shade. Select a cell for your weakest items in that stage.', rows: [row]}); pgFill(G); return; }
       row.T = pgTally(row); row.tr = G.rows[0].tr; G.rows[0] = row;
       pgPaint(G);
     }

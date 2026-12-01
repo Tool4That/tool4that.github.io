@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><!-- tool4that:head -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-fZZb7Sx5gtSU8OGaB09ZsKqSptk/fLZWZlBlZAodJ28=' 'sha256-z6l425gP3ejknKYI4Dm1WgaJDhPHReIPY0oSsVxNdm4='; style-src 'unsafe-inline'; img-src data:; font-src data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-BAJINLLjT1ZAsBg9DEpX3Y3BRyDcupEzIWQKlF4SZYw=' 'sha256-fZZb7Sx5gtSU8OGaB09ZsKqSptk/fLZWZlBlZAodJ28='; style-src 'unsafe-inline'; img-src data:; font-src data:; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="description" content="Cyber PUG (Pick-Up Game): experimental team checklists for taking over a network. Windows, eight Unix-like families, and Cisco, with a shared Collab Tab. Paste command output under a checklist line, and the Map tab draws the network by site, VLAN, and subnet, lists leads to check, and compares before with after. Works offline.">
 <link rel="canonical" href="https://freeapp4that.store/cyber-pug/">
@@ -813,11 +813,11 @@ s=x.toString(2);for(i=1;i<s.length;i++)io.b(null,0);for(i=0;i<s.length;i++)io.b(
 end:function(){pend++;put(lo<4194304?0:1);return out;}};
 return io;}
 function mk(n){var a=[];while(n--)a.push([1,1]);return a;}
-function items(io,segs,d,known){var T=mk(3),R=mk(3),Me=mk(2),F=mk(2),H=mk(12),Cl=mk(6),B=mk(6),N=mk(6),Hr=mk(12),K,j,g=0,n,i,s,x,sg,dg,hw,ps,pm,pf,ph,pc,pb,pn,pq,t,c,h,f;
-d=io.n(d,63);if(d>3)throw 1;
+function items(io,segs,d,known){var T=mk(3),R=mk(3),Me=mk(2),F=mk(2),H=mk(12),Cl=mk(6),B=mk(6),N=mk(6),Hr=mk(12),K,j,g=0,n,i,s,x,sg,dg,hw,ps,pm,pf,ph,pc,pb,pn,pq,t,c,h,f,z=!segs.length,u=0;
+d=io.n(d,63);if(d>4)throw 1;
 K=io.n(segs.length,63);
 for(j=0;j<K;j++){sg=segs[j]||[0,'',[]];g+=io.n(sg[0]-g,63);if(g>63)throw 0;
-n=io.n(sg[1].length,4095);if(known&&has.call(known,g)&&n>known[g]+256)throw 0;
+n=io.n(sg[1].length,4095);if(known&&has.call(known,g)&&n>known[g]+256||z&&(u+=n)>8191)throw 0;
 dg='';hw=[];ps=0;pm=1;pf=1;ph=0;pc=0;pb=0;pn=0;pq=0;
 for(i=0;i<n;i++){s=+sg[1].charAt(i)||0;x=sg[2][i];
 s=io.b(T[ps],s?1:0)?(io.b(R[ps],s>1?1:0)?2:1):0;ps=s;dg+=s;
@@ -828,20 +828,20 @@ pm=1;x-=1;
 if(s>1){t=x%3;c=(x-t)/3%3;h=(x-x%9)/9%4;f=x<36?0:1;
 f=io.b(F[pf],f);pf=f;
 h=io.b(H[ph],h?1:0)?(io.b(H[4+ph],h>1?1:0)?(io.b(H[8+ph],h>2?1:0)?3:2):1):0;ph=h;
-c=io.b(Cl[pc],c?1:0)?(io.b(Cl[3+pc],c>1?1:0)?2:1):0;pc=c;
+c=d>3?2:io.b(Cl[pc],c?1:0)?(io.b(Cl[3+pc],c>1?1:0)?2:1):0;pc=c;
 t=d<3&&io.b(B[pb],t?1:0)?(d<2&&io.b(B[3+pb],t>1?1:0)?2:1):0;pb=t;
 hw.push(1+t+3*c+9*h+36*f);}
 else{h=x%4;c=(x-h)/4;
 c=io.b(N[pn],c?1:0)?(io.b(N[3+pn],c>1?1:0)?2:1):0;pn=c;
-h=io.b(Hr[pq],h?1:0)?(io.b(Hr[4+pq],h>1?1:0)?(io.b(Hr[8+pq],h>2?1:0)?3:2):1):0;pq=h;
+h=d<4&&io.b(Hr[pq],h?1:0)?(io.b(Hr[4+pq],h>1?1:0)?(io.b(Hr[8+pq],h>2?1:0)?3:2):1):0;pq=h;
 hw.push(1+h+4*c);}}
 if(!/[12]$/.test(dg))throw 0;
 segs[j]=[g,dg,hw];}
 return d;}
-function build(rec,how,extra,d){var b=[],gs=[],ss=[],segs=[],k,i,io,p=0,o='';
+function build(rec,how,extra,d){var b=[],gs=[],ss=[],segs=[],k,i,io,p=0,o='',u=0;
 for(k in rec)if(has.call(rec,k)&&/^[1-9]\d?$/.test(k)&&seg(+k,rec[k])&&trim(rec[k]))gs.push(+k);
 gs.sort(function(x,y){return x-y;});
-for(i=0;i<gs.length;i++)segs.push([gs[i],trim(rec[gs[i]]),how&&has.call(how,gs[i])&&how[gs[i]]||[]]);
+for(i=0;i<gs.length&&(u+=trim(rec[gs[i]]).length)<8192;i++)segs.push([gs[i],trim(rec[gs[i]]),how&&has.call(how,gs[i])&&how[gs[i]]||[]]);
 if(segs.length){io=ac();items(io,segs,d);ss.push([1,io.end()]);}
 for(k in extra)if(has.call(extra,k)&&/^[1-9]\d?$/.test(k)&&+k>1&&+k<64&&extra[k]&&extra[k].length<131071)ss.push([+k,extra[k]]);
 ss.sort(function(x,y){return x[0]-y[0];});
@@ -850,7 +850,7 @@ for(i=0;i<ss.length;i++){gam(b,ss[i][0]-p);p=ss[i][0];gam(b,ss[i][1].length+1);b
 while(b.length%5)b.push(0);
 for(i=0;i<b.length;i+=5)o+=A.charAt(b[i]*16+b[i+1]*8+b[i+2]*4+b[i+3]*2+b[i+4]);
 return 'CY2-'+o+check('2'+o)+check('2'+o,29);}
-function encode(rec,how,extra){var d=1,c=build(rec,how,extra,d);while(c.length>1818&&d<3)c=build(rec,how,extra,++d);return c;}
+function encode(rec,how,extra){var d=1,c=build(rec,how,extra,d);while(c.length>1818&&d<4)c=build(rec,how,extra,++d);return c;}
 function group(c){return c.slice(0,4)+c.slice(4).replace(/(.{10})(?=.)/g,'$1 ');}
 function rec(key,raw){var o;try{o=JSON.parse(raw);}catch(e){return null;}
 return o&&o.v===1&&typeof o.k==='string'&&'t4t.done.'+o.k===key&&seg(o.g,o.s)?{g:o.g,s:trim(o.s),k:o.k}:null;}

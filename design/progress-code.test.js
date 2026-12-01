@@ -81,18 +81,23 @@ const norm1 = rec => JSON.stringify(Object.keys(rec).map(Number).sort((x, y) => 
   .map(g => [g, trimD(rec[g])]).filter(x => x[1]));
 const same = (a, b) => norm1(a) === norm1(b);
 // what the writer keeps of a mastery list: values in range for their digit, zero elsewhere, as long as the digits
-// (level is the code's detail level: 2 carries time step 2 as 1, and 3 carries every time step as 0)
+// (level is the code's detail level: 2 carries time step 2 as 1, 3 carries every time step as 0, and 4 also carries
+// clean repeats as 2 and the help step of an item to retry as 0)
 const normHow = (d, h, level) => {
   d = trimD(d); const out = [];
   for (let i = 0; i < d.length; i++) {
     let v = (h || [])[i]; const top = d[i] === '2' ? 72 : d[i] === '1' ? 12 : 0;
     v = Number.isInteger(v) && v > 0 && v <= top ? v : 0;
     if (level > 2 && d[i] === '2' && v) v -= (v - 1) % 3; else if (level > 1 && d[i] === '2' && v && (v - 1) % 3 === 2) v -= 1;
+    if (level > 3 && d[i] === '2' && v) v = v - 3 * Math.floor((v - 1) / 3 % 3) + 6;
+    if (level > 3 && d[i] === '1' && v) v -= (v - 1) % 4;
     out.push(v);
   }
   return out;
 };
-const norm = (rec, how, level) => JSON.stringify(Object.keys(rec).map(Number).sort((x, y) => x - y).filter(g => trimD(rec[g])).map(g => [g, trimD(rec[g]), normHow(rec[g], (how || {})[g], level)]));
+// (the writer carries at most 8,191 slots in all: it leaves out the segment that would pass that, and every one after it)
+const capped = (rec, gs) => { let u = 0; const out = []; for (const g of gs) { u += trimD(rec[g]).length; if (u > 8191) break; out.push(g); } return out; };
+const norm = (rec, how, level) => JSON.stringify(capped(rec, Object.keys(rec).map(Number).sort((x, y) => x - y).filter(g => trimD(rec[g]))).map(g => [g, trimD(rec[g]), normHow(rec[g], (how || {})[g], level)]));
 const got = r => JSON.stringify(Object.keys(r.records).map(Number).sort((x, y) => x - y).map(g => [g, r.records[g], r.mastery[g]]));
 const states = (n, kind) => {
   let s = '';
@@ -478,8 +483,19 @@ const gam = v => { const s = v.toString(2); return Array(s.length - 1).fill(0).c
   check(lv(1).detail === 1 && lv(1).coarse === false && lv(1).mastery[3].join() === '39,72', 'CY2: detail level 1 carries time in three steps, exactly');
   check(lv(2).detail === 2 && lv(2).coarse === true && lv(2).mastery[3].join() === '38,71', 'CY2: detail level 2 reads as coarse, with time step 2 carried as 1');
   check(lv(3).detail === 3 && lv(3).coarse === true && lv(3).mastery[3].join() === '37,70', 'CY2: detail level 3 reads as coarse, with time left out (every time step reads 0)');
-  const lvl4 = (() => { const io = C.ac(); io.n(4, 63); io.n(1, 63); return io.end(); })();
-  check(C.read(fromBits(frame([[1, lvl4]]))).kind === 'newer', 'CY2: a detail level this reader does not know (4) reads as newer');
+  const lv4 = C.read(fromBits(frame([[1, sect({ 3: '2211' }, { 3: [39, 1, 12, 6] }, 4)]])));
+  check(lv4.detail === 4 && lv4.coarse === true && lv4.mastery[3].join() === '43,7,9,5', 'CY2: detail level 4 reads as coarse, with time and clean repeats left out (time step 0, clean repeats 2) and an item to retry carrying its tries alone (help step 0)', lv4.mastery && lv4.mastery[3].join());
+  let l4 = 0, l4bad = 0;
+  for (let k = 0; l4 < 300; k++) {
+    const s = randomSet(), rec = {};
+    for (const g in s.rec) if (trimD(s.rec[g])) rec[g] = trimD(s.rec[g]);
+    if (!Object.keys(rec).length) continue;
+    const r = C.read(fromBits(frame([[1, sect(rec, s.how, 4)]])));
+    l4++; if (r.kind !== 'ok' || got(r) !== norm(rec, s.how, 4)) l4bad++;
+  }
+  check(l4bad === 0, 'CY2: 300 random sets written at detail level 4 read back to their data at that level', l4bad + ' of ' + l4 + ' differ');
+  const lvl5 = (() => { const io = C.ac(); io.n(5, 63); io.n(1, 63); return io.end(); })();
+  check(C.read(fromBits(frame([[1, lvl5]]))).kind === 'newer', 'CY2: a detail level this reader does not know (5) reads as newer');
   const big = C.encode({ 4: '2'.repeat(400) }, {});
   check(C.read(big, { 4: 143 }).kind === 'damaged' && C.read(big, { 4: 144 }).kind === 'ok' && C.read(big).kind === 'ok', 'CY2: on a page that knows the segment, n over its slots plus 256 is damaged');
   let refused = false; try { sect({ 3: '2120' }, {}); } catch (e) { refused = true; }
@@ -488,6 +504,27 @@ const gam = v => { const s = v.toString(2); return Array(s.length - 1).fill(0).c
   let junkOk = 0, junkN = 0;
   for (let k = 0; k < 3000; k++) { const n = 20 + Math.floor(rnd() * 300), bits = Array.from({ length: n }, () => rnd() < 0.5 ? 1 : 0); junkN++; if (C.read(fromBits(frame([[1, bits]]))).kind === 'ok') junkOk++; }
   console.log('INFO  CY2 random bits framed as an items section with valid check characters: ' + junkOk + ' of ' + junkN + ' read (each is a code a writer can make)');
+  // one read costs little whatever the paste: a stream may carry at most 8,191 slots in all
+  const KNOWN = Object.fromEntries(Object.entries(SEG).map(([g, n]) => [g, n]));
+  const fill = (n, last) => '0'.repeat(n - 1) + last;
+  const at8191 = C.read(fromBits(frame([[1, sect({ 13: fill(4095, '2'), 14: fill(4095, '1'), 15: '2' })]]))), at8192 = C.read(fromBits(frame([[1, sect({ 13: fill(4095, '2'), 14: fill(4095, '1'), 15: '02' })]])));
+  check(at8191.kind === 'ok' && at8192.kind === 'damaged', 'CY2: a stream of 8,191 slots in all reads, and one of 8,192 reads as damaged', at8191.kind + ', ' + at8192.kind);
+  const past = C.read(C.encode({ 13: fill(4095, '2'), 14: fill(4095, '1'), 15: '02', 16: '2' }, {}));
+  check(past.kind === 'ok' && Object.keys(past.records).join() === '13,14', 'CY2: the writer never passes 8,191 slots: it leaves out the segment that would, and every one after it (no course comes near)', past.kind + ' ' + Object.keys(past.records || {}).join());
+  // the review's shape: segments 13 to 63 of 4,094 untouched slots and one right one (about 208,000 slots from about
+  // 1,000 characters), with one bit more, so it fails only after its items are read; then the class view's join loop
+  // reads it again with each of 400 lines below it
+  const dense = {}; for (let g = 13; g <= 63; g++) dense[g] = fill(4095, '2');
+  const io = C.ac(); C.items(io, Object.keys(dense).map(Number).map(g => [g, dense[g], []]), 1);
+  const bad = fromBits(frame([[1, io.end().concat([0])]]));
+  let t = Date.now(); const once = C.read(bad, KNOWN), ms = Date.now() - t;
+  check(once.kind === 'damaged' && ms < 50, 'CY2: the review\'s crafted code (' + bad.length + ' characters, about 208,000 slots behind it) reads as damaged at once', ms + ' ms');
+  let text = bad, kinds = {}, walks = 0; t = Date.now();
+  const walk0 = C.items; C.items = function () { walks++; return walk0.apply(this, arguments); };
+  for (let j = 0; j < 400; j++) { text += '\nZ'; const r = C.read(text, KNOWN); kinds[r.kind] = (kinds[r.kind] || 0) + 1; }
+  C.items = walk0;
+  const ms2 = Date.now() - t;
+  check(ms2 < 1000 && kinds.damaged === 400 && walks === 0, 'CY2: read 400 more times as the class view joins a line at a time below it, it stays damaged, takes under a second in all, and never decodes the run that failed again', ms2 + ' ms, ' + JSON.stringify(kinds) + ', ' + walks + ' stream walks');
 }
 
 // 6. Lengths
@@ -574,49 +611,161 @@ function mixed(Cs, odds, r) {
   }
   return { rec, how };
 }
-// The adversary: a finished course whose every fact is picked, value by value, against the coder's own models at the
-// detail level the writer will use, with a randomized search around that choice. No learner produces such data; it
-// bounds what a finished course can do to the length.
-const advModels = n => Array.from({ length: n }, () => [1, 1]);
+// The adversary (from the Phase 4 review): every slot's digit and facts picked, one slot at a time, to cost the most
+// against the coder's own models at a chosen detail level (with a randomized search around that choice), so any mix
+// of untouched, to-retry, and right items. Its facts are those the tools can produce (the page data's help flags:
+// stepped hints and a shown answer, a shown answer alone, or no help), or, with `any`, every value the writer keeps.
+// No learner produces such data; it shows how close the limit comes. The proof below covers every record.
+const PAGE_DATA = path.join(path.dirname(KIT), '..', 'learning', 'cyber-progress-data.json');
+const STEPPED = { c: 1, n: 1, l: 1, k: 1, d: 1 };          // expected-time classes whose help includes stepped hints
+// the slots of today's course with their help class (null: retired; 0 no help; 1 a shown answer only; 2 hints and a
+// shown answer), from the page data when the kit is on this computer, else from course()
+function helpClasses() {
+  if (fs.existsSync(PAGE_DATA)) {
+    try {
+      const d = JSON.parse(fs.readFileSync(PAGE_DATA, 'utf8'));
+      return { from: 'the page data', segs: d.segments.map(s => ({ g: s.g, cls: s.mx.split('').map((x, i) => x === '-' ? null : s.mh.charAt(i) === '1' ? (STEPPED[x] ? 2 : 1) : 0) })) };
+    } catch (e) { /* the course model below */ }
+  }
+  const Cs = course(0);
+  return { from: 'course()', segs: Object.keys(Cs).map(Number).sort((a, b) => a - b).map(g => ({ g, cls: [].concat(...Cs[g].runs.map(r => Array.from({ length: r.n }, (x, i) => r.hint >= 1 || i / r.n < r.hint ? (['range', 'audit'].includes(Cs[g].fam) ? 2 : 1) : 0))) })) };
+}
+const HELP = helpClasses();
+// the step values a slot of help class c can hold beside digit dg (3: every value)
+function allowed(c, dg) {
+  const out = [0];
+  if (dg === '2') for (let f = 0; f < 2; f++) for (let h = 0; h < 4; h++) for (let cc = 0; cc < 3; cc++) for (let t = 0; t < 3; t++) {
+    if (c === 0 && h) continue; if (c === 1 && h && h < 3) continue; if (c === 1 && h === 3 && f) continue;
+    out.push(1 + t + 3 * cc + 9 * h + 36 * f);
+  }
+  if (dg === '1') for (let n = 1; n < 4; n++) for (let h = 0; h < 4; h++) { if (c === 0 && h) continue; if (c === 1 && h && h < 3) continue; if (c === 1 && h === 3 && n < 2) continue; out.push(1 + h + 4 * (n - 1)); }
+  return out;
+}
 const p0 = m => Math.floor(4096 * m[0] / (m[0] + m[1])) / 4096;
 const cost = (m, b) => -Math.log2(b ? 1 - p0(m) : p0(m));
 const upd = (m, b) => { m[b] += 2; if (m[0] + m[1] > 128) { m[0] = (m[0] + 1) >> 1; m[1] = (m[1] + 1) >> 1; } };
-function adversary(Cs, d, eps, seed) {
-  const r = makeRnd(seed), F = advModels(2), H = advModels(12), Cl = advModels(6), B = advModels(6), rec = {}, how = {};
-  for (const g of Object.keys(Cs).map(Number).sort((a, b) => a - b)) {
-    let s = '', pf = 1, ph = 0, pc = 0, pb = 0; const m = [];
-    for (const run of Cs[g].runs) for (let i = 0; i < run.n; i++) {
-      const hintable = run.hint >= 1 || (run.hint > 0 && (i / run.n) < run.hint), revealOnly = Cs[g].fam === 'cli' || Cs[g].fam === 'drill';
-      const pickBest = (opts, fn) => { if (r() < eps) return opts[Math.floor(r() * opts.length)]; let best = opts[0], bc = -1; for (const o of opts) { const c = fn(o); if (c > bc) { bc = c; best = o; } } return best; };
-      const f = pickBest([0, 1], v => cost(F[pf], v));
-      const hc = v => { let c = cost(H[ph], v > 0 ? 1 : 0); if (v > 0) { c += cost(H[4 + ph], v > 1 ? 1 : 0); if (v > 1) c += cost(H[8 + ph], v > 2 ? 1 : 0); } return c; };
-      const h = pickBest(!hintable ? [0] : revealOnly ? [0, 3] : [0, 1, 2, 3], hc);
-      const cc = v => { let c = cost(Cl[pc], v > 0 ? 1 : 0); if (v > 0) c += cost(Cl[3 + pc], v > 1 ? 1 : 0); return c; };
-      const c = pickBest([0, 1, 2], cc);
-      const tc = v => { let x = cost(B[pb], v > 0 ? 1 : 0); if (v > 0 && d < 2) x += cost(B[3 + pb], v > 1 ? 1 : 0); return x; };
-      const t = pickBest(d < 2 ? [0, 1, 2] : [0, 1], tc);
-      upd(F[pf], f); pf = f;
-      upd(H[ph], h > 0 ? 1 : 0); if (h > 0) { upd(H[4 + ph], h > 1 ? 1 : 0); if (h > 1) upd(H[8 + ph], h > 2 ? 1 : 0); } ph = h;
-      upd(Cl[pc], c > 0 ? 1 : 0); if (c > 0) upd(Cl[3 + pc], c > 1 ? 1 : 0); pc = c;
-      upd(B[pb], t > 0 ? 1 : 0); if (t > 0 && d < 2) upd(B[3 + pb], t > 1 ? 1 : 0); pb = t;
-      // level 2: stored as "longer than twice", so the exact code (level 1) runs long and the writer steps down
-      s += '2'; m.push(1 + (d < 2 ? t : t ? 2 : 0) + 3 * c + 9 * h + 36 * f);
-    }
-    rec[g] = s; how[g] = m;
+// one slot through the models as items() walks it at detail level d: its cost in bits, and with go the models move
+// (within one slot each model is met at most once, so the cost needs no copy of the models)
+function walk(M, x, s, v, d, go) {
+  let bits = 0;
+  const b = (m, bit) => { bits += cost(m, bit); if (go) upd(m, bit); return bit; };
+  b(M.T[x.ps], s ? 1 : 0); if (s) b(M.R[x.ps], s > 1 ? 1 : 0); if (go) x.ps = s;
+  if (!s) return bits;
+  b(M.Me[x.pm], v ? 1 : 0); if (go) x.pm = v ? 1 : 0;
+  if (!v) return bits;
+  const y = v - 1;
+  if (s > 1) {
+    let t = y % 3, c = (y - t) / 3 % 3; const h = (y - y % 9) / 9 % 4, f = y < 36 ? 0 : 1;
+    if (d === 2 && t === 2) t = 1; if (d > 2) t = 0; if (d > 3) c = 2;
+    b(M.F[x.pf], f); b(M.H[x.ph], h ? 1 : 0); if (h) { b(M.H[4 + x.ph], h > 1 ? 1 : 0); if (h > 1) b(M.H[8 + x.ph], h > 2 ? 1 : 0); }
+    if (d < 4) { b(M.Cl[x.pc], c ? 1 : 0); if (c) b(M.Cl[3 + x.pc], c > 1 ? 1 : 0); }
+    if (d < 3) { b(M.B[x.pb], t ? 1 : 0); if (t && d < 2) b(M.B[3 + x.pb], t > 1 ? 1 : 0); }
+    if (go) { x.pf = f; x.ph = h; x.pc = c; x.pb = t; }
+  } else {
+    let h = y % 4; const c = (y - h) / 4;
+    if (d > 3) h = 0;
+    b(M.N[x.pn], c ? 1 : 0); if (c) b(M.N[3 + x.pn], c > 1 ? 1 : 0);
+    if (d < 4) { b(M.Hr[x.pq], h ? 1 : 0); if (h) { b(M.Hr[4 + x.pq], h > 1 ? 1 : 0); if (h > 1) b(M.Hr[8 + x.pq], h > 2 ? 1 : 0); } }
+    if (go) { x.pn = c; x.pq = h; }
+  }
+  return bits;
+}
+const models = () => { const mk = n => Array.from({ length: n }, () => [1, 1]); return { T: mk(3), R: mk(3), Me: mk(2), F: mk(2), H: mk(12), Cl: mk(6), B: mk(6), N: mk(6), Hr: mk(12) }; };
+// segs: [{g, cls}]; digits: the states it may pick; any: every value the writer keeps, whatever the help class
+function greedy(segs, d, digits, eps, seed, any) {
+  const r = makeRnd(seed), M = models(), rec = {}, how = {};
+  for (const S of segs) {
+    const x = { ps: 0, pm: 1, pf: 1, ph: 0, pc: 0, pb: 0, pn: 0, pq: 0 }; let dg = ''; const hw = [];
+    S.cls.forEach((c, i) => {
+      let cands = [];
+      if (c === null) cands.push(['0', 0]);
+      else for (const s of digits) for (const v of allowed(any ? 3 : c, s)) if (s !== '0' || !v) cands.push([s, v]);
+      if (i === S.cls.length - 1) { cands = cands.filter(z => z[0] !== '0'); if (!cands.length) cands.push(['2', 0]); }
+      let best = cands[0], bc = -1;
+      for (const z of cands) { const k = walk(M, x, +z[0], z[1], d, false) + (r() < eps ? r() : 0); if (k > bc) { bc = k; best = z; } }
+      walk(M, x, +best[0], best[1], d, true); dg += best[0]; hw.push(best[1]);
+    });
+    rec[S.g] = dg; how[S.g] = hw;
   }
   return { rec, how };
 }
-// the adversary's longest code as copied per detail level the writer used, over both model levels, four search
-// widths, and six seeds: {1: n, 2: n, 3: n, top: n} (0 where the writer never used that level)
-function longest(Cs, bits) {
-  const extra = { 2: Array(bits).fill(1) }, out = { 1: 0, 2: 0, 3: 0, top: 0 };
-  for (const d of [1, 2]) for (const eps of [0, 0.1, 0.25, 0.5]) for (let seed = 1; seed <= 6; seed++) {
-    const L = adversary(Cs, d, eps, seed), code = C.encode(L.rec, L.how, extra), r = C.read(code), n = C.group(code).length;
-    if (r.kind !== 'ok') { out.unread = (out.unread || 0) + 1; continue; }
-    out[r.detail] = Math.max(out[r.detail], n); out.top = Math.max(out.top, n);
+// the help classes with `extra` Capstone quiz items (no help) after Defense Ladder's
+const withCapstone = extra => HELP.segs.map(S => ({ g: S.g, cls: S.g === 1 ? S.cls.concat(Array(extra).fill(0)) : S.cls }));
+// a code built at detail level d whatever its length, with a placement section of `bits` bits: its length as copied
+function lengthAt(rec, how, d, bits) {
+  const gs = Object.keys(rec).map(Number).sort((a, b) => a - b).filter(g => trimD(rec[g]));
+  const io = C.ac(); C.items(io, gs.map(g => [g, trimD(rec[g]), how[g] || []]), d);
+  const st = io.end(); let b = gam(3).concat(gam(1), gam(st.length + 1), st, gam(1), gam(bits + 1), Array(bits).fill(1));
+  while (b.length % 5) b.push(0);
+  let o = ''; for (let i = 0; i < b.length; i += 5) o += C.A[b[i] * 16 + b[i + 1] * 8 + b[i + 2] * 4 + b[i + 3] * 2 + b[i + 4]];
+  return C.group('CY2-' + o + C.check('2' + o) + C.check('2' + o, 29)).length;
+}
+// every adversary run at one slot count: the writer's longest code as copied (and the level it used), and the longest
+// at each detail level built whatever its length
+function adversaries(extra, bits, any) {
+  const segs = withCapstone(extra), out = { top: 0, level: 0, at: [0, 0, 0, 0, 0], unread: 0, runs: 0, codes: [], stepped: 0 };
+  for (const digits of [['2'], ['1', '2'], ['0', '1', '2']]) for (const d of [1, 2, 3, 4]) for (const eps of [0, 0.3]) {
+    const L = greedy(segs, d, digits, eps, 17 + d, any), code = C.encode(L.rec, L.how, { 2: Array(bits).fill(1) }), r = C.read(code), n = C.group(code).length;
+    out.runs++;
+    if (r.kind !== 'ok' || got(r) !== norm(L.rec, L.how, r.detail)) { out.unread++; continue; }
+    if (n > out.top) { out.top = n; out.level = r.detail; }
+    const ls = [0, 1, 2, 3, 4].map(k => k ? lengthAt(L.rec, L.how, k, bits) : 0);
+    for (let k = 1; k <= 4; k++) out.at[k] = Math.max(out.at[k], ls[k]);
+    if (ls[3] >= 2000 && r.detail === 4) out.stepped++;
+    out.codes.push(L);
   }
   return out;
 }
+
+// The proof that detail level 4 always fits. One adaptive model, met n times by any sequence of bits, costs at most
+// what a fixed code with chance q for a 0 costs those bits, plus EPS a decision, plus a constant E(q). E(q) is worked
+// out exactly over the model's every state (its counts from [1, 1], adding 2, halving past 128) by dynamic
+// programming, for every n up to the slots in the course (each model is met at most once a slot). Summed over the
+// models, a code's items section costs at most: per slot, the costliest path through the fixed codes (each decision
+// plus EPS) for any digit and any value, plus the models' E, plus the even-odds framing, plus 4 bits for the coder's
+// end and its rounding (24-bit range, so under 0.0001 bit a decision). The fixed codes are free to choose; these
+// make the bound tight. Any record of the course's segments fits under it, whatever its digits and values.
+const EPS = 0.02;
+const Q4 = { T: 247, R: 1100, Me: 1006, F: [2048], H: [1007, 1353, 2048], N: [1353, 2048] };   // 4096ths
+const ONE = (() => {
+  const id = new Map(), list = [[1, 1]], nx = [[], []], c = [[], []], at = (a, b) => a * 1024 + b;
+  id.set(at(1, 1), 0);
+  const step = (m, bit) => { const n = m.slice(); n[bit] += 2; return n[0] + n[1] > 128 ? [(n[0] + 1) >> 1, (n[1] + 1) >> 1] : n; };
+  for (let i = 0; i < list.length; i++) for (const bit of [0, 1]) { const n = step(list[i], bit), k = at(n[0], n[1]); if (!id.has(k)) { id.set(k, list.length); list.push(n); } }
+  list.forEach((m, i) => { const q = Math.floor(4096 * m[0] / (m[0] + m[1])) / 4096; for (const bit of [0, 1]) { const n = step(m, bit); nx[bit].push(id.get(at(n[0], n[1]))); c[bit].push(-Math.log2(bit ? 1 - q : q)); } });
+  return { n: list.length, nx, c };
+})();
+const E_SEEN = new Map();
+function E(k, N) {
+  if (E_SEEN.has(k + ' ' + N)) return E_SEEN.get(k + ' ' + N);
+  const l = [-Math.log2(k / 4096), -Math.log2(1 - k / 4096)];
+  let V = new Float64Array(ONE.n), W = new Float64Array(ONE.n), e = 0;
+  for (let n = 1; n <= N; n++) {
+    for (let s = 0; s < ONE.n; s++) { const a = ONE.c[0][s] - l[0] - EPS + V[ONE.nx[0][s]], b = ONE.c[1][s] - l[1] - EPS + V[ONE.nx[1][s]]; W[s] = a > b ? a : b; }
+    const t = V; V = W; W = t; if (V[0] > e) e = V[0];
+  }
+  E_SEEN.set(k + ' ' + N, e);
+  return e;
+}
+const gbits = v => 2 * Math.floor(Math.log2(v)) + 1;
+// counts: {g: slots}; bits: the placement section. Gives the bound as copied and its parts
+function proof(counts, bits) {
+  const N = Object.values(counts).reduce((a, n) => a + n, 0), lam = k => [-Math.log2(k / 4096) + EPS, -Math.log2(1 - k / 4096) + EPS];
+  const chainMax = ks => { let m = 0; for (let i = ks.length - 1; i >= 0; i--) { const [a, b] = lam(ks[i]); m = Math.max(a, b + m); } return m; };
+  const [t0, t1] = lam(Q4.T), [r0, r1] = lam(Q4.R), [m0, m1] = lam(Q4.Me);
+  const right = chainMax(Q4.F) + chainMax(Q4.H), retry = chainMax(Q4.N);
+  const slot = Math.max(t0, t1 + r1 + m0, t1 + r1 + m1 + right, t1 + r0 + m0, t1 + r0 + m1 + retry);
+  const ks = [[Q4.T, 3], [Q4.R, 3], [Q4.Me, 2], [Q4.F[0], 2]].concat(Q4.H.map(k => [k, 4]), Q4.N.map(k => [k, 3]));
+  const models = ks.reduce((a, [k, n]) => a + n * E(k, N), 0);
+  const gs = Object.keys(counts).map(Number);
+  // d, K, and per segment its g gap (at most g) and n; one more segment of any size as margin
+  const frame = gbits(4) + gbits(gs.length + 1) + gs.reduce((a, g) => a + gbits(g) + gbits(counts[g]), 0) + gbits(63) + gbits(4095);
+  const stream = Math.ceil(N * slot + models + frame + 4);
+  let body = gbits(3) + gbits(1) + gbits(stream + 1) + stream + gbits(1) + gbits(bits + 1) + bits; body = Math.ceil(body / 5) * 5;
+  const chars = 4 + body / 5 + 2;
+  return { slots: N, slot, models, frame, stream, copied: chars + Math.ceil((chars - 4) / 10) - 1 };
+}
+const countsWith = extra => { const o = {}; for (const g in SEG) o[g] = SEG[g] + (+g === 1 ? extra : 0); return o; };
 {
   // CY1 is no longer written: one length check keeps the frozen copy exercised
   const top = cy1Encode(Object.fromEntries(Object.entries(SEG).map(([g, n]) => [g, states(n, 'alt')]))).length;
@@ -665,12 +814,24 @@ function longest(Cs, bits) {
     any = Math.max(any, C.group(code).length);
   }
   console.log('INFO  the longest code found for any mix of untouched, to retry, and right with even odds on every fact: ' + any + ' characters as copied');
-  check(any < 2000 && anyBad === 0, 'no mix of states and facts at these counts passes 1,999 characters as copied (the writer steps down a detail level where it would), and each reads back', any + ' characters; ' + anyBad + ' differ');
-  // facts picked against the coder's own models, at 1,881 slots and beyond
-  const a160 = longest(course(160), PLACE), a300 = longest(course(300), PLACE), a700 = longest(course(700), PLACE);
-  console.log('INFO  facts picked against the coder\'s own models, longest as copied at detail levels 1, 2, and 3: 1,881 slots ' + [a160[1], a160[2], a160[3]].join(', ') + '; 2,021 slots ' + [a300[1], a300[2], a300[3]].join(', ') + '; 2,421 slots ' + [a700[1], a700[2], a700[3]].join(', '));
-  check(!a160.unread && a160.top < 2000 && a160[2] > 0 && a160[3] === 0, 'the adversary\'s finished course of 1,881 slots stays under 2,000 with time in two steps at most, and never needs level 3', JSON.stringify(a160));
-  check(!a300.unread && !a700.unread && a300.top < 2000 && a300[3] > 0 && a700.top < 2000 && a700[3] > 0, 'at 2,021 and 2,421 slots the writer leaves time out (detail level 3) and the adversary\'s codes stay under 2,000', JSON.stringify(a300) + ' ' + JSON.stringify(a700));
+  check(any < 2000 && anyBad === 0, 'random mixes of states and facts at these counts stay under 2,000 characters as copied, and each reads back', any + ' characters; ' + anyBad + ' differ');
+  // the adversary at today's 1,721 slots, at 1,783 (Phase 6's 62 Capstone slots), and at the 1,881-slot allowance
+  console.log('INFO  the adversary\'s help classes come from ' + HELP.from);
+  const adv = {};
+  for (const [extra, slots] of [[0, '1,721'], [62, '1,783'], [ALLOW, '1,881']]) for (const any of [false, true]) {
+    const a = adversaries(extra, PLACE, any); adv[extra + (any ? 'any' : '')] = a;
+    console.log('INFO  adversary, ' + slots + ' slots, ' + (any ? 'every value' : 'values the tools produce') + ': the writer\'s longest ' + a.top + ' characters as copied (detail level ' + a.level + '); built at levels 1 to 4 whatever their length: ' + a.at.slice(1).join(', '));
+  }
+  check(Object.values(adv).every(a => !a.unread), 'every adversary code reads back to its data at the detail level it was written with', Object.values(adv).map(a => a.unread).join(', '));
+  check(Object.values(adv).every(a => a.top < 2000), 'the adversary\'s codes stay under 2,000 characters as copied at 1,721, 1,783, and 1,881 slots, with the largest placement section, any mix of states included', Object.keys(adv).map(k => k + ' ' + adv[k].top).join('; '));
+  check(adv[ALLOW + 'any'].stepped > 0 && adv[ALLOW].stepped > 0, 'at 1,881 slots some adversary codes pass 1,999 characters at level 3, values the tools produce among them, and the writer steps those down to level 4', adv[ALLOW].stepped + ' and ' + adv[ALLOW + 'any'].stepped + ' codes');
+  // the proof
+  const pr = {};
+  for (const extra of [0, 62, ALLOW]) { pr[extra] = proof(countsWith(extra), PLACE); console.log('INFO  proof at detail level 4, ' + pr[extra].slots + ' slots: at most ' + pr[extra].copied + ' characters as copied (' + pr[extra].slot.toFixed(3) + ' bits a slot, models ' + pr[extra].models.toFixed(1) + ', framing ' + pr[extra].frame + ', stream at most ' + pr[extra].stream + ' bits)'); }
+  check(pr[ALLOW].copied < 2000, 'proof: at detail level 4 every record of up to 1,881 slots (today\'s segments, 160 more slots, and a segment more of margin) with the 125-bit placement section stays under 2,000 characters as copied, whatever its digits and values', pr[ALLOW].copied + ' characters at most');
+  let over = 0, seen = 0;
+  for (const extra of [0, 62, ALLOW]) for (const L of adv[extra + 'any'].codes.concat(adv[extra].codes)) { seen++; if (lengthAt(L.rec, L.how, 4, PLACE) > pr[extra].copied) over++; }
+  check(over === 0, 'proof: every adversary code built at level 4 measures at or under the bound', seen + ' codes, ' + over + ' over');
   if (process.argv.includes('--table')) { console.log('\n| Learner | Mean | Longest | Time steps |\n| --- | --- | --- | --- |'); for (const [name, mean, t, coarse] of table) console.log('| ' + name + ' | ' + mean + ' | ' + t + ' | ' + (coarse === 0 ? 'three' : coarse === N ? 'two' : 'two in ' + coarse + ' of ' + N) + ' |'); }
 }
 
