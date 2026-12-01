@@ -84,6 +84,7 @@ h4+.tool:not([data-t4t-sys]),h3+.tool:not([data-t4t-sys]){border-top:0}
 .grp .t4t-chip{font-size:var(--t-xs)}
 .tool-h{margin:0 0 .15rem;font-weight:700;font-size:var(--t-lg)}
 .tool-n{margin:0 0 .35rem}
+.tool-m{margin:0 0 .35rem;font-size:var(--t-sm)}
 .meter{display:flex;height:.55rem;max-width:28rem;margin:.1rem 0 .45rem;border-radius:4px;background:var(--track);overflow:hidden;forced-color-adjust:none}
 .meter span{display:block;height:100%}
 .meter .m-ok{background:var(--ok)}
@@ -97,6 +98,9 @@ summary:hover{text-decoration:underline;text-underline-offset:3px}
 .scope{margin-top:.8rem}
 /* Worth another look */
 .grp{margin:.2rem 0 .8rem}
+/* a whole course of items to retry is hundreds of rows: a tool's box lays out when it nears the screen, so a slow
+   device paints the page first (print and browsers without content-visibility lay out everything) */
+.tool-again{content-visibility:auto;contain-intrinsic-size:auto 12rem}
 .grp h4,.grp h5,.grp h6{margin-bottom:.1rem}
 .items{margin:.2rem 0 .3rem;padding-left:1.2rem}
 .items li{margin:.25rem 0;overflow-wrap:anywhere}
@@ -151,6 +155,7 @@ footer.foot{margin-top:1.6rem;padding-top:.8rem;border-top:1px solid var(--rule)
   .skip,.btn,.more,#open,#finish,.banner,.row,#code,#paste,header.top[data-t4t-band]::before{display:none!important}
   .print-code{display:block;margin:.3rem 0 .6rem;font:400 var(--t-base)/1.55 var(--mono);white-space:pre-wrap}
   .items li[hidden]{display:list-item!important}
+  .tool-again{content-visibility:visible}
   .card{border:0;padding:0}
   /* the class view prints alone while a class shows (data-print="class", set before printing), and stays out otherwise */
   :root:not([data-print="class"]) #class{display:none!important}
@@ -203,10 +208,11 @@ footer.foot{margin-top:1.6rem;padding-top:.8rem;border-top:1px solid var(--rule)
     <p>Your progress code is your own record: keep it, move it to another device, or share it with a teacher, who can look at it on My Cyber progress without saving it.</p>
     <textarea id="code" readonly rows="4" spellcheck="false" aria-label="Your progress code" aria-describedby="code-len"></textarea>
     <p class="print-code" id="code-print"></p>
-    <div class="row"><button class="btn" type="button" id="copy">Copy code</button><span class="meta" id="code-len"></span><span class="say" id="copy-say" role="status"></span></div>
+    <div class="row"><button class="btn" type="button" id="copy">Copy code</button><button class="btn sec" type="button" id="save-file">Download my progress file</button><span class="meta" id="code-len"></span><span class="say" id="copy-say" role="status"></span><span class="say" id="file-say" role="status"></span></div>
     <div class="msg bad" id="code-warn" role="status"></div>
+    <p class="note">A progress file holds the same code and the detail behind each rating: attempts, hints, shown answers, clean repeats, and active seconds. It is free of names, dates, and device details. Before you send it to a teacher, rename it with your name: a class view reads Koa.json as Koa.</p>
     <p class="note">Copy and paste is the way to move a code. Typing works for short codes.</p>
-    <p class="note">The code carries right and to-retry results. Your machines, notes, and reflections stay in each tool on this browser.</p>
+    <p class="note">The code carries right and to-retry results and a mastery rating for each measured item. Your machines, notes, and reflections stay in each tool on this browser.</p>
     <p class="note" id="reads"></p>
     <p class="note">freeapp4that.store, tool4that.github.io, and copies opened from your computer each keep their own progress. Your code carries it between them.</p>
   </section>
@@ -222,11 +228,28 @@ footer.foot{margin-top:1.6rem;padding-top:.8rem;border-top:1px solid var(--rule)
     <div id="again-body"></div>
   </section>
 
+  <section class="card" id="mastery" aria-labelledby="h-mastery">
+    <h2 id="h-mastery">How mastery is measured</h2>
+    <p>Each measured item you get right earns a rating out of 100. Four parts add up to it:</p>
+    <ul class="lines">
+      <li><b>Accuracy, up to 50.</b> Right on your first attempt earns 50. Right on a later attempt earns 25.</li>
+      <li><b>Hints, up to 20.</b> Zero hints earns 20, one earns 13, two earn 7, and three or more earn 0. A shown answer earns 0 here and counts as one try, so the item then reads right on a later attempt. An item that comes without hints earns 20.</li>
+      <li><b>Repetition, up to 20.</b> A clean repeat is getting the item right again on a later visit to the tool, on your first try of that visit, with zero hints and zero shown answers. One clean repeat earns 10, and two or more earn 20.</li>
+      <li><b>Time, up to 10.</b> Finishing within the expected time for that kind of item earns 10, within twice that time earns 5, and a longer time earns 0.</li>
+    </ul>
+    <p>An item still to retry shows its tries and its help in place of a number, and gets its rating when you get it right. A mean covers the measured items you have right. Accuracy, hints, and time describe the attempt that first got the item right; repetition keeps growing. A later attempt keeps a rating where it is or raises it.</p>
+    <p>Results from before mastery was measured read “not measured” until you work the item again; measuring starts with that attempt.</p>
+    <details data-keep="terms"><summary>What counts</summary><ul class="lines" id="mastery-terms"></ul></details>
+    <details data-keep="expect"><summary>Expected times</summary><ul class="lines" id="mastery-expect"></ul>
+      <p class="note">Where several items are open together (a Range machine, a CLI Lab mission, or a Config Audit), an item’s time runs from the result before it, and results that arrive together share that time evenly. When an expected time is tuned, the time part of earlier ratings follows it.</p></details>
+  </section>
+
   <section class="card" id="open" aria-labelledby="h-open">
     <h2 id="h-open">Open a code</h2>
     <label for="paste">Paste a progress code</label>
     <textarea id="paste" rows="3" spellcheck="false" autocomplete="off" autocapitalize="characters" aria-describedby="paste-say"></textarea>
-    <div class="row"><button class="btn" type="button" id="look">Look at this code</button></div>
+    <div class="row"><button class="btn" type="button" id="look">Look at this code</button><button class="btn sec" type="button" id="load-file">Load a progress file</button></div>
+    <p class="note">A progress file opens the same way as its code.</p>
     <div class="msg" id="paste-say" role="status" tabindex="-1"></div>
     <div class="look" id="look-out" hidden>
       <h3 id="h-look">This code shows</h3>
@@ -246,10 +269,10 @@ footer.foot{margin-top:1.6rem;padding-top:.8rem;border-top:1px solid var(--rule)
     <div class="row"><button class="btn sec" type="button" id="cv-open" aria-expanded="false" aria-controls="cv-body">Open class view</button></div>
     <div id="cv-body" hidden>
       <label for="cv-box">Class roster, one learner per line</label>
-      <p class="note" id="cv-hint">Write a name, a colon or a comma, and the code, such as “Koa: CY1-3K9QZ 7TT2M”. A line that holds only a code shows as Learner 1, Learner 2, and so on. A comma after a code ends it, so more columns can follow.</p>
+      <p class="note" id="cv-hint">Write a name, a colon or a comma, and the code, such as “Koa: CY2-A1NRR9WDPF JFMR3H”. A line that holds only a code shows as Learner 1, Learner 2, and so on. A comma after a code ends it, so more columns can follow.</p>
       <textarea id="cv-box" rows="8" wrap="off" spellcheck="false" autocomplete="off" autocapitalize="off" aria-describedby="cv-hint"></textarea>
-      <div class="row"><button class="btn" type="button" id="cv-show">Show class</button><button class="btn sec" type="button" id="cv-load" aria-describedby="cv-load-n">Load roster</button><span class="meta" id="cv-load-n">A .txt or .csv file, up to 2 MB and 200 learners.</span></div>
-      <input class="vh" type="file" id="cv-file" accept=".txt,.csv,text/plain,text/csv" tabindex="-1" aria-hidden="true">
+      <div class="row"><button class="btn" type="button" id="cv-show">Show class</button><button class="btn sec" type="button" id="cv-load" aria-describedby="cv-load-n">Load roster</button><span class="meta" id="cv-load-n">A .txt or .csv roster, or learners’ progress files (.json), up to 2 MB and 200 learners in all.</span></div>
+      <input class="vh" type="file" id="cv-file" multiple accept=".txt,.csv,.json,text/plain,text/csv,application/json" tabindex="-1" aria-hidden="true">
       <div class="msg" id="cv-say" role="status" tabindex="-1"></div>
       <div class="msg bad" id="cv-notes-box" hidden>
         <h3 id="h-cv-notes">Lines to check</h3>
@@ -257,10 +280,10 @@ footer.foot{margin-top:1.6rem;padding-top:.8rem;border-top:1px solid var(--rule)
       </div>
       <div id="cv-out" hidden>
         <div class="row"><button class="btn sec" type="button" id="cv-export">Export roster</button><button class="btn sec" type="button" id="cv-print">Print class view</button><button class="btn sec" type="button" id="cv-clear">Clear roster</button><span class="say" id="cv-acts-say" role="status"></span></div>
-        <p class="note cv-how">Export roster saves the names and codes as a text file on this computer; Load roster opens it again. While a class shows, printing gives the class view alone; a wide table asks for landscape paper.</p>
+        <p class="note cv-how">Export roster saves the names and codes as a text file on this computer; Load roster opens it again, and also reads learners’ progress files, each named for its learner. While a class shows, printing gives the class view alone; a wide table asks for landscape paper.</p>
         <div id="cv-grid"></div>
         <h3 id="h-cv-table">Learners</h3>
-        <p class="note" id="cv-key"><span id="cv-count"></span> <span class="cv-ok" aria-hidden="true">✓</span> right, <span class="cv-re" aria-hidden="true">↻</span> to retry, and <span class="cv-un" aria-hidden="true">○</span> untouched.<span class="cv-how"> Press a column heading to sort by it: once for the most first, twice for the least first, and a third time for roster order.</span></p>
+        <p class="note" id="cv-key"><span id="cv-count"></span> <span class="cv-ok" aria-hidden="true">✓</span> right, <span class="cv-re" aria-hidden="true">↻</span> to retry, and <span class="cv-un" aria-hidden="true">○</span> untouched. Mastery is the mean rating, out of 100, of a learner’s right, measured items, with their count in brackets.<span class="cv-how"> Press a column heading to sort by it: once for the most first, twice for the least first, and a third time for roster order.</span></p>
         <div class="cv-scroll" id="cv-scroll" role="region" aria-labelledby="h-cv-table" tabindex="0"></div>
         <p class="note" id="cv-sorted" role="status"></p>
         <div id="cv-foot"></div>
@@ -313,7 +336,7 @@ footer.foot{margin-top:1.6rem;padding-top:.8rem;border-top:1px solid var(--rule)
     root.classList.add('js');
 
     /* ---- the registry this page carries: one segment per tool, one slot per right-or-wrong item ---- */
-    var SEGS = D.segments, BY_G = {}, BY_KEY = {}, KNOWN = {}, SAVE_OF = {};
+    var SEGS = D.segments, BY_G = {}, BY_KEY = {}, BY_MKEY = {}, KNOWN = {}, SAVE_OF = {};
     var VERB = {questions: 'right', checks: 'passed', tasks: 'done', findings: 'fixed', tickets: 'solved'};
     var BY_WHAT = {dl: 'By grade', drill: 'By level', range: 'By scenario', cli: 'By mission', audit: 'By configuration', tickets: 'By ticket type'};
     SEGS.forEach(function (s) {
@@ -328,6 +351,8 @@ footer.foot{margin-top:1.6rem;padding-top:.8rem;border-top:1px solid var(--rule)
       s.quizzes = {};
       if (s.type === 'dl') s.slots.forEach(function (r) { if (r[1] === 'quiz') s.quizzes[r[0].slice(0, r[0].lastIndexOf('.'))] = 1; });
       BY_G[s.g] = s; BY_KEY[s.key] = s; KNOWN[s.g] = s.slots.length;
+      /* the tool's mastery record (T4T_MASTERY writes it beside the done record) */
+      s.mkey = 't4t.mastery.' + s.k; BY_MKEY[s.mkey] = s;
       (s.save || []).forEach(function (key) { (SAVE_OF[key] = SAVE_OF[key] || []).push(s); });
     });
     function retired(r) { return !!(r[4] && r[4].retired); }
@@ -362,6 +387,8 @@ footer.foot{margin-top:1.6rem;padding-top:.8rem;border-top:1px solid var(--rule)
     function sset(k, v) { try { sessionStorage.setItem(k, v); } catch (e) { /* this visit only */ } }
 
     var HELD = 't4t.done.held', REC_KEY = /^t4t\.done\.[a-z0-9.-]+$/, SEEN = 't4t.progress.seen', KEEP = 't4t.progress.keep';
+    /* mastery: each tool's record (t4t.mastery.<k>) and the step values of tools this page learns about later */
+    var MHELD = 't4t.mastery.held', MKEY = /^t4t\.mastery\.[a-z0-9.-]+$/;
     var VISIT_GAP = 30 * 60 * 1000; /* Defense Ladder's new-visit gap */
     function at(d, i) { return d.charAt(i) || '0'; }
     function recText(s, d) { return JSON.stringify({v: 1, g: s.g, k: s.k, s: C.trim(d)}); }
@@ -435,10 +462,17 @@ footer.foot{margin-top:1.6rem;padding-top:.8rem;border-top:1px solid var(--rule)
     }
 
     /* ---- this browser's results: each tool's record, raised by its own save and by t4t.done.held, written back only when raised ---- */
-    var M = {}, OTHER = {}, RANGE = {}, finished = false;
+    /* M and OTHER: digits per known and unknown segment; W and WO: the step values beside them (C.how of each mastery
+       record, or t4t.mastery.held), so the page's code carries what the site bar's code carries */
+    var M = {}, OTHER = {}, W = {}, WO = {}, RANGE = {}, finished = false;
     /* results this browser could not store (its storage is full), per tool, from the last try */
     function short() { return SEGS.reduce(function (n, s) { return n + (s.short || 0); }, 0); }
     function gather(s, heldDigits) {
+      var ok = gather1(s, heldDigits);
+      W[s.g] = C.how(s.g, s.k, M[s.g] || '', get(s.mkey) || '');
+      return ok;
+    }
+    function gather1(s, heldDigits) {
       var o = own(s), m = C.max(C.max(o.s, heldDigits || ''), derive(s));
       if (!o.ok) console.warn('My Cyber progress: ' + s.key + ' held a damaged record; it now holds this browser\'s results again.');
       M[s.g] = m;
@@ -453,25 +487,35 @@ footer.foot{margin-top:1.6rem;padding-top:.8rem;border-top:1px solid var(--rule)
       return true;
     }
     function loadAll() {
-      var H, moved = [], g, rest = {}, n = 0;
-      M = {}; OTHER = {};
+      var H, HW, moved = [], g, rest = {}, n = 0, okey = {}, pre = {}, mrest = {}, mn = 0;
+      M = {}; OTHER = {}; W = {}; WO = {};
       if (!LS) return;
-      H = C.held(get(HELD));
+      H = C.held(get(HELD)); HW = C.heldHow(get(MHELD));
       keys().forEach(function (k) {
         var r;
         if (k === HELD || !REC_KEY.test(k) || has.call(BY_KEY, k)) return;
         r = C.rec(k, get(k));
         if (!r) return;
         if (has.call(BY_G, r.g)) { console.warn('My Cyber progress: removed ' + k + ', which claimed ' + BY_G[r.g].name + '\'s results.'); del(k); return; }
-        OTHER[r.g] = C.max(OTHER[r.g] || '', r.s);
+        OTHER[r.g] = C.max(OTHER[r.g] || '', r.s); okey[r.g] = r.k;
       });
-      SEGS.forEach(function (s) { if (gather(s, H[s.g]) && has.call(H, String(s.g))) moved.push(String(s.g)); });
+      SEGS.forEach(function (s) {
+        if (has.call(HW, String(s.g))) pre[s.g] = own(s).s;
+        if (gather(s, H[s.g]) && has.call(H, String(s.g))) moved.push(String(s.g));
+      });
       for (g in H) if (has.call(H, g)) {
         if (moved.indexOf(g) >= 0) continue;
         if (!has.call(BY_G, g)) OTHER[g] = C.max(OTHER[g] || '', H[g]);
         rest[g] = H[g]; n++;
       }
       if (moved.length) { if (n) put(HELD, JSON.stringify({v: 1, held: rest})); else del(HELD); }
+      /* held mastery for a tool this page now knows moves into that tool's own record, by the rule of an Add */
+      moved.forEach(function (g) { var s = BY_G[g]; if (has.call(HW, g) && has.call(pre, g)) { carry(s, pre[g], H[g], HW[g]); W[s.g] = C.how(s.g, s.k, M[s.g] || '', get(s.mkey) || ''); } });
+      for (g in HW) if (has.call(HW, g) && moved.indexOf(g) < 0) { mrest[g] = HW[g]; mn++; }
+      if (moved.some(function (g) { return has.call(HW, g); })) { if (mn) put(MHELD, JSON.stringify({v: 1, held: mrest})); else del(MHELD); }
+      /* another page's record reads with its own mastery record (over its digits with held ones merged, as the bar
+         reads it); a held tool with no record carries its held values */
+      for (g in OTHER) if (has.call(OTHER, g)) WO[g] = has.call(okey, g) ? C.how(+g, okey[g], OTHER[g], get('t4t.mastery.' + okey[g]) || '') : HW[g] || [];
     }
     function refresh(list) { list.forEach(function (s) { gather(s, null); }); }
     function rangeLoad(s) {
@@ -491,7 +535,18 @@ footer.foot{margin-top:1.6rem;padding-top:.8rem;border-top:1px solid var(--rule)
       return x && cisco && (!x.code || x.code === 'CLASSIC') ? null : x || null;
     }
     function records(src) { var r = {}, g; for (g in src.M) if (has.call(src.M, g) && src.M[g]) r[g] = src.M[g]; for (g in src.O) if (has.call(src.O, g) && src.O[g] && !has.call(r, g)) r[g] = src.O[g]; return r; }
-    function tally(rec) { var t = {ok: 0, mi: 0, n: 0}, g, s, i; for (g in rec) if (has.call(rec, g) && rec[g]) { t.n++; s = rec[g]; for (i = 0; i < s.length; i++) { if (s.charAt(i) === '2') t.ok++; else if (s.charAt(i) === '1') t.mi++; } } return t; }
+    /* the step values beside records(): W (or a looked-at code's values) first, then WO for the other segments */
+    function hows(src) { var r = {}, g; for (g in src.M) if (has.call(src.M, g)) r[g] = src.M[g]; for (g in src.O) if (has.call(src.O, g) && !has.call(r, g)) r[g] = src.O[g]; return r; }
+    /* hm: touched slots with a value above 0 (measured), as the site bar counts them */
+    function tally(rec, hw) {
+      var t = {ok: 0, mi: 0, n: 0, hm: 0}, g, s, i, v;
+      hw = hw || {};
+      for (g in rec) if (has.call(rec, g) && rec[g]) {
+        t.n++; s = rec[g]; v = has.call(hw, g) && hw[g] || [];
+        for (i = 0; i < s.length; i++) { if (s.charAt(i) === '2') t.ok++; else if (s.charAt(i) === '1') t.mi++; if (s.charAt(i) > '0' && v[i] > 0) t.hm++; }
+      }
+      return t;
+    }
 
     /* ---- counting ---- */
     function count(s, dg, use, pick) {
@@ -503,6 +558,81 @@ footer.foot{margin-top:1.6rem;padding-top:.8rem;border-top:1px solid var(--rule)
         if (v === '2') c.right++; else if (v === '1') c.retry++; else c.todo++;
       }
       return c;
+    }
+
+    /* ---- mastery: the rating, worked out from the steps a code carries (the one place a rating is computed). A step
+       value v beside digit d: 0 not measured; beside 2, 1 + t + 3c + 9h + 36f; beside 1, 1 + h + 4(n - 1) ---- */
+    var HELP = [20, 13, 7, 0], AGAIN = [0, 10, 20], PACE = [10, 5, 0];
+    /* the facts behind v beside d ('1' or '2'): null when v is 0 (not measured) or out of range for its digit */
+    function parts(d, v) {
+      var t, c, h, f;
+      if (!v || typeof v !== 'number' || v !== Math.floor(v) || v < 1 || v > (d === '2' ? 72 : d === '1' ? 12 : 0)) return null;
+      v -= 1;
+      if (d !== '2') return {right: false, tries: (v - v % 4) / 4 + 1, help: v % 4};
+      t = v % 3; c = (v - t) / 3 % 3; h = (v - v % 9) / 9 % 4; f = v < 36 ? 0 : 1;
+      return {right: true, first: f, help: h, again: c, time: t, accuracy: f ? 50 : 25, hints: HELP[h], repetition: AGAIN[c], pace: PACE[t]};
+    }
+    /* the rating of a right, measured item; null for an item to retry (it carries tries and help, and no number) and for an unmeasured one */
+    function rate(d, v) { var x = parts(d, v); return x && x.right ? x.accuracy + x.hints + x.repetition + x.pace : null; }
+    /* one order over every pair, for "which entry stays" when a code is added: not measured -1, to retry 0, else the rating */
+    function rank(d, v) { var x = parts(d, v); return !x ? -1 : !x.right ? 0 : x.accuracy + x.hints + x.repetition + x.pace; }
+    function mean(o) { return Math.floor(o.sum / o.n + 0.5); }
+    /* over the same slots as count(): right, measured items (n) and the sum of their ratings; measured items to retry
+       (re); touched items that read not measured (un). The mean covers the n items only */
+    function mastery(s, dg, hw, use, pick) {
+      var o = {n: 0, sum: 0, re: 0, un: 0}, i, r, d, x;
+      for (i = 0; i < s.slots.length; i++) {
+        r = s.slots[i];
+        if (retired(r) || (pick && !pick(r)) || (use && r[4] && r[4].only && !use[r[4].only])) continue;
+        d = at(dg, i);
+        if (d === '0') continue;
+        x = parts(d, hw[i] || 0);
+        if (!x) o.un++; else if (!x.right) o.re++; else { o.n++; o.sum += x.accuracy + x.hints + x.repetition + x.pace; }
+      }
+      return o;
+    }
+    /* the entry a code's value becomes in a tool's record: the smallest entry that packs to the same value, its seconds
+       unknown (-1), marked as carried in from a code */
+    function entryOf(d, v) {
+      var x = parts(d, v);
+      if (!x) return null;
+      return x.right ? [(x.first ? 1 : 2) + x.again, x.first ? 1 : 2, x.help, 0, x.again, x.time, -1, 0, 1] : [x.tries, 0, x.help, 0, 0, 0, -1, 0, 1];
+    }
+    /* an incoming pair (digit, value) takes the place of the local pair when its digit is higher, or the digits are equal
+       and its rank is higher; on a tie the local one stays. Only incoming values above 0 are carried */
+    function better(din, vin, dl, vl) { return din > dl || (din === dl && rank(din, vin) > rank(dl, vl)); }
+    function mrec(s) { var o = json(s.mkey); return o && typeof o === 'object' && o.v === 1 && o.g === s.g && o.k === s.k ? o : null; }
+    /* the slots an Add would carry into the tool's mastery record: [[i, entry], ...] */
+    function carryPlan(s, before, din, vin) {
+      var lv = C.how(s.g, s.k, before, get(s.mkey) || ''), out = [], i, d, e;
+      for (i = 0; i < din.length; i++) {
+        d = at(din, i);
+        if (d === '0' || !(vin[i] > 0) || !(e = entryOf(d, vin[i]))) continue;
+        if (better(d, vin[i], at(before, i), lv[i] || 0)) out.push([i, e]);
+      }
+      return out;
+    }
+    /* write them: {v, g, k, m, p}, each carried entry replacing the local one and its attempt in progress. Gives the
+       slots written as [i, JSON of the earlier entry or null, JSON of the new entry], for Undo */
+    function carry(s, before, din, vin) {
+      var todo = carryPlan(s, before, din, vin), o = mrec(s), m = {}, p = {}, out = [], k;
+      if (!todo.length) return out;
+      if (o) {
+        if (o.m && typeof o.m === 'object') for (k in o.m) if (has.call(o.m, k)) m[k] = o.m[k];
+        if (o.p && typeof o.p === 'object') for (k in o.p) if (has.call(o.p, k)) p[k] = o.p[k];
+      }
+      todo.forEach(function (x) { out.push([x[0], has.call(m, x[0]) ? JSON.stringify(m[x[0]]) : null, JSON.stringify(x[1])]); m[x[0]] = x[1]; delete p[x[0]]; });
+      return put(s.mkey, JSON.stringify({v: 1, g: s.g, k: s.k, m: m, p: p})) ? out : [];
+    }
+    /* the words of one item's mastery: its rating and facts, its tries and help, or not measured. lvl: the code's detail level */
+    var N_HELP = ['zero hints', 'one hint', 'two hints', 'three or more hints or a shown answer'], N_AGAIN = ['zero clean repeats', 'one clean repeat', 'two or more clean repeats'];
+    var N_TIME = ['within the expected time', 'within twice the expected time', 'longer than twice the expected time'], N_TRIES = ['one try', 'two tries', 'three or more tries'];
+    function itemWords(d, v, lvl) {
+      var x = parts(d, v), t;
+      if (!x) return 'not measured.';
+      if (!x.right) return 'to retry after ' + N_TRIES[x.tries - 1] + ', with ' + N_HELP[x.help] + '. Worth another look.';
+      t = lvl === 3 ? 'time left out of this code' : lvl === 2 && x.time === 1 ? 'longer than the expected time' : N_TIME[x.time];
+      return rate(d, v) + ' of 100. ' + (x.first ? 'Right first time' : 'Right on a later attempt') + ', ' + N_HELP[x.help] + ', ' + N_AGAIN[x.again] + ', and ' + t + '.';
     }
     function words(s, c, o) {
       o = o || {};
@@ -528,21 +658,23 @@ footer.foot{margin-top:1.6rem;padding-top:.8rem;border-top:1px solid var(--rule)
     }
 
     /* ---- By tool ---- */
-    function groupLines(s, dg, use, live) {
+    /* "; mastery 74 of 100" after a group's line, when the group has right, measured items */
+    function mWord(s, dg, hw, use, pick) { var x = mastery(s, dg, hw, use, pick); return x.n ? '; mastery ' + mean(x) + ' of 100' : ''; }
+    function groupLines(s, dg, use, live, hw) {
       var ul = el('ul', 'lines'), grades = [], by = {};
       if (s.type === 'dl') {
         s.groups.forEach(function (x) { if (!has.call(by, x.gradeName)) { by[x.gradeName] = {}; grades.push(x.gradeName); } by[x.gradeName][x.id] = 1; });
-        grades.forEach(function (gn) { add(ul, el('li', null, gn + ': ' + words(s, count(s, dg, use, function (r) { return !!by[gn][r[3]]; })))); });
+        grades.forEach(function (gn) { var pick = function (r) { return !!by[gn][r[3]]; }; add(ul, el('li', null, gn + ': ' + words(s, count(s, dg, use, pick)) + mWord(s, dg, hw, use, pick))); });
         return ul;
       }
       s.groups.forEach(function (x) {
-        var c = count(s, dg, use, function (r) { return r[3] === x.id; }), extra = !!(x.l4 || x.level === 4), t, rr;
+        var pick = function (r) { return r[3] === x.id; }, c = count(s, dg, use, pick), extra = !!(x.l4 || x.level === 4), t, rr;
         if (!(c.right + c.retry + c.todo)) return;
         /* a group named as a question ("Who is the imposter?") drops its question mark before the colon */
         t = (s.type === 'range' && x.title ? x.name + ' (' + x.title + ')' : x.name.replace(/\?$/, '')) + ': ' + words(s, c, {open: extra});
         if (live && s.type === 'range') { rr = rangeRec(s, x.id); if (rr && rr.best > 0) t += '; best ' + rr.best + ' of 100 points'; }
         if (live && s.type === 'audit') { var a = json(s.save[0]); if (a && a[x.id] === true) t += ' (audited)'; }
-        add(ul, el('li', null, t));
+        add(ul, el('li', null, t + mWord(s, dg, hw, use, pick)));
       });
       if (s.distros) s.distros.forEach(function (d) {
         var untouched = s.slots.every(function (r, j) { return !(r[4] && r[4].only === d[0]) || at(dg, j) === '0'; });
@@ -556,8 +688,48 @@ footer.foot{margin-top:1.6rem;padding-top:.8rem;border-top:1px solid var(--rule)
         return rr && rr.best > 0 && !s.slots.some(function (r, j) { return r[3] === x.id && at(dg, j) !== '0'; });
       });
     }
-    function toolRow(s, dg, live) {
-      var row = el('div', 'tool'), use = used(s, dg, live), c = count(s, dg, use, function (r) { return core(s, r); }), d, sm, x, open;
+    /* the tool's mastery line under its meter: the mean over right, measured items (Levels 1 to 3 of a Range, as its counts) */
+    function mLine(s, dg, hw, use, live) {
+      var x = mastery(s, dg, hw, use, function (r) { return core(s, r); });
+      if (x.n) return 'Mastery: ' + mean(x) + ' of 100 across ' + x.n + ' right, measured ' + (x.n === 1 ? s.one : s.noun) + '.' + (x.un ? ' ' + x.un + ' more ' + (x.un === 1 ? 'reads' : 'read') + ' not measured.' : '');
+      if (x.re) return 'Mastery: a rating starts with the first measured ' + s.one + ' you get right.';
+      if (x.un) return live ? 'Mastery: not measured. Work an item again to start measuring it.' : 'Mastery: not measured.';
+      return '';
+    }
+    /* Mastery by item: per group a heading and its touched items, eight shown and Show all N; built when first opened
+       (or before printing), since a whole course is too many rows to draw at load */
+    function itemList(s, dg, hw, use, lvl, hl) {
+      var box = doc.createDocumentFragment();
+      s.groups.forEach(function (x) {
+        var rows = [], ul = el('ul', 'items'), i, r, d, b, label;
+        for (i = 0; i < s.slots.length; i++) {
+          r = s.slots[i];
+          if (r[3] !== x.id || retired(r) || (use && r[4] && r[4].only && !use[r[4].only]) || (d = at(dg, i)) === '0') continue;
+          label = r[2] || x.name || s.name;
+          /* a label that ends in a question mark or a colon drops it before the colon, as the group lines do */
+          rows.push(el('li', null, (s.type === 'dl' ? cut(label, 100) : label).replace(/[?:]$/, '') + ': ' + itemWords(d, hw[i] || 0, lvl)));
+        }
+        if (!rows.length) return;
+        rows.forEach(function (li, j) { if (j >= MAX) li.hidden = true; add(ul, li); });
+        add(box, el('h' + hl, null, s.type === 'range' && x.title ? x.name + ' (' + x.title + ')' : x.name || s.name), ul);
+        if (rows.length > MAX) {
+          b = el('button', 'more', 'Show all ' + rows.length);
+          b.type = 'button';
+          b.addEventListener('click', function () {
+            [].forEach.call(ul.children, function (li) { li.hidden = false; });
+            var f = ul.children[MAX];
+            if (f) f.tabIndex = -1;
+            b.remove();
+            try { f.focus(); } catch (e) { /* stays */ }
+          });
+          add(box, b);
+        }
+      });
+      return box;
+    }
+    function toolRow(s, dg, live, hw, lvl, hl) {
+      var row = el('div', 'tool'), use = used(s, dg, live), c = count(s, dg, use, function (r) { return core(s, r); }), d, sm, x, open, ml, md;
+      hw = hw || [];
       row.setAttribute('data-g', s.g);
       if (s.sys && /^[a-z]+$/.test(s.sys)) row.dataset.t4tSys = s.sys;
       add(row, add(el('p', 'tool-h'), link('../' + s.href, s.name), ' ', sysChip(s.sys, false)));
@@ -565,13 +737,20 @@ footer.foot{margin-top:1.6rem;padding-top:.8rem;border-top:1px solid var(--rule)
       audited = !!(audited && s.groups.some(function (x) { return audited[x.id] === true; }));
       open = live && s.type === 'range' ? toRevisit(s, dg) : [];
       if (!any && !audited && !open.length && live && !s.old) add(row, el('p', 'tool-n', 'Ready when you are: open ' + s.name + ' to start.'));
-      else add(row, el('p', 'tool-n', words(s, c, {hints: s.type === 'range'})), meter(c));
+      else { add(row, el('p', 'tool-n', words(s, c, {hints: s.type === 'range'})), meter(c)); ml = mLine(s, dg, hw, use, live); if (ml) add(row, el('p', 'tool-m', ml)); }
       if (live && s.old) add(row, el('p', 'meta', 'Open ' + s.name + ' once to add your earlier quiz results to your code.'));
       if (s.type === 'range' && (any || open.length)) add(row, el('p', 'meta', l4Words(s, dg)));
       if (any || audited || open.length) {
         d = el('details'); d.setAttribute('data-keep', 'd' + s.g + (live ? 'l' : 'c'));
         sm = el('summary', null, BY_WHAT[s.type] || 'Details');
-        add(d, sm, groupLines(s, dg, use, live));
+        add(d, sm, groupLines(s, dg, use, live, hw));
+        if (any) {
+          md = el('details', 'mi'); md.setAttribute('data-keep', 'm' + s.g + (live ? 'l' : 'c'));
+          add(md, el('summary', null, 'Mastery by item'));
+          md._build = function () { if (md._built) return; md._built = true; add(md, itemList(s, dg, hw, use, lvl || 1, hl)); };
+          md.addEventListener('toggle', function () { if (md.open) md._build(); });
+          add(d, md);
+        }
         if (s.type === 'range') add(d, el('p', 'note', 'Your Debrief counts a pass without hints on a fresh attempt as Strong.'));
         if (open.length) {
           x = el('p', 'note', 'Scenarios with saved points: open each once to add its checks to your code. ');
@@ -582,15 +761,16 @@ footer.foot{margin-top:1.6rem;padding-top:.8rem;border-top:1px solid var(--rule)
       }
       return {row: row, any: any};
     }
-    function drawTools(host, dg, live) {
+    /* dg(g): a segment's digits; hw(g): its step values; lvl: the code's detail level (1 for this browser's own) */
+    function drawTools(host, dg, live, hw, lvl) {
       host.textContent = '';
-      var none = [];
+      var none = [], top = live ? 3 : 4;
       (D.layout || []).forEach(function (sec) {
-        var shown = false, h3 = el(live ? 'h3' : 'h4', null, sec.title), part = doc.createDocumentFragment();
+        var shown = false, h3 = el('h' + top, null, sec.title), part = doc.createDocumentFragment();
         sec.series.forEach(function (grp) {
           var block = doc.createDocumentFragment(), n = 0;
           grp.gs.forEach(function (g) {
-            var s = BY_G[g], r = toolRow(s, dg(g), live);
+            var s = BY_G[g], r = toolRow(s, dg(g), live, hw(g), lvl, top + (grp.title ? 2 : 1));
             if (!live && !r.any) { none.push(s.name); return; }
             add(block, r.row); n++;
           });
@@ -628,6 +808,9 @@ footer.foot{margin-top:1.6rem;padding-top:.8rem;border-top:1px solid var(--rule)
         box = add(el('div', 'tool-again'), el('h' + lvl, null, s.name + ': ' + n + ' to retry'));
         if (s.type === 'tickets') add(box, add(el('p'), link('../' + s.href, live ? 'Open Trouble Tickets: your review deck holds the tickets to retry on this device' : 'Open Trouble Tickets', 'go')));
         order.forEach(function (id) { add(box, group(s, s.grp[id] || {id: id, name: s.name}, by[id], lvl + 1)); });
+        /* the box's height before it first lays out, close to its own (a heading, then per group its heading, eight rows
+           at most, and Show all), so the page keeps its place while boxes off screen lay out */
+        box.style.containIntrinsicSize = 'auto ' + Math.ceil(3 + order.reduce(function (a, id) { var k = by[id].length; return a + 3.4 + Math.min(k, MAX) * 1.8 + (k > MAX ? 2.8 : 0); }, 0)) + 'rem';
         add(host, box);
       }); }); });
       if (!total) add(host, el('p', 'note', live ? 'Items you miss show up here, each with a link back to it.' : 'This code lists zero items to retry.'));
@@ -686,7 +869,7 @@ footer.foot{margin-top:1.6rem;padding-top:.8rem;border-top:1px solid var(--rule)
     }
 
     /* ---- the code card ---- */
-    function code() { return C.group(C.encode(records({M: M, O: OTHER}))); }
+    function code() { return C.group(C.encode(records({M: M, O: OTHER}), hows({M: W, O: WO}))); }
     function drawCode() {
       var c = code();
       $('code').value = c;
@@ -697,8 +880,8 @@ footer.foot{margin-top:1.6rem;padding-top:.8rem;border-top:1px solid var(--rule)
         : short() ? 'This browser’s storage for this site is full, so ' + plural(short(), 'result stays', 'results stay') + ' only in your code. Keep your code: it holds them.' : '';
     }
     function copy(say) {
-      var c = code(), t = tally(records({M: M, O: OTHER})), cb = navigator.clipboard;
-      var done = t.ok + t.mi ? 'Copied: ' + plural(t.ok + t.mi, 'result', 'results') + ' from ' + plural(t.n, 'tool', 'tools') + ' (' + t.ok + ' right, ' + t.mi + ' to retry).'
+      var c = code(), t = tally(records({M: M, O: OTHER}), hows({M: W, O: WO})), cb = navigator.clipboard;
+      var done = t.ok + t.mi ? 'Copied: ' + plural(t.ok + t.mi, 'result', 'results') + ' from ' + plural(t.n, 'tool', 'tools') + ' (' + t.ok + ' right, ' + t.mi + ' to retry; ' + t.hm + ' with mastery measured).'
         : 'Copied. Your code fills in as you answer questions and pass checks.';
       function fallback() {
         var b = $('code');
@@ -712,17 +895,84 @@ footer.foot{margin-top:1.6rem;padding-top:.8rem;border-top:1px solid var(--rule)
       try { cb.writeText(c).then(function () { say.textContent = done; }, fallback); } catch (e) { fallback(); }
     }
 
+    /* ---- Download my progress file: the code and, per touched item of each tool this page knows, its label, state,
+       rating, and stored entry. It holds no name, no date, and nothing about the browser or the device; the browser
+       saves it from memory, so nothing leaves the page. Loading a file reads its code alone (Open a code) ---- */
+    var PF_NAME = 'my-cyber-progress.json';
+    var PF_FIELDS = ['attempts', 'first right at attempt', 'hints before the first right', 'answer shown before the first right', 'clean repeats', 'time step', 'active seconds of the first right attempt', 'active seconds counted in all', 'from a code'];
+    /* JSON with a space after each colon and comma, so a person can read a line */
+    function pj(o) {
+      var k, out = [];
+      if (Array.isArray(o)) return '[' + o.map(pj).join(', ') + ']';
+      if (o && typeof o === 'object') { for (k in o) if (has.call(o, k)) out.push(JSON.stringify(k) + ': ' + pj(o[k])); return '{' + out.join(', ') + '}'; }
+      return JSON.stringify(o);
+    }
+    function progressFile() {
+      var tools = [], n = 0;
+      SEGS.slice().sort(function (a, b) { return a.g - b.g; }).forEach(function (s) {
+        var dg = M[s.g] || '', hw = W[s.g] || [], mr = mrec(s), m = mr && mr.m && typeof mr.m === 'object' ? mr.m : {}, items = [], i, r, d, e, it;
+        if (!/[12]/.test(dg)) return;
+        for (i = 0; i < s.slots.length; i++) {
+          r = s.slots[i]; d = at(dg, i);
+          if (d === '0' || retired(r)) continue;
+          it = {id: r[0], label: r[2] || (s.grp[r[3]] || {}).name || s.name, state: d === '2' ? 'right' : 'to retry', mastery: rate(d, hw[i] || 0)};
+          e = has.call(m, i) ? m[i] : null;
+          if (Array.isArray(e) && e.length >= 9) it.data = e.slice(0, 9);
+          if (hw[i] > 0) n++;
+          items.push(it);
+        }
+        tools.push('    {"g": ' + s.g + ', "k": ' + JSON.stringify(s.k) + ', "name": ' + JSON.stringify(s.name) + ', "items": [\n'
+          + items.map(function (x) { return '      ' + pj(x); }).join(',\n') + '\n    ]}');
+      });
+      return {n: n, text: '{\n  "format": "t4t-cyber-progress",\n  "version": 1,\n  "code": ' + JSON.stringify(code()) + ',\n  "fields": ' + pj(PF_FIELDS)
+        + ',\n  "tools": [' + (tools.length ? '\n' + tools.join(',\n') + '\n  ' : '') + ']\n}\n'};
+    }
+    function saveFile() {
+      var fs = $('file-say'), f, u, a;
+      fs.textContent = '';
+      if (!LS) { fs.textContent = 'This window is set to forget saved work (a private window can do that), so this page starts empty here. Open a regular window to see and keep your results.'; return; }
+      f = progressFile();
+      try {
+        u = URL.createObjectURL(new Blob([f.text], {type: 'application/json'}));
+        a = el('a', 'vh'); a.href = u; a.download = PF_NAME; a.setAttribute('aria-hidden', 'true'); a.tabIndex = -1;
+        doc.body.appendChild(a); a.click();
+        setTimeout(function () { URL.revokeObjectURL(u); a.remove(); }, 500);
+        fs.textContent = 'Saved ' + PF_NAME + ': your code' + (f.n ? ' and the detail for ' + plural(f.n, 'measured item', 'measured items') : '') + '.';
+      } catch (e) {
+        fs.textContent = 'This browser held the download back. Copy your code instead: it carries every result and rating.';
+      }
+    }
+
     /* ---- drawing, keeping open panels and focus across redraws ---- */
     function draw() {
       var open = {}, f = doc.activeElement, fk = f && f.closest && f.closest('[data-g]');
       [].forEach.call(doc.querySelectorAll('details[data-keep]'), function (d) { if (d.open) open[d.getAttribute('data-keep')] = 1; });
       var dg = function (g) { return M[g] || ''; };
       drawCode();
-      drawTools($('tools-body'), dg, true);
+      drawTools($('tools-body'), dg, true, function (g) { return W[g] || []; }, 1);
       drawAgain($('again-body'), dg, true, 3);
       [].forEach.call(doc.querySelectorAll('details[data-keep]'), function (d) { if (open[d.getAttribute('data-keep')]) d.open = true; });
       if (fk && !doc.contains(f)) { var again = doc.querySelector('#tools-body [data-g="' + fk.getAttribute('data-g') + '"] summary'); if (again) again.focus(); }
     }
+    /* ---- How mastery is measured: what counts (one sentence per term, the same terms in every tool) and the expected
+       times from the one table of expected times (D.expect), by name, so each tool's kinds of items sit together ---- */
+    var TERMS = [
+      'An attempt is one try at an item: one checked answer, one Check on an activity, or one Range machine or mission you work the item on.',
+      'Right first time means your first measured try at the item was right, before any answer was shown.',
+      'A hint is help you ask for that points the way and leaves the answer to you.',
+      'A shown answer is help that gives the answer itself: Show me, Show command, a Range hint’s command step, the full order in an order activity, or Reveal the rest. It counts as one try.',
+      'A clean repeat is getting an item right again on a later visit to the tool, on your first try of that visit, with zero hints and zero shown answers.',
+      'Active time counts while this tab is on screen and you are working. It adds the time between your actions, up to 60 seconds for any one pause, and it stops while the tab is hidden.'
+    ];
+    TERMS.forEach(function (t) { add($('mastery-terms'), el('li', null, t)); });
+    (function () {
+      var E = D.expect && typeof D.expect === 'object' ? D.expect : {};
+      Object.keys(E).sort(function (a, b) { var x = String((E[a] || {}).name), y = String((E[b] || {}).name); return x < y ? -1 : x > y ? 1 : a < b ? -1 : 1; }).forEach(function (k) {
+        var x = E[k], n = x && x.seconds;
+        if (typeof n !== 'number' || !x.name) return;
+        add($('mastery-expect'), el('li', null, x.name + ': ' + (n % 60 ? plural(n, 'second', 'seconds') : plural(n / 60, 'minute', 'minutes')) + (x.per ? ' a ' + x.per : '')));
+      });
+    })();
     $('reads').textContent = FILE
       ? 'Opened from a file, this page shows the progress this browser shares between files you opened from your computer. Its tool links open the site.'
       : 'This page reads the results this browser keeps for ' + location.hostname + '.';
@@ -732,13 +982,16 @@ footer.foot{margin-top:1.6rem;padding-top:.8rem;border-top:1px solid var(--rule)
        there, so this message sends it to Defense Ladder) */
     var DL_CODE = {text: 'This is an earlier Defense Ladder code. Paste it in Defense Ladder: My progress, Move your progress, then Paste an earlier Defense Ladder code.', link: 'Open Defense Ladder', href: '../defense-ladder/'};
     var MSG = {
-      damaged: 'This code has a typo or a missing piece. Copy the whole code again, from CY1- to its last character, and paste it here.',
-      other: 'A progress code starts with CY1-. Copy it from Copy my progress code in the Cyber tools menu, or from this page.',
+      damaged: 'This code has a typo or a missing piece. Copy the whole code again, from CY to its last character, and paste it here.',
+      other: 'A progress code starts with CY2- (an earlier one starts with CY1-). Copy it from Copy my progress code in the Cyber tools menu, or from this page.',
       newer: 'This code comes from a newer version of the course. Load it on freeapp4that.store, or download a fresh copy of My Cyber progress.',
       blocked: 'This window is set to forget saved work (a private window can do that). Your code still holds every result: open a regular window and add it there.',
-      same: 'This browser already holds every result in this code.'
+      same: 'This browser already holds every result in this code.',
+      fileBig: 'This file is larger than a progress file. Choose my-cyber-progress.json, or paste the code.',
+      fileNone: 'This file comes without a progress code. Choose my-cyber-progress.json, or paste the code.'
     };
-    var LOOKED = null, UNDO = null;
+    /* LOOKED: the looked-at code's records; LOOKED_W: its step values; LOOKED_R: the whole read (version, detail, skipped) */
+    var LOOKED = null, LOOKED_W = {}, LOOKED_R = null, UNDO = null;
     var paste = $('paste'), say = $('paste-say');
     function tell(box, text, bad, extra) {
       box.textContent = '';
@@ -748,42 +1001,65 @@ footer.foot{margin-top:1.6rem;padding-top:.8rem;border-top:1px solid var(--rule)
     function invalid(on) { if (on) paste.setAttribute('aria-invalid', 'true'); else paste.removeAttribute('aria-invalid'); }
     function hidePreview() { $('preview').textContent = ''; $('preview-act').hidden = true; }
     function look() {
-      var t = paste.value, r = C.read(t, KNOWN);
-      if (r.kind === 'long') r = {kind: /CY\s*1/i.test(t) ? 'damaged' : 'other'};
+      var t = paste.value, r = C.read(t, KNOWN), lines;
+      if (r.kind === 'long') r = {kind: /CY\s*[12]/i.test(t) ? 'damaged' : 'other'};
       hidePreview();
       if (r.kind !== 'ok') {
-        LOOKED = null; $('look-out').hidden = true; invalid(true);
+        LOOKED = null; LOOKED_W = {}; LOOKED_R = null; $('look-out').hidden = true; invalid(true);
         if (r.kind === 'dl') tell(say, DL_CODE.text, true, link(DL_CODE.href, DL_CODE.link));
         else tell(say, MSG[r.kind] || MSG.other, true);
-        return;
+        return r.kind;
       }
       invalid(false);
-      LOOKED = r.records;
-      var t2 = tally(LOOKED), held = heldOf(LOOKED);
-      tell(say, t2.ok + t2.mi ? 'This code shows ' + plural(t2.ok + t2.mi, 'result', 'results') + ' from ' + plural(t2.n, 'tool', 'tools') + ' (' + t2.ok + ' right, ' + t2.mi + ' to retry).'
-        : 'This code is empty: its results fill in as its owner answers questions and passes checks.');
+      LOOKED = r.records; LOOKED_W = r.mastery || {}; LOOKED_R = r;
+      var t2 = tally(LOOKED, LOOKED_W), held = heldOf(LOOKED);
+      lines = t2.ok + t2.mi ? 'This code shows ' + plural(t2.ok + t2.mi, 'result', 'results') + ' from ' + plural(t2.n, 'tool', 'tools') + ' (' + t2.ok + ' right, ' + t2.mi + ' to retry).'
+        : 'This code is empty: its results fill in as its owner answers questions and passes checks.';
+      if (t2.ok + t2.mi) {
+        if (r.version === 1) lines += ' This is an earlier code (CY1-): it shows right and to-retry results, and mastery reads not measured.';
+        else lines += t2.hm ? ' Mastery is measured on ' + t2.hm + ' of them.' : ' Mastery reads not measured: these results come from before mastery was measured.';
+        if (r.detail === 2) lines += ' This code carries time in two steps to stay short, so a time longer than expected counts 5 of 10.';
+        if (r.detail === 3) lines += ' This code leaves time out to stay short, so each item counts the full 10 for time.';
+      }
+      if (r.skipped && r.skipped.length) lines += ' It also carries a part this page learns about in a later update.';
+      tell(say, lines);
       var body = $('look-body'), dg = function (g) { return LOOKED[g] || ''; };
       body.textContent = '';
-      drawTools(add(body, el('div')).lastChild, dg, false);
+      drawTools(add(body, el('div')).lastChild, dg, false, function (g) { return LOOKED_W[g] || []; }, r.detail || 1);
       if (held) add(body, el('p', 'note', plural(held, 'result', 'results') + ' for a tool this page learns about in a later update.'));
       add(body, el('h4', null, 'Worth another look'));
       drawAgain(add(body, el('div')).lastChild, dg, false, 5);
       $('look-out').hidden = false;
       $('add').hidden = !(t2.ok + t2.mi);
+      return r.kind;
     }
     function heldOf(rec) { var n = 0, g, i; for (g in rec) if (has.call(rec, g) && !has.call(BY_G, g)) for (i = 0; i < rec[g].length; i++) if (rec[g].charAt(i) !== '0') n++; return n; }
     function plan() {
-      var out = {segs: [], held: null, total: 0}, g, s, cur, n, H = C.held(get(HELD)), hn = 0, ht = 0;
+      var out = {segs: [], held: null, total: 0, madd: 0}, g, s, cur, n, k, H = C.held(get(HELD)), HW = C.heldHow(get(MHELD)), hn = 0, ht = 0, hm = {}, hmn = 0;
       for (g in LOOKED) if (has.call(LOOKED, g)) {
         if (has.call(BY_G, g)) {
           s = BY_G[g]; cur = own(s);
           n = above(LOOKED[g], cur.s);
-          out.segs.push({s: s, cur: cur, add: n, touched: LOOKED[g].replace(/0/g, '').length});
-          out.total += n;
-        } else { n = above(LOOKED[g], H[g] || ''); hn += n; ht += LOOKED[g].replace(/0/g, '').length; }
+          k = carryPlan(s, cur.s, LOOKED[g], LOOKED_W[g] || []).length;
+          out.segs.push({s: s, cur: cur, add: n, madd: k, touched: LOOKED[g].replace(/0/g, '').length});
+          out.total += n; out.madd += k;
+        } else {
+          n = above(LOOKED[g], H[g] || ''); hn += n; ht += LOOKED[g].replace(/0/g, '').length;
+          hm[g] = heldPlan(H[g] || '', HW[g] || [], LOOKED[g], LOOKED_W[g] || []); hmn += hm[g].length;
+        }
       }
-      if (ht) { out.held = {add: hn, touched: ht, H: H}; out.total += hn; }
+      if (ht) { out.held = {add: hn, madd: hmn, touched: ht, H: H, HW: HW, hm: hm}; out.total += hn; out.madd += hmn; }
       out.segs.sort(function (a, b) { return a.s.g - b.s.g; });
+      return out;
+    }
+    /* the slots whose step values an Add would write into t4t.mastery.held for a tool this page learns about later:
+       the same rule as carry(), over the held digits and values */
+    function heldPlan(dl, vl, din, vin) {
+      var out = [], i, d;
+      for (i = 0; i < din.length; i++) {
+        d = at(din, i);
+        if (d !== '0' && parts(d, vin[i]) && better(d, vin[i], at(dl, i), vl[i] || 0)) out.push(i);
+      }
       return out;
     }
     function preview() {
@@ -791,26 +1067,36 @@ footer.foot{margin-top:1.6rem;padding-top:.8rem;border-top:1px solid var(--rule)
       if (!LOOKED) return;
       if (!LS) { hidePreview(); tell(box, MSG.blocked, true); return; }
       p = plan();
-      if (!p.total) { $('preview-act').hidden = true; tell(box, MSG.same); return; }
+      if (!p.total && !p.madd) { $('preview-act').hidden = true; tell(box, MSG.same); return; }
       box.textContent = ''; box.classList.remove('bad');
       ul = el('ul', 'lines');
-      p.segs.forEach(function (x) { add(ul, el('li', null, x.s.name + ': ' + plural(x.touched, x.s.one, x.s.noun) + ' (adds ' + x.add + ' here)')); });
-      if (p.held) add(ul, el('li', null, plural(p.held.touched, 'result', 'results') + ' for a tool this page learns about in a later update (adds ' + p.held.add + ' here)'));
+      p.segs.forEach(function (x) { add(ul, el('li', null, x.s.name + ': ' + plural(x.touched, x.s.one, x.s.noun) + ' (adds ' + x.add + ' here' + (x.madd ? ', with mastery for ' + x.madd : '') + ')')); });
+      if (p.held) add(ul, el('li', null, plural(p.held.touched, 'result', 'results') + ' for a tool this page learns about in a later update (adds ' + p.held.add + ' here' + (p.held.madd ? ', with mastery for ' + p.held.madd : '') + ')'));
       add(box, ul, el('p', null, 'Adding keeps every result already on this browser.'));
       $('preview-act').hidden = false;
       $('add-go').focus();
     }
     function apply() {
-      var p = plan(), undo = [], want = 0, got = 0, fams = {}, carried = [], stays = [], heldGot = 0;
+      var p = plan(), undo = [], want = 0, got = 0, fams = {}, carried = [], stays = [], heldGot = 0, mwant = 0, mgot = 0;
       p.segs.forEach(function (x) {
-        if (!x.add) return;
-        var s = x.s, before = x.cur.raw, m = C.max(x.cur.s, LOOKED[s.g]), text = recText(s, m), back, slots = [], i, ok = 0;
-        want += x.add;
-        put(s.key, text);
-        back = own(s).s;
-        for (i = 0; i < m.length; i++) if (at(m, i) > at(x.cur.s, i) && at(back, i) === at(m, i)) { slots.push([i, at(x.cur.s, i), at(m, i)]); ok++; }
-        got += ok;
-        if (ok) { undo.push({key: s.key, s: s, before: before, after: get(s.key), slots: slots}); fams[s.family] = s.carried; }
+        var s = x.s, before = x.cur.raw, m, back, slots = [], i, ok = 0, mb, mo;
+        if (x.add) {
+          m = C.max(x.cur.s, LOOKED[s.g]);
+          want += x.add;
+          put(s.key, recText(s, m));
+          back = own(s).s;
+          for (i = 0; i < m.length; i++) if (at(m, i) > at(x.cur.s, i) && at(back, i) === at(m, i)) { slots.push([i, at(x.cur.s, i), at(m, i)]); ok++; }
+          got += ok;
+          if (ok) { undo.push({key: s.key, s: s, before: before, after: get(s.key), slots: slots}); fams[s.family] = s.carried; }
+        }
+        /* mastery comes along: carried entries in the tool's own record, after its marks */
+        if (x.madd) {
+          mwant += x.madd;
+          mb = get(s.mkey);
+          mo = carry(s, x.cur.s, LOOKED[s.g], LOOKED_W[s.g] || []);
+          mgot += mo.length;
+          if (mo.length) undo.push({key: s.mkey, mastery: true, s: s, before: mb, after: get(s.mkey), slots: mo});
+        }
       });
       if (p.held && p.held.add) {
         var H = p.held.H, nh = {}, g, beforeH = get(HELD), wrote, slotsH = {};
@@ -827,6 +1113,21 @@ footer.foot{margin-top:1.6rem;padding-top:.8rem;border-top:1px solid var(--rule)
         got += heldGot;
         if (heldGot) undo.push({key: HELD, held: true, before: beforeH, after: get(HELD), slots: slotsH});
       }
+      if (p.held && p.held.madd) {
+        var HW = p.held.HW, nw = {}, gw, beforeW = get(MHELD), slotsW = {}, back2;
+        for (gw in HW) if (has.call(HW, gw)) nw[gw] = [].slice.call(HW[gw]);
+        for (gw in p.held.hm) if (has.call(p.held.hm, gw) && p.held.hm[gw].length) {
+          nw[gw] = nw[gw] || [];
+          slotsW[gw] = [];
+          p.held.hm[gw].forEach(function (i) { while (nw[gw].length < i) nw[gw].push(0); slotsW[gw].push([i, nw[gw][i] || 0, LOOKED_W[gw][i]]); nw[gw][i] = LOOKED_W[gw][i]; });
+        }
+        mwant += p.held.madd;
+        if (put(MHELD, JSON.stringify({v: 1, held: nw}))) {
+          back2 = get(MHELD);
+          for (gw in slotsW) if (has.call(slotsW, gw)) mgot += slotsW[gw].length;
+          undo.push({key: MHELD, mheld: true, before: beforeW, after: back2, slots: slotsW});
+        }
+      }
       UNDO = undo.length ? undo : null;
       loadAll(); rangesLoad(); draw();
       hidePreview();
@@ -837,9 +1138,11 @@ footer.foot{margin-top:1.6rem;padding-top:.8rem;border-top:1px solid var(--rule)
         if (carried.length) parts.push(and(carried) + (carried.length === 1 ? ' shows' : ' show') + ' them, marked as from another device, the next time you open ' + (carried.length === 1 ? 'it.' : 'them.'));
         if (stays.length) parts.push(and(stays) + ' results stay here and in your code.');
         if (heldGot) parts.push('Results for a tool this page learns about in a later update stay here and in your code.');
-      }
+        if (mgot) parts.push('Mastery came along for ' + (mgot <= got ? mgot + ' of them.' : plural(mgot, 'result', 'results') + '.'));
+      } else if (mgot) parts.push('Added mastery for ' + plural(mgot, 'result', 'results') + ' this browser already held.');
       if (want > got) parts.push('This browser’s storage for this site is full, so ' + plural(want - got, 'result stays', 'results stay') + ' only in your code. Keep your code: it holds them.');
-      tell($('added'), parts.join(' '), want > got);
+      if (mwant > mgot) parts.push('This browser’s storage for this site is full, so mastery for ' + plural(mwant - mgot, 'result', 'results') + ' stays only in your code.');
+      tell($('added'), parts.join(' '), want > got || mwant > mgot);
       $('undo').hidden = !UNDO;
       try { $('added').focus(); } catch (e) { /* stays */ }
     }
@@ -853,6 +1156,23 @@ footer.foot{margin-top:1.6rem;padding-top:.8rem;border-top:1px solid var(--rule)
           for (g in u.slots) if (has.call(u.slots, g) && H[g]) u.slots[g].forEach(function (x) { if (at(H[g], x[0]) === x[2]) H[g] = H[g].slice(0, x[0]) + x[1] + H[g].slice(x[0] + 1); });
           for (g in H) if (has.call(H, g)) { H[g] = C.trim(H[g]); if (!H[g]) delete H[g]; }
           if (Object.keys(H).length) put(HELD, JSON.stringify({v: 1, held: H})); else del(HELD);
+          return;
+        }
+        /* changed since the Add (a tool wrote in between): each entry the Add wrote that still holds what it wrote goes
+           back to its earlier entry, or leaves */
+        if (u.mastery) {
+          var o = mrec(u.s), mm, pp;
+          if (!o || !o.m || typeof o.m !== 'object') return;
+          mm = o.m; pp = o.p && typeof o.p === 'object' ? o.p : {};
+          u.slots.forEach(function (x) { if (has.call(mm, x[0]) && JSON.stringify(mm[x[0]]) === x[2]) { if (x[1] == null) delete mm[x[0]]; else mm[x[0]] = JSON.parse(x[1]); } });
+          if (!Object.keys(mm).length && !Object.keys(pp).length) del(u.key); else put(u.key, JSON.stringify({v: 1, g: u.s.g, k: u.s.k, m: mm, p: pp}));
+          return;
+        }
+        if (u.mheld) {
+          var HW = C.heldHow(cur), gw;
+          for (gw in u.slots) if (has.call(u.slots, gw) && HW[gw]) u.slots[gw].forEach(function (x) { if (HW[gw][x[0]] === x[2]) HW[gw][x[0]] = x[1]; });
+          for (gw in HW) if (has.call(HW, gw) && ![].some.call(HW[gw], function (v) { return v > 0; })) delete HW[gw];
+          if (Object.keys(HW).length) put(MHELD, JSON.stringify({v: 1, held: HW})); else del(MHELD);
           return;
         }
         var d = own(u.s).s;
@@ -874,15 +1194,44 @@ footer.foot{margin-top:1.6rem;padding-top:.8rem;border-top:1px solid var(--rule)
     $('undo').addEventListener('click', undo);
     $('copy').addEventListener('click', function () { copy($('copy-say')); });
     $('fin-copy').addEventListener('click', function () { copy($('fin-copy-say')); });
+    $('save-file').addEventListener('click', saveFile);
+    /* Load a progress file: a hidden file input opened from its button. The file's code goes into the paste box and
+       through look(), the one checked path; text without a progress file's shape goes there as it is */
+    var pfPick = el('input', 'vh');
+    pfPick.type = 'file'; pfPick.id = 'load-pick'; pfPick.accept = '.json,.txt,application/json,text/plain'; pfPick.tabIndex = -1; pfPick.setAttribute('aria-hidden', 'true');
+    $('load-file').parentNode.appendChild(pfPick);
+    function fileBad(text) {
+      LOOKED = null; LOOKED_W = {}; LOOKED_R = null; $('look-out').hidden = true; hidePreview(); invalid(true);
+      tell(say, text, true);
+      try { paste.focus(); } catch (e) { /* stays */ }
+    }
+    $('load-file').addEventListener('click', function () { pfPick.value = ''; pfPick.click(); });
+    pfPick.addEventListener('change', function () {
+      var f = pfPick.files && pfPick.files[0];
+      if (!f) return;
+      if (f.size > CV_BYTES) { fileBad(MSG.fileBig); return; }
+      cvFile(f, function (t) {
+        var o = null, was = paste.value, pc = null, kind;
+        if (t == null) { fileBad(MSG.fileNone); return; }
+        if (/^\s*\{/.test(t)) { try { o = JSON.parse(t); } catch (e) { o = null; } }
+        if (o && o.format === 't4t-cyber-progress' && typeof o.code === 'string') pc = o.code;
+        paste.value = pc != null ? pc : t;
+        kind = look();
+        /* text that holds no code at all: the box gets its earlier text back */
+        if (pc == null && kind === 'other') { paste.value = was; fileBad(MSG.fileNone); return; }
+        try { paste.focus(); } catch (e) { /* stays */ }
+      });
+    });
 
     /* ---- Class view: many codes at once, for a teacher. The roster and everything worked out from it live in CV, in
        memory only: this block never touches localStorage, sessionStorage, IndexedDB, a cookie, or the address. The
        roster leaves the page two ways, both started by the teacher: Export roster (a text file) and printing. ---- */
-    var CV_MAX = 200, CV_BYTES = 2097152, CV_WRAP = 400, CV_LINE = 20000, CV_SLICE = 12, CV_ROWS = 10, CV_TOP = 10, CV_NOTES = 50, CV_COL = 2.75, CV_FILE = 'cyber-class-roster.txt';
+    var CV_MAX = 200, CV_JOIN = 2400, CV_BYTES = 2097152, CV_WRAP = 400, CV_LINE = 20000, CV_SLICE = 12, CV_ROWS = 10, CV_TOP = 10, CV_NOTES = 50, CV_COL = 2.75, CV_FILE = 'cyber-class-roster.txt';
     /* where a code starts on a line: the reader's own rule for "CY", a version number, and a hyphen, in any letter case */
     var CV_PRE = /(^|[^0-9A-Z.])CY[ \t]*[0-9OIL]+[ \t]*[-\u2010-\u2015\u2212]/i;
     /* a line that can carry on a code from the line above: code characters alone, then at most a closing quote and more columns */
     var CV_MORE = /^[ \t>]*([0-9A-Za-z][0-9A-Za-z -]*?)[ \t]*(["\u201d]?[ \t]*(?:[,;\t].*)?)$/;
+    var CV_WORD = (function () { try { return new RegExp('[\\p{L}\\p{N}]', 'u'); } catch (e) { return /[0-9A-Za-z\u00c0-\u1fff\u2c00-\uffff]/; } })();
     var CV_PART = [['right', '✓', 'right', 'cv-ok'], ['retry', '↻', 'to retry', 'cv-re'], ['todo', '○', 'untouched', 'cv-un']];
     var CV_MSG = {
       damaged: MSG.damaged, newer: MSG.newer, dl: DL_CODE.text,
@@ -890,7 +1239,7 @@ footer.foot{margin-top:1.6rem;padding-top:.8rem;border-top:1px solid var(--rule)
       long: 'This line runs past 20,000 characters, longer than any progress code. Give each learner a line of their own.',
       two: 'This line holds two codes. The first one shows; move the second learner to a line of their own.',
       big: 'This roster is larger than 2 MB, the most the class view reads. A class of 200 fits well inside that: keep one name and one code on each line.',
-      file: 'The class view reads .txt and .csv text files. Choose a roster file of one of those kinds.',
+      file: 'The class view reads .txt and .csv rosters and .json progress files. Choose files of those kinds.',
       empty: 'Paste the class’s codes in the box, or load a roster file.'
     };
     /* CV.learners: [{n, line, name, label, code, read, rec, by: {g: {right, retry, todo}}, all, later, tr}] in roster order;
@@ -906,11 +1255,11 @@ footer.foot{margin-top:1.6rem;padding-top:.8rem;border-top:1px solid var(--rule)
     /* rows on their way: the table's region says so; the status lines sit outside it and are read out at once */
     function cvBusy(on) { var b = $('cv-scroll'); if (on) b.setAttribute('aria-busy', 'true'); else b.removeAttribute('aria-busy'); }
     function cvReset() {
-      CV.learners = []; CV.notes = []; CV.more = 0; CV.cap = 0; CV.shown = []; CV.cols = []; CV.sort = null; CV.items = {}; CV.any = {};
+      CV.note = ''; CV.learners = []; CV.notes = []; CV.more = 0; CV.cap = 0; CV.shown = []; CV.cols = []; CV.sort = null; CV.items = {}; CV.any = {};
       SEGS.forEach(function (s) { var z = [], i; for (i = 0; i < s.slots.length; i++) z.push(0); CV.items[s.g] = {re: z, un: z.slice()}; });
     }
     cvReset();
-    function cvLines(text) { return String(text).replace(/[\u00ad\u200b-\u200d\u2060\ufeff]/g, '').split(/\r\n|\r|\n/); }
+    function cvLines(text) { return String(text).replace(/[\u00ad\u200b-\u200f\u202a-\u202e\u2060\u2066-\u2069\ufeff]/g, '').split(/\r\n|\r|\n/); }
     /* the name: everything before the code, cell by cell (a comma, a semicolon, or a tab ends a cell; double quotes wrap one) */
     function cvName(pre) {
       var cells = [], cur = '', q = false, i, ch;
@@ -921,19 +1270,19 @@ footer.foot{margin-top:1.6rem;padding-top:.8rem;border-top:1px solid var(--rule)
       }
       cells.push(cur);
       cells = cells.map(function (c) { return c.replace(/[\u201c\u201d]/g, '').replace(/\s+/g, ' ').trim(); }).filter(function (c) { return c; });
-      return cut(cells.join(', ').replace(/^[\s>]+/, '').replace(/[\s:=|>\-\u2013\u2014]+$/, ''), 60);
+      return cut(cells.join(', ').replace(/^[\s>]+/, '').replace(/^'(?=[=+\-@])/, '').replace(/[\s:=|>\-\u2013\u2014]+$/, ''), 60);
     }
     /* one step: the entry that starts at line i (0-based). Gives {next, skip} for a line without an entry,
        {next, note} for a line to check, or {next, learner, note?} */
     function cvStep(L, i, st) {
       var line = L[i], m, at0, ct, tab, whole, r, j, k, mm, text, name, label, twin, note = null;
-      if (!/[0-9A-Za-z\u00c0-\uffff]/.test(line)) return {next: i + 1, skip: true};
+      if (!CV_WORD.test(line)) return {next: i + 1, skip: true};
       if (line.length > CV_LINE) return {next: i + 1, note: {line: i + 1, label: '', kind: 'long'}};
       m = CV_PRE.exec(line);
       if (!m) {
         if (!st.seen && /\bcodes?\b/i.test(line)) { st.seen = true; return {next: i + 1, skip: true}; }
         st.seen = true;
-        return {next: i + 1, note: {line: i + 1, label: cvName(line.split(/[:,;	]/)[0]), kind: C.read(line, KNOWN).kind === 'dl' ? 'dl' : 'nocode'}};
+        return {next: i + 1, note: {line: i + 1, label: cvName(line.split(/[:,;\t]/)[0]), kind: C.read(line, KNOWN).kind === 'dl' ? 'dl' : 'nocode'}};
       }
       st.seen = true;
       st.n++;
@@ -954,7 +1303,7 @@ footer.foot{margin-top:1.6rem;padding-top:.8rem;border-top:1px solid var(--rule)
           mm = CV_PRE.test(L[j]) ? null : CV_MORE.exec(L[j]);
           if (!mm || (/[A-Z]/.test(mm[1]) && /[a-z]/.test(mm[1]))) break;
           text += '\n' + mm[1];
-          if (text.length > CV_LINE) break;
+          if (text.length > CV_JOIN) break;
           r = C.read(text, KNOWN);
           if (r.kind === 'ok') { ct = text; k = j + 1; break; }
           if (mm[2]) break;
@@ -973,10 +1322,11 @@ footer.foot{margin-top:1.6rem;padding-top:.8rem;border-top:1px solid var(--rule)
     }
     /* a learner's counts per tool, by the rules of a looked-at code (count, used, core), and the class tallies per item */
     function cvCount(p) {
-      p.by = {}; p.all = {right: 0, retry: 0, todo: 0}; p.later = heldOf(p.rec);
+      p.by = {}; p.all = {right: 0, retry: 0, todo: 0}; p.later = heldOf(p.rec); p.m = {n: 0, sum: 0, re: 0};
       SEGS.forEach(function (s) {
-        var dg = p.rec[s.g] || '', use = used(s, dg, false), T = CV.items[s.g], c, i, r, v;
+        var dg = p.rec[s.g] || '', use = used(s, dg, false), T = CV.items[s.g], c, i, r, v, x;
         c = p.by[s.g] = count(s, dg, use, function (r) { return core(s, r); });
+        x = mastery(s, dg, (p.read.mastery || {})[s.g] || [], use, function (r) { return core(s, r); }); p.m.n += x.n; p.m.sum += x.sum; p.m.re += x.re;
         p.all.right += c.right; p.all.retry += c.retry; p.all.todo += c.todo;
         if (/[12]/.test(dg)) CV.any[s.g] = 1;
         for (i = 0; i < s.slots.length; i++) {
@@ -1021,12 +1371,12 @@ footer.foot{margin-top:1.6rem;padding-top:.8rem;border-top:1px solid var(--rule)
     function cvWide() { return CV.cols.reduce(function (n, c) { return n + (c.row ? 0 : c.width || CV_COL); }, 0); }
     /* a column in words: "Windows Range, to retry", or the name alone */
     function cvSays(c) { return c.row ? 'learner' : c.name + (c.part[2] ? ', ' + c.part[2] : ''); }
-    function cvSortBtn(c, inner) {
+    function cvSortBtn(c, inner, name) {
       var b = el('button', 'cv-sort'), arrow;
       b.type = 'button'; b.setAttribute('data-col', c.id);
       if (c.part) b.title = c.part[2] ? c.part[2].charAt(0).toUpperCase() + c.part[2].slice(1) : c.name;
       arrow = el('span', 'cv-arrow'); arrow.setAttribute('aria-hidden', 'true');
-      return add(b, inner, arrow);
+      return add(b, inner, name ? el('span', 'vh', name) : null, arrow);
     }
     function cvHead() {
       var table = el('table', 'cv-t'), head = el('thead'), a = el('tr'), b = el('tr'), cg = null, wide = cvWide();
@@ -1052,7 +1402,7 @@ footer.foot{margin-top:1.6rem;padding-top:.8rem;border-top:1px solid var(--rule)
         }
         th = el('th', c.first ? 'cv-first' : null); th.scope = 'col';
         g = el('span', c.part[3], c.part[1]); g.setAttribute('aria-hidden', 'true');
-        add(b, add(th, add(cvSortBtn(c, g), el('span', 'vh', cvSays(c)))));
+        add(b, add(th, cvSortBtn(c, g, cvSays(c))));
       });
       return add(table, add(head, a, b), el('tbody'));
     }
@@ -1109,7 +1459,7 @@ footer.foot{margin-top:1.6rem;padding-top:.8rem;border-top:1px solid var(--rule)
         btn = table.querySelector('.cv-sort[data-col="' + id + '"]');
         up = az ? dir === 1 : dir === -1;
         btn.parentNode.setAttribute('aria-sort', up ? 'ascending' : 'descending');
-        btn.lastChild.textContent = up ? '▲' : '▼';
+        btn.querySelector('.cv-arrow').textContent = up ? '▲' : '▼';
       }
       $('cv-sorted').textContent = !dir ? 'Rows are in roster order.'
         : 'Sorted by ' + cvSays(col) + ': ' + (az ? (dir === 1 ? 'A to Z' : 'Z to A') : (dir === 1 ? 'most first' : 'least first')) + '.';
@@ -1174,7 +1524,8 @@ footer.foot{margin-top:1.6rem;padding-top:.8rem;border-top:1px solid var(--rule)
         parts.push('Showing ' + plural(n, 'learner', 'learners') + '.');
       } else if (k) parts.push('This roster shows 0 learners so far.');
       if (k) parts.push(plural(k, 'line needs', 'lines need') + ' a look: see Lines to check.');
-      if (CV.cap) parts.push('The class view holds ' + CV_MAX + ' learners, so the first ' + CV_MAX + ' show. ' + plural(CV.more, 'more code waits', 'more codes wait') + ' from line ' + CV.cap + ' on: load them as a second roster.');
+      if (CV.more) parts.push('The class view holds ' + CV_MAX + ' learners, so the first ' + CV_MAX + ' show. ' + plural(CV.more, 'more code waits', 'more codes wait') + ' from line ' + CV.cap + ' on: load them as a second roster.');
+      if (CV.note) parts.push(CV.note);
       cvOut.hidden = !n;
       /* lay the headings and the summary out now, in this task, apart from the rows' batches */
       void cvOut.offsetHeight;
@@ -1187,10 +1538,11 @@ footer.foot{margin-top:1.6rem;padding-top:.8rem;border-top:1px solid var(--rule)
       }, 0);
     }
     /* read the roster in slices of CV_SLICE ms, each a task of its own, so a long roster never holds the page; then draw */
-    function cvShow(text) {
+    function cvShow(text, note) {
       var run = ++CV.run, L, st = {n: 0, seen: false, names: {}}, i = 0, slow = false;
       CV.pass++;
       cvReset();
+      CV.note = note || '';
       cvOut.hidden = true; $('cv-notes-box').hidden = true; $('cv-scroll').textContent = ''; $('cv-acts-say').textContent = '';
       if (text.length > CV_BYTES) { cvBusy(false); tell(cvSay, CV_MSG.big, true); try { cvSay.focus(); } catch (e) { /* stays */ } return; }
       L = cvLines(text);
@@ -1199,7 +1551,7 @@ footer.foot{margin-top:1.6rem;padding-top:.8rem;border-top:1px solid var(--rule)
         var t0 = Date.now(), x;
         if (run !== CV.run) return;
         while (i < L.length && Date.now() - t0 < CV_SLICE) {
-          if (CV.learners.length >= CV_MAX) { if (!CV.cap) CV.cap = i + 1; if (CV_PRE.test(L[i])) CV.more++; i++; continue; }
+          if (CV.learners.length >= CV_MAX) { if (CV_PRE.test(L[i])) { if (!CV.cap) CV.cap = i + 1; CV.more++; } i++; continue; }
           x = cvStep(L, i, st);
           if (x.learner) { cvCount(x.learner); CV.learners.push(x.learner); }
           if (x.note) CV.notes.push(x.note);
@@ -1223,7 +1575,8 @@ footer.foot{margin-top:1.6rem;padding-top:.8rem;border-top:1px solid var(--rule)
     function cvFile(f, done) {
       var fr;
       function bytes(buf) {
-        var b = new Uint8Array(buf), enc = b[0] === 0xFF && b[1] === 0xFE ? 'utf-16le' : b[0] === 0xFE && b[1] === 0xFF ? 'utf-16be' : 'utf-8', t = null;
+        var b = new Uint8Array(buf), enc = b[0] === 0xFF && b[1] === 0xFE ? 'utf-16le' : b[0] === 0xFE && b[1] === 0xFF ? 'utf-16be' : 'utf-8', t = null, i, c0 = 0;
+        if (enc === 'utf-8') for (i = 0; i < b.length; i++) if (b[i] < 32 && b[i] !== 9 && b[i] !== 10 && b[i] !== 13 && b[i] !== 12 && (b[i] === 0 || ++c0 * 100 > b.length)) { done(null); return; }
         try { t = new TextDecoder(enc, {fatal: true}).decode(b); } catch (e) { try { t = new TextDecoder('windows-1252').decode(b); } catch (e2) { t = null; } }
         done(t);
       }
@@ -1244,25 +1597,63 @@ footer.foot{margin-top:1.6rem;padding-top:.8rem;border-top:1px solid var(--rule)
     });
     $('cv-show').addEventListener('click', function () { cvShow(cvBox.value); });
     $('cv-load').addEventListener('click', function () { var f = $('cv-file'); f.value = ''; f.click(); });
+    /* a pick or a paste the class view refuses: the earlier class goes, so its table never reads as the new one's */
+    function cvRefuse(text) {
+      CV.run++; CV.pass++;
+      cvReset();
+      cvOut.hidden = true; $('cv-notes-box').hidden = true; $('cv-scroll').textContent = ''; $('cv-acts-say').textContent = '';
+      cvBusy(false);
+      tell(cvSay, text, true);
+      cvExtra.forEach(function (fn) { fn(CV); });
+      try { cvSay.focus(); } catch (e) { /* stays */ }
+    }
+    /* a progress file a learner has yet to rename: its base name is the stock one, with or without a browser's copy mark */
+    var CV_STOCK = /^my-cyber-progress(?:[ ._-]*(?:\(\d+\)|\d+|copy))*$/i;
+    /* one picked file as roster text. A progress file becomes one line, "<file name>: <code>" (the code alone while the
+       file has its stock name, so the row reads Learner N); other JSON stays out; any other text is roster lines */
+    function cvFileText(name, text) {
+      var o = null, base;
+      if (!/^\s*[\[{]/.test(text)) return {text: text};
+      try { o = JSON.parse(text); } catch (e) { return {text: text}; }
+      if (!o || o.format !== 't4t-cyber-progress' || typeof o.code !== 'string') return {skip: true};
+      base = String(name).replace(/\.[A-Za-z0-9]{1,5}$/, '').replace(/[\s:;"“”]+/g, ' ').trim();
+      o = o.code.replace(/\s+/g, ' ').trim();
+      return !base || CV_STOCK.test(base) ? {text: o, plain: true} : {text: cut(base, 60) + ': ' + o};
+    }
     $('cv-file').addEventListener('change', function () {
-      var f = this.files && this.files[0];
-      if (!f) return;
-      if (f.size > CV_BYTES) { tell(cvSay, CV_MSG.big, true); try { cvSay.focus(); } catch (e) { /* stays */ } return; }
-      cvFile(f, function (text) {
-        if (text == null) { tell(cvSay, CV_MSG.file, true); try { cvSay.focus(); } catch (e) { /* stays */ } return; }
+      var files = [].slice.call(this.files || []), out = [], i = 0, total = 0, plain = 0, left = 0;
+      if (!files.length) return;
+      files.forEach(function (f) { total += f.size; });
+      if (total > CV_BYTES) { cvRefuse(CV_MSG.big); return; }
+      (function next() {
+        var f = files[i++], note = [], text;
+        if (f) {
+          cvFile(f, function (t) {
+            var x = t == null ? {skip: true} : cvFileText(f.name, t);
+            if (x.skip) left++; else { out.push(x.text); if (x.plain) plain++; }
+            next();
+          });
+          return;
+        }
+        if (!out.length) { cvRefuse(CV_MSG.file); return; }
+        if (plain) note.push(plural(plain, 'progress file still has', 'progress files still have') + ' the name my-cyber-progress, so ' + (plain === 1 ? 'it shows' : 'they show') + ' as Learner and a number. Rename each file with its learner’s name, or type the name before the code in the box.');
+        if (left) note.push(plural(left, 'file', 'files') + ' of another kind stayed out.');
+        text = out.join('\n');
         cvBox.value = text.length > CV_BYTES ? '' : text;
-        cvShow(text);
-      });
+        cvShow(text, note.join(' '));
+      })();
     });
     $('cv-export').addEventListener('click', function () {
       var say = $('cv-acts-say'), n = CV.learners.length, k = CV.notes.filter(function (x) { return x.kind !== 'twin' && x.kind !== 'two'; }).length, a, u;
-      var text = CV.learners.map(function (p) { return (p.name || p.label) + ': ' + p.code; }).join('\n') + '\n';
+      var two = CV.notes.filter(function (x) { return x.kind === 'two'; }).length;
+      var text = CV.learners.map(function (p) { var t = (p.name || p.label).replace(/^([=+\-@])/, "'$1"); return (/;/.test(t) ? '"' + t + '"' : t) + ': ' + p.code; }).join('\n') + '\n';
       try {
         u = URL.createObjectURL(new Blob([text], {type: 'text/plain;charset=utf-8'}));
         a = el('a', 'vh'); a.href = u; a.download = CV_FILE; a.setAttribute('aria-hidden', 'true'); a.tabIndex = -1;
         doc.body.appendChild(a); a.click();
         setTimeout(function () { URL.revokeObjectURL(u); a.remove(); }, 500);
-        say.textContent = 'Exported ' + plural(n, 'learner', 'learners') + ' to ' + CV_FILE + ' in your downloads.' + (k ? ' ' + plural(k, 'line', 'lines') + ' to check stayed out of the file.' : '');
+        say.textContent = 'Exported ' + plural(n, 'learner', 'learners') + ' to ' + CV_FILE + ' in your downloads.' + (k ? ' ' + plural(k, 'line', 'lines') + ' to check stayed out of the file.' : '')
+          + (two ? ' The second code on ' + plural(two, 'line', 'lines') + ' stayed out too: give each of those learners a line of their own.' : '');
       } catch (e) {
         cvBox.value = text;
         cvBox.focus(); cvBox.select();
@@ -1272,19 +1663,26 @@ footer.foot{margin-top:1.6rem;padding-top:.8rem;border-top:1px solid var(--rule)
     $('cv-print').addEventListener('click', function () { window.print(); });
     $('cv-clear').addEventListener('click', function () { cvClear(false); });
     $('cv-scroll').addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('.cv-sort'); if (b) cvSort(b.getAttribute('data-col')); });
+    /* Mastery (Phase 4): one column of its own, the mean rating of the learner's right, measured items and how many
+       there are. get() is the sort key (-1, the none value, where the learner has no rating); text() is the cell */
+    cvMore.push(function (cols) {
+      cols.push({id: 'm.mean', name: 'Mastery', part: ['mean', 'Mean', 'mean rating', 'cv-mh'], width: 8.25, none: -1,
+        get: function (p) { return p.m.n ? Math.floor(p.m.sum / p.m.n + 0.5) : -1; },
+        text: function (p) { return p.m.n ? Math.floor(p.m.sum / p.m.n + 0.5) + ' (' + p.m.n + ')' : p.m.re ? 'to retry' : 'not measured'; }});
+    });
     /* ---- Finish on this computer: a second tap within 5 seconds clears every Cyber tool's progress save ---- */
-    var F = D.finish || {prefix: 't4t.done.', clear: [], set: {}}, armed = null, clr = $('fin-clear'), fsay = $('fin-say');
+    var F = D.finish || {prefixes: ['t4t.done.', 't4t.mastery.'], clear: [], set: {}}, armed = null, clr = $('fin-clear'), fsay = $('fin-say');
     function disarm() { armed = null; clr.textContent = 'Clear Cyber progress on this browser'; clr.classList.remove('armed'); }
     clr.addEventListener('click', function () {
       if (!LS) { tell(fsay, MSG.blocked, true); return; }
       if (!armed) {
         armed = setTimeout(function () { disarm(); tell(fsay, ''); }, 5000);
         clr.textContent = 'Tap again to clear'; clr.classList.add('armed');
-        tell(fsay, 'This clears your Cyber results, saved Range machines, Defense Ladder reflections, and Study Map ratings on this browser. Close other Cyber tool tabs first: an open tool saves its work again when it closes. It keeps your theme, text size, and width settings, Command Atlas and Study Map view settings, and Cyber PUG’s team checklists (Cyber PUG has its own controls for those).', true);
+        tell(fsay, 'This clears your Cyber results, mastery ratings, saved Range machines, Defense Ladder reflections, and Study Map ratings on this browser. Close other Cyber tool tabs first: an open tool saves its work again when it closes. It keeps your theme, text size, and width settings, Command Atlas and Study Map view settings, and Cyber PUG’s team checklists (Cyber PUG has its own controls for those).' + (CV.learners.length ? ' It also empties the class view in this tab: export its roster first to keep it.' : ''), true);
         return;
       }
       clearTimeout(armed); disarm();
-      keys().forEach(function (k) { if (k.indexOf(F.prefix) === 0) del(k); });
+      keys().forEach(function (k) { if (F.prefixes.some(function (p) { return k.indexOf(p) === 0; })) del(k); });
       F.clear.forEach(del);
       Object.keys(F.set || {}).forEach(function (k) { put(k, F.set[k]); });
       finished = true;
@@ -1306,7 +1704,7 @@ footer.foot{margin-top:1.6rem;padding-top:.8rem;border-top:1px solid var(--rule)
     function queue(list) { list.forEach(function (s) { due[s.g] = s; }); if (!timer) timer = setTimeout(flush, 500); }
     /* redraw only when something shown changed, so typing in another tab never moves focus or folds lists here */
     function flush() {
-      var state = function () { return JSON.stringify([M, OTHER, short(), SEGS.map(function (s) { return !!s.old; })]); };
+      var state = function () { return JSON.stringify([M, OTHER, W, WO, short(), SEGS.map(function (s) { return !!s.old; })]); };
       var before = state(), audit = Object.keys(due).some(function (g) { return due[g].type === 'audit'; });
       timer = null;
       if (all) { all = false; due = {}; loadAll(); }
@@ -1318,6 +1716,8 @@ footer.foot{margin-top:1.6rem;padding-top:.8rem;border-top:1px solid var(--rule)
       var k = e.key, s;
       if (k === null || k === HELD) { all = true; queue([]); return; }
       if (REC_KEY.test(k)) { s = BY_KEY[k]; if (s) queue([s]); else { all = true; queue([]); } return; }
+      /* a mastery record: its tool again (held values, or another page's record: everything) */
+      if (MKEY.test(k)) { if (k !== MHELD && has.call(BY_MKEY, k)) queue([BY_MKEY[k]]); else { all = true; queue([]); } return; }
       /* a Range save changes on every autosave and can run to megabytes: it is read on focus instead (ranges, below) */
       s = has.call(SAVE_OF, k) ? SAVE_OF[k] : /-adopted$/.test(k) && has.call(SAVE_OF, k.replace(/-adopted$/, '')) ? SAVE_OF[k.replace(/-adopted$/, '')] : [];
       s = s.filter(function (x) { return x.type !== 'range'; });
@@ -1331,7 +1731,9 @@ footer.foot{margin-top:1.6rem;padding-top:.8rem;border-top:1px solid var(--rule)
     addEventListener('beforeprint', function () {
       /* a class shows: print it alone, and in landscape when a later view has mounted in #cv-grid */
       if (cvOn()) { cvCard.classList.toggle('cv-grid-on', $('cv-grid').children.length > 0); root.setAttribute('data-print', 'class'); return; }
-      printOpened = [].filter.call(doc.querySelectorAll('details:not([open])'), function (d) { d.open = true; return true; });
+      /* every list opens for print, Mastery by item apart (a whole course's items): it prints when the learner opened it */
+      printOpened = [].filter.call(doc.querySelectorAll('details:not([open])'), function (d) { if (d._build) return false; d.open = true; return true; });
+      [].forEach.call(doc.querySelectorAll('details[open]'), function (d) { if (d._build) d._build(); });
     });
     addEventListener('afterprint', function () { root.removeAttribute('data-print'); printOpened.forEach(function (d) { d.open = false; }); printOpened = []; });
 

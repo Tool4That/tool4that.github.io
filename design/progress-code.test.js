@@ -1,8 +1,10 @@
 // Tests for the Cyber progress code (design/progress-code.js). Run from the repository root:
-//   node design/progress-code.test.js
+//   node design/progress-code.test.js [--table]      (--table also prints the length table of finished courses)
 // It runs prepare_tool.py --check-codec with the Python in PYTHON (default: py on Windows, python3 elsewhere), and it
 // checks the codec against the kit's page-word check when ../tool4that-src-dlbackup/curriculum/build_study_map.py is
-// there (or the file named in T4T_WORD_CHECK); without it, that one check is skipped and says so.
+// there (or the file named in T4T_WORD_CHECK); without it, that one check is skipped and says so. The registry beside
+// that file (progress_items.json), when present, is compared with the course model of the length proof (section 6).
+// The writer makes CY2; CY1 samples come from OLD below, a frozen copy of the CY1 writer.
 'use strict';
 const fs = require('fs'), path = require('path'), os = require('os'), cp = require('child_process');
 const ROOT = path.resolve(__dirname, '..');
@@ -16,13 +18,40 @@ function check(ok, what, info) {
 const src = fs.readFileSync(FILE, 'utf8');
 const part = name => { const m = src.match(new RegExp('/\\*@' + name + '\\*/([\\s\\S]*?)/\\*@/' + name + '\\*/')); return m ? m[1] : null; };
 const ENC = part('encode'), DEC = part('decode');
+const KIT = process.env.T4T_WORD_CHECK || path.join(ROOT, '..', 'tool4that-src-dlbackup', 'curriculum', 'build_study_map.py');
+
+// OLD: the CY1 writer as it was released (mul, check, gam, dense, runs, encode, group), frozen here for CY1 samples.
+// It never changes again.
+const OLD = (function () {
+  var A = '0123456789ABCDEFGHJKMNPQRSTVWXYZ', has = Object.prototype.hasOwnProperty;
+  function mul(x) { var r = 0, y = 30; while (y) { if (y & 1) r ^= x; y >>= 1; x <<= 1; if (x & 32) x ^= 37; } return r; }
+  function check(s) { var r = 0, i; for (i = 0; i < s.length; i++) r = mul(r) ^ A.indexOf(s.charAt(i)); return A.charAt(mul(r)); }
+  function trim(s) { return String(s).replace(/0+$/, ''); }
+  function seg(g, s) { return typeof g === 'number' && g === Math.floor(g) && g >= 1 && g <= 63 && typeof s === 'string' && /^[012]*$/.test(s) && trim(s).length <= 4095; }
+  function gam(b, v) { var s = v.toString(2), i; for (i = 1; i < s.length; i++) b.push(0); for (i = 0; i < s.length; i++) b.push(s.charAt(i) === '1' ? 1 : 0); }
+  function dense(s) { var b = [], i, c; for (i = 0; i < s.length; i++) { c = s.charAt(i); b.push(c === '0' ? 0 : 1); if (c !== '0') b.push(c === '2' ? 1 : 0); } return b; }
+  function runs(s) { var b = [], i = 0, j, c, p = -1; while (i < s.length) { c = +s.charAt(i); j = i; while (j < s.length && +s.charAt(j) === c) j++; if (p < 0) b.push(c >> 1, c & 1); else b.push(c > 3 - p - c ? 1 : 0); gam(b, j - i); p = c; i = j; } return b; }
+  function encode(rec) {
+    var b = [], gs = [], k, i, s, d, r, p = 0, o = '';
+    for (k in rec) if (has.call(rec, k) && /^[1-9]\d?$/.test(k) && seg(+k, rec[k]) && trim(rec[k])) gs.push(+k);
+    gs.sort(function (x, y) { return x - y; });
+    if (gs.length) gam(b, gs.length + 1);
+    for (i = 0; i < gs.length; i++) { s = trim(rec[gs[i]]); gam(b, gs[i] - p); p = gs[i]; gam(b, s.length); d = dense(s); r = runs(s); b.push(r.length < d.length ? 1 : 0); b = b.concat(r.length < d.length ? r : d); }
+    while (b.length % 5) b.push(0);
+    for (i = 0; i < b.length; i += 5) o += A.charAt(b[i] * 16 + b[i + 1] * 8 + b[i + 2] * 4 + b[i + 3] * 2 + b[i + 4]);
+    return 'CY1-' + o + check('1' + o);
+  }
+  function group(c) { return c.slice(0, 4) + c.slice(4).replace(/(.{5})(?=.)/g, '$1 '); }
+  return { mul: mul, check: check, encode: encode, group: group };
+})();
+const cy1Encode = OLD.encode, cy1Group = OLD.group;
 
 // 1. One encoder source: CODE_ENC in prepare_tool.py equals the encode part, and the part runs on its own
 {
   const py = process.env.PYTHON || (process.platform === 'win32' ? 'py' : 'python3');
   const r = cp.spawnSync(py, ['-I', 'prepare_tool.py', '--check-codec'], { cwd: ROOT, encoding: 'utf8', env: Object.assign({}, process.env, { PYTHONIOENCODING: 'utf-8' }) });
   check(r.status === 0, 'prepare_tool.py --check-codec: the encode part equals CODE_ENC byte for byte', ((r.stdout || '') + (r.stderr || '') + (r.error ? r.error.message : '')).trim());
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cy1-'));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cy2-'));
   const one = path.join(dir, 'encode.js'), both = path.join(dir, 'both.js');
   fs.writeFileSync(one, ENC); fs.writeFileSync(both, ENC + DEC);
   const a = cp.spawnSync(process.execPath, ['--check', one], { encoding: 'utf8' });
@@ -32,17 +61,39 @@ const ENC = part('encode'), DEC = part('decode');
   const vm = require('vm'), box = {};
   vm.runInNewContext(ENC + DEC + ';this.C=T4T_CODE;', box);
   check(typeof box.C.encode === 'function' && typeof box.C.read === 'function', 'the two parts alone define T4T_CODE with encode and read');
+  vm.runInNewContext(ENC + ';this.E=T4T_CODE;', box);
+  check(['A', 'mul', 'check', 'trim', 'encode', 'group', 'rec', 'held', 'max', 'how', 'heldHow', 'collect', 'ac', 'items'].every(k => k in box.E) && !('read' in box.E),
+    'the encode part alone gives A, mul, check, trim, encode, group, rec, held, max, how, heldHow, collect, ac, and items (and no read)', Object.keys(box.E).join(', '));
   check(!/\blet\b|\bconst\b|=>|`/.test(ENC + DEC), 'the codec is ES5: var only, no arrow functions or template strings');
   check(!/\beval\s*\(|new\s+Function/.test(ENC + DEC), 'the codec runs no code from strings');
+  const odd = src.match(/[^\t\n\r\x20-\x7e]/);
+  check(/^[\t\n\r\x20-\x7e]*$/.test(src), 'design/progress-code.js holds only ASCII, so the reader\'s character classes stay written as \\u escapes',
+    odd ? 'U+' + odd[0].charCodeAt(0).toString(16).toUpperCase().padStart(4, '0') + ' at character ' + odd.index : '');
+  check(Buffer.byteLength(ENC) < 6500, 'the encode part the site bar carries stays near 6,300 bytes', Buffer.byteLength(ENC) + ' bytes');
   fs.rmSync(dir, { recursive: true, force: true });
 }
 
-// helpers
-let seed = 20261124;
-const rnd = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
-const norm = rec => JSON.stringify(Object.keys(rec).map(Number).sort((x, y) => x - y)
-  .map(g => [g, String(rec[g]).replace(/0+$/, '')]).filter(x => x[1]));
-const same = (a, b) => norm(a) === norm(b);
+// helpers: one seeded generator (no randomness from the clock)
+function makeRnd(seed) { let s = seed; return () => (s = (s * 1103515245 + 12345) % 2147483648) / 2147483648; }
+const rnd = makeRnd(20261124);
+const trimD = s => String(s).replace(/0+$/, '');
+const norm1 = rec => JSON.stringify(Object.keys(rec).map(Number).sort((x, y) => x - y)
+  .map(g => [g, trimD(rec[g])]).filter(x => x[1]));
+const same = (a, b) => norm1(a) === norm1(b);
+// what the writer keeps of a mastery list: values in range for their digit, zero elsewhere, as long as the digits
+// (level is the code's detail level: 2 carries time step 2 as 1, and 3 carries every time step as 0)
+const normHow = (d, h, level) => {
+  d = trimD(d); const out = [];
+  for (let i = 0; i < d.length; i++) {
+    let v = (h || [])[i]; const top = d[i] === '2' ? 72 : d[i] === '1' ? 12 : 0;
+    v = Number.isInteger(v) && v > 0 && v <= top ? v : 0;
+    if (level > 2 && d[i] === '2' && v) v -= (v - 1) % 3; else if (level > 1 && d[i] === '2' && v && (v - 1) % 3 === 2) v -= 1;
+    out.push(v);
+  }
+  return out;
+};
+const norm = (rec, how, level) => JSON.stringify(Object.keys(rec).map(Number).sort((x, y) => x - y).filter(g => trimD(rec[g])).map(g => [g, trimD(rec[g]), normHow(rec[g], (how || {})[g], level)]));
+const got = r => JSON.stringify(Object.keys(r.records).map(Number).sort((x, y) => x - y).map(g => [g, r.records[g], r.mastery[g]]));
 const states = (n, kind) => {
   let s = '';
   for (let i = 0; i < n; i++) {
@@ -53,6 +104,8 @@ const states = (n, kind) => {
   }
   return s;
 };
+// facts beside the digits: every touched slot ('all'), about 70% of them ('some'), or none
+const facts = (d, kind) => d.split('').map(c => c === '0' || kind === 'none' || (kind === 'some' && rnd() < 0.3) ? 0 : c === '2' ? 1 + Math.floor(rnd() * 72) : 1 + Math.floor(rnd() * 12));
 function randomRecords() {
   const rec = {}, k = Math.floor(rnd() * 7);
   for (let j = 0; j < k; j++) {
@@ -61,29 +114,14 @@ function randomRecords() {
   }
   return rec;
 }
-
-// 2. Encode, then decode back
-{
-  const edge = [{}, { 1: '2' }, { 1: '1' }, { 63: '2' }, { 63: '1' }, { 1: '2'.repeat(4095) }, { 1: '1'.repeat(4095) },
-    { 2: '0'.repeat(4094) + '2' }, { 5: states(4095, 'alt') }, { 1: '12', 63: '21' }, { 1: '000' }, { 7: '' },
-    { 1: '2', 2: '1', 3: '2', 4: '1', 62: '2', 63: '1' }];
-  let bad = 0, nondet = 0;
-  const sets = edge.concat(Array.from({ length: 2000 }, randomRecords));
-  for (const rec of sets) {
-    const code = C.encode(rec), back = C.read(C.group(code));
-    if (back.kind !== 'ok' || !same(back.records, rec)) bad++;
-    if (C.encode(JSON.parse(JSON.stringify(rec))) !== code) nondet++;
-  }
-  check(bad === 0, 'encode then decode gives the same records for ' + sets.length + ' record sets (empty, one slot, g 63, n 4095, one state, alternating, random)', bad + ' differ');
-  check(nondet === 0, 'the same records always give the same code', nondet + ' differ');
-  check(C.encode({}) === 'CY1-Y' && C.read('CY1-Y').kind === 'ok' && norm(C.read('CY1-Y').records) === '[]', 'the empty code is CY1-Y and reads as empty');
-  const g = C.group(C.encode({ 1: states(300, 'mix') }));
-  check(/^CY1-[0-9A-Z]{5}( [0-9A-Z]{5})* ?[0-9A-Z]{0,5}$/.test(g) && !/ $/.test(g), 'group() shows the code in groups of five after CY1-', g.slice(0, 30) + '...');
+function randomSet() {
+  const rec = randomRecords(), how = {};
+  for (const g in rec) if (rnd() < 0.85) how[g] = facts(rec[g], ['all', 'some', 'none'][Math.floor(rnd() * 3)]);
+  return { rec, how };
 }
-
-// 3. Typo detection on 20 sample codes
+// a learner part-way through today's course: cy1Sample gives the digits alone, sample adds mastery facts
 const SEG = { 1: 662, 2: 84, 3: 92, 4: 71, 5: 53, 6: 47, 7: 140, 8: 117, 9: 146, 10: 182, 11: 60, 12: 67 };
-function learner() {
+function cy1Sample() {
   const rec = {};
   for (const g in SEG) {
     if (rnd() < 0.4) continue;
@@ -94,11 +132,62 @@ function learner() {
   }
   return rec;
 }
+function sample() {
+  const rec = cy1Sample(), how = {};
+  for (const g in rec) how[g] = facts(rec[g], rnd() < 0.2 ? 'some' : 'all');
+  return { rec, how };
+}
+
+// 2. Encode, then read back
 {
-  const ok = x => C.read(x).kind === 'ok';
-  let sub = 0, subOk = 0, sw = 0, swOk = 0, cut = 0, cutOk = 0, ins = 0, insOk = 0, del = 0, delOk = 0, two = 0, twoOk = 0;
+  // CY1: the released writer's codes still read, with version 1 and no mastery key
+  const edge = [{}, { 1: '2' }, { 1: '1' }, { 63: '2' }, { 63: '1' }, { 1: '2'.repeat(4095) }, { 1: '1'.repeat(4095) },
+    { 2: '0'.repeat(4094) + '2' }, { 5: states(4095, 'alt') }, { 1: '12', 63: '21' }, { 1: '000' }, { 7: '' },
+    { 1: '2', 2: '1', 3: '2', 4: '1', 62: '2', 63: '1' }];
+  let bad = 0;
+  const sets = edge.concat(Array.from({ length: 2000 }, randomRecords));
+  for (const rec of sets) {
+    const back = C.read(cy1Group(cy1Encode(rec)));
+    if (back.kind !== 'ok' || back.version !== 1 || 'mastery' in back || !same(back.records, rec)) bad++;
+  }
+  check(bad === 0, 'CY1: codes from the released writer read to the same records for ' + sets.length + ' record sets (empty, one slot, g 63, n 4095, one state, alternating, random), version 1, no mastery key', bad + ' differ');
+  check(cy1Encode({}) === 'CY1-Y' && C.read('CY1-Y').kind === 'ok' && C.read('CY1-Y').version === 1 && norm1(C.read('CY1-Y').records) === '[]', 'CY1: the empty code CY1-Y still reads as empty');
+  const g1 = cy1Group(cy1Encode({ 1: states(300, 'mix') }));
+  check(/^CY1-[0-9A-Z]{5}( [0-9A-Z]{5})* ?[0-9A-Z]{0,5}$/.test(g1) && C.read(g1).kind === 'ok', 'CY1: a code in groups of five reads', g1.slice(0, 30) + '...');
+  // CY2
+  const edge2 = [{ rec: {}, how: {} }, { rec: { 1: '2' }, how: {} }, { rec: { 1: '2' }, how: { 1: [72] } }, { rec: { 63: '1' }, how: { 63: [12] } },
+    { rec: { 1: '2'.repeat(4095) }, how: { 1: Array(4095).fill(37) } }, { rec: { 2: '0'.repeat(4094) + '2' }, how: { 2: Array(4094).fill(0).concat([1]) } },
+    { rec: { 5: states(4095, 'alt') }, how: {} }, { rec: { 1: '12', 63: '21' }, how: { 1: [5, 40], 63: [72, 12] } }, { rec: { 1: '000' }, how: { 1: [3, 3, 3] } }, { rec: { 7: '' }, how: {} },
+    { rec: { 1: '2', 2: '1', 3: '2', 4: '1', 62: '2', 63: '1' }, how: { 3: [1], 4: [1] } }, { rec: { 4: '221' }, how: { 4: [99, -1, 13] } }, { rec: { 4: '221' }, how: { 4: ['7', 2.5, null] } }];
+  let bad2 = 0, nondet = 0, n = 0;
+  for (const set of edge2.concat(Array.from({ length: 1500 }, randomSet))) {
+    const code = C.encode(set.rec, set.how), back = C.read(C.group(code));
+    n++;
+    if (back.kind !== 'ok' || back.version !== 2 || got(back) !== norm(set.rec, set.how, back.detail)) { bad2++; if (bad2 < 4) console.log('   differs: ' + code.slice(0, 60) + ' ' + back.kind); }
+    if (C.encode(JSON.parse(JSON.stringify(set.rec)), JSON.parse(JSON.stringify(set.how))) !== code) nondet++;
+  }
+  check(bad2 === 0, 'CY2: encode then read gives the same records and mastery for ' + n + ' sets (empty, one slot, g 63, n 4095, values out of range dropped, random), each at the detail level it was written with', bad2 + ' differ');
+  check(nondet === 0, 'CY2: the same data always gives the same code', nondet + ' differ');
+  check(C.encode({}) === 'CY2-SZ' && C.read('CY2-SZ').kind === 'ok' && C.read('CY2-SZ').version === 2 && got(C.read('CY2-SZ')) === '[]', 'CY2: the empty code is CY2-SZ and reads as empty');
+  const g = C.group(C.encode({ 1: states(300, 'mix') }, {}));
+  check(/^CY2-[0-9A-Z]{10}( [0-9A-Z]{10})* ?[0-9A-Z]{0,10}$/.test(g) && !/ $/.test(g), 'CY2: group() shows the code in groups of ten after CY2-', g.slice(0, 40) + '...');
+  check(C.read(C.encode({ 1: '2' }, { 1: [72] })).mastery[1][0] === 72 && C.read(C.encode({ 1: '2' })).mastery[1][0] === 0, 'CY2: a slot without facts reads as 0, not measured');
+  // the worked examples of the format's description
+  const ex = [[{}, {}, undefined, 'CY2-SZ'], [{ 1: '2' }, {}, undefined, 'CY2-A5FSA1'], [{ 1: '2' }, { 1: [37] }, undefined, 'CY2-A7FY2DR'],
+    [{ 12: '2212' }, { 12: [37, 27, 12, 38] }, undefined, 'CY2-A1NRR9WDPF JFMR3H'], [{ 1: '2' }, { 1: [37] }, { 2: [1, 0, 1, 1, 0, 1] }, 'CY2-E7FY37PGNC']];
+  const exGot = ex.map(([r, h, x]) => C.group(C.encode(r, h, x)));
+  check(exGot.every((c, i) => c === ex[i][3]), 'CY2: the worked examples give their codes', exGot.join(', '));
+  const e4 = C.read('CY2-A1NRR9WDPF JFMR3H');
+  check(e4.kind === 'ok' && e4.records[12] === '2212' && e4.mastery[12].join() === '37,27,12,38' && e4.detail === 1 && !e4.coarse, 'CY2: the four-slot example reads back its digits and values');
+}
+
+// 3. Typo detection on 20 sample codes, CY1 and CY2
+const ok = x => C.read(x).kind === 'ok';
+function typos(name, make, doubles) {
+  let sub = 0, subOk = 0, sw = 0, swOk = 0, cut = 0, cutOk = 0, ins = 0, insOk = 0, del = 0, delOk = 0, two = 0, twoOk = 0, chars = 0;
   for (let k = 0; k < 20; k++) {
-    const code = C.encode(learner());
+    const code = make();
+    chars += code.length;
     for (let i = 0; i < code.length; i++) {
       for (let j = 0; j < 32; j++) {
         const c = C.A[j];
@@ -109,7 +198,7 @@ function learner() {
       cut++; if (ok(code.slice(0, i))) cutOk++;
       if (i >= 4) { del++; if (ok(code.slice(0, i) + code.slice(i + 1))) delOk++; }
     }
-    for (let r = 0; r < 500; r++) {
+    for (let r = 0; r < doubles; r++) {
       const a = 4 + Math.floor(rnd() * (code.length - 4)), b = 4 + Math.floor(rnd() * (code.length - 4));
       if (a === b) continue;
       const x = code.split('');
@@ -118,13 +207,13 @@ function learner() {
       two++; if (ok(x.join(''))) twoOk++;
     }
   }
-  check(subOk === 0, 'every single-character change of 20 sample codes is refused', sub + ' tried, ' + subOk + ' read');
-  check(swOk === 0, 'every swap of two different neighboring characters is refused', sw + ' tried, ' + swOk + ' read');
-  check(cutOk === 0, 'every truncation is refused', cut + ' tried, ' + cutOk + ' read');
+  check(subOk === 0, name + ': every single-character change of 20 sample codes is refused', sub + ' tried, ' + subOk + ' read; ' + chars + ' characters in all');
+  check(swOk === 0, name + ': every swap of two different neighboring characters is refused', sw + ' tried, ' + swOk + ' read');
+  check(cutOk === 0, name + ': every truncation is refused', cut + ' tried, ' + cutOk + ' read');
   // the same in the grouped form people copy, where the reader also tries shorter runs that end at a group space
   let gsub = 0, gsubOk = 0, gsw = 0, gswOk = 0, gcut = 0, gcutOk = 0;
   for (let k = 0; k < 6; k++) {
-    const code = C.encode(learner()), grp = C.group(code);
+    const grp = (name === 'CY1' ? cy1Group : C.group)(make());
     for (let i = 0; i < grp.length; i++) {
       if (grp[i] === ' ' || grp[i] === '-') continue;
       for (let j = 0; j < 32; j++) { const c = C.A[j]; if (c !== grp[i] && !(i < 3)) { gsub++; if (ok(grp.slice(0, i) + c + grp.slice(i + 1))) gsubOk++; } }
@@ -132,43 +221,82 @@ function learner() {
       if (i >= 5) { gcut++; if (ok(grp.slice(0, i))) gcutOk++; }
     }
   }
-  check(gsubOk === 0 && gswOk === 0 && gcutOk === 0, 'in the grouped form too, every single-character change, neighbor swap, and truncation of 6 sample codes is refused',
+  check(gsubOk === 0 && gswOk === 0 && gcutOk === 0, name + ': in the grouped form too, every single-character change, neighbor swap, and truncation of 6 sample codes is refused',
     gsub + ' changes, ' + gsw + ' swaps, ' + gcut + ' truncations tried; ' + (gsubOk + gswOk + gcutOk) + ' read');
-  const pct = (a, b) => (100 * a / b).toFixed(2) + '%';
-  console.log('INFO  single insertions read as valid: ' + insOk + ' of ' + ins + ' (' + pct(insOk, ins) + '); single deletions: ' + delOk + ' of ' + del +
+  const pct = (a, b) => (100 * a / b).toFixed(3) + '%';
+  console.log('INFO  ' + name + ' single insertions read as valid: ' + insOk + ' of ' + ins + ' (' + pct(insOk, ins) + '); single deletions: ' + delOk + ' of ' + del +
     ' (' + pct(delOk, del) + '); two random changes: ' + twoOk + ' of ' + two + ' (' + pct(twoOk, two) + ')');
+  return { ins, insOk, del, delOk };
+}
+{
+  typos('CY1', () => cy1Encode(cy1Sample()), 500);
+  const t2 = typos('CY2', () => { const s = sample(); return C.encode(s.rec, s.how); }, 2000);
+  check(t2.insOk === 0 && t2.delOk === 0, 'CY2: every single insertion and deletion tried is refused (the section lengths pin the character count)', t2.ins + ' insertions, ' + t2.del + ' deletions');
+  // two changes pass both check characters only when 31 characters apart (or a multiple) with one error value
+  let far = 0, farOk = 0; const s0 = sample(), c0 = C.encode(s0.rec, s0.how);
+  for (let a = 4; a + 31 < c0.length - 2; a += 7) for (let e = 1; e < 32; e++) {
+    const x = c0.split(''); x[a] = C.A[C.A.indexOf(x[a]) ^ e]; x[a + 31] = C.A[C.A.indexOf(x[a + 31]) ^ e];
+    far++; if (ok(x.join(''))) farOk++;
+  }
+  console.log('INFO  CY2 two changes 31 characters apart with the same error value (the one pattern both check characters pass): ' + farOk + ' of ' + far + ' read');
 }
 
 // 4. Lenient reading, and the other kinds of text
 {
-  const rec = { 1: states(120, 'mix'), 9: states(40, 'runs') }, code = C.encode(rec), g = C.group(code);
-  const reads = x => { const r = C.read(x); return r.kind === 'ok' && same(r.records, rec); };
-  check(reads(code.toLowerCase()), 'lower case reads');
-  check(reads(g) && reads('  ' + g.replace(/ /g, '\n') + '\n'), 'group spaces, other spaces, and line breaks read');
-  check(reads(code.slice(0, 4) + code.slice(4).replace(/(.{3})/g, '$1-')), 'hyphens inside the payload read');
-  check(reads(code.replace(/^CY1-/, 'CYl-')), 'an l typed for the 1 in CY1 reads');
-  const samples = Array.from({ length: 400 }, randomRecords).map(r => C.encode(r));
+  // CY1
+  const rec = { 1: states(120, 'mix'), 9: states(40, 'runs') }, code = cy1Encode(rec), g = cy1Group(code);
+  const reads = x => { const r = C.read(x); return r.kind === 'ok' && r.version === 1 && same(r.records, rec); };
+  check(reads(code.toLowerCase()), 'CY1: lower case reads');
+  check(reads(g) && reads('  ' + g.replace(/ /g, '\n') + '\n'), 'CY1: group spaces, other spaces, and line breaks read');
+  check(reads(code.slice(0, 4) + code.slice(4).replace(/(.{3})/g, '$1-')), 'CY1: hyphens inside the payload read');
+  check(reads(code.replace(/^CY1-/, 'CYl-')), 'CY1: an l typed for the 1 in CY1 reads');
+  const samples = Array.from({ length: 400 }, randomRecords).map(r => cy1Encode(r));
   const withO = samples.find(c => /0/.test(c.slice(4))), withOne = samples.find(c => /1/.test(c.slice(4)));
-  check(C.read(withO.slice(0, 4) + withO.slice(4).replace(/0/g, 'O')).kind === 'ok', 'O typed for 0 reads');
-  check(C.read(withOne.slice(0, 4) + withOne.slice(4).replace(/1/g, 'I')).kind === 'ok' && C.read(withOne.slice(0, 4) + withOne.slice(4).replace(/1/g, 'L')).kind === 'ok', 'I and L typed for 1 read');
-  check(reads('"' + g + '"') && reads('\u201c' + g + '\u201d') && reads('Code: ' + g + '.') && reads('My progress code is ' + g), 'a code inside quotes, after "Code:", or inside a sentence reads');
-  check(reads(code.replace('CY1-', 'CY1\u2013')), 'a dash a word processor typed after CY1 reads');
+  check(C.read(withO.slice(0, 4) + withO.slice(4).replace(/0/g, 'O')).kind === 'ok', 'CY1: O typed for 0 reads');
+  check(C.read(withOne.slice(0, 4) + withOne.slice(4).replace(/1/g, 'I')).kind === 'ok' && C.read(withOne.slice(0, 4) + withOne.slice(4).replace(/1/g, 'L')).kind === 'ok', 'CY1: I and L typed for 1 read');
+  check(reads('"' + g + '"') && reads('\u201c' + g + '\u201d') && reads('Code: ' + g + '.') && reads('My progress code is ' + g), 'CY1: a code inside quotes, after "Code:", or inside a sentence reads');
+  check(reads(code.replace('CY1-', 'CY1\u2013')), 'CY1: a dash a word processor typed after CY1 reads');
   const u = code.slice(0, 6) + 'U' + code.slice(7);
-  check(C.read(u).kind === 'damaged', 'U inside the code is damaged');
-  check(C.read(code.slice(0, 6) + '*' + code.slice(7)).kind === 'damaged', 'another character inside the code ends it early, so the rest reads as damaged');
-  check(C.read('CY2-ABCDE').kind === 'newer' && C.read('cy12-x').kind === 'newer', 'CY2- and later read as newer');
+  check(C.read(u).kind === 'damaged', 'CY1: U inside the code is damaged');
+  check(C.read(code.slice(0, 6) + '*' + code.slice(7)).kind === 'damaged', 'CY1: another character inside the code ends it early, so the rest reads as damaged');
+  check(C.read('CY3-ABCDE').kind === 'newer' && C.read('cy12-x').kind === 'newer', 'CY3- and later read as newer');
+  check(C.read('CY2-ABCDE').kind === 'damaged', 'CY2-ABCDE reads as damaged');
   check(C.read('CY0-ABCDE').kind === 'damaged', 'CY0- reads as damaged');
+  const body1 = cy1Encode({ 3: '2212' }).slice(4), body2 = C.encode({ 3: '2212' }, { 3: [37, 27, 12, 38] }).slice(4);
+  check(C.read('CY1-' + body1).kind === 'ok' && C.read('CY2-' + body1).kind === 'damaged', 'a CY1 body under CY2- reads as damaged (the version digit seeds the checks)');
+  check(C.read('CY2-' + body2).kind === 'ok' && C.read('CY1-' + body2).kind === 'damaged', 'a CY2 body under CY1- reads as damaged');
   check(C.read('DL1-f1q.f2m-1x9k2a').kind === 'dl' && C.read('Code: DL1-f1q-abc').kind === 'dl', 'a Defense Ladder code reads as one');
-  check(C.read('DL1-a.se9cy1-1x9k2a').kind === 'dl', 'a Defense Ladder code whose ids hold "cy1-" still reads as a Defense Ladder code');
+  check(C.read('DL1-a.se9cy1-1x9k2a').kind === 'dl' && C.read('DL1-a.se9cy2-1x9k2a').kind === 'dl', 'a Defense Ladder code whose ids hold "cy1-" or "cy2-" still reads as a Defense Ladder code');
   check(C.read('hello there').kind === 'other' && C.read('').kind === 'other' && C.read(null).kind === 'other', 'other text reads as other');
   check(C.read('CY1-').kind === 'damaged' && C.read('CY1-  ').kind === 'damaged', 'CY1- alone is damaged');
   check(C.read(g + ' '.repeat(20001 - g.length)).kind === 'long' && C.read(g + ' '.repeat(19990 - g.length)).kind === 'ok', 'a paste over 20,000 characters is refused, one under it reads');
 }
+{
+  // CY2
+  const s = { rec: { 1: states(120, 'mix'), 9: states(40, 'runs') } }; s.how = { 1: facts(s.rec[1], 'all'), 9: facts(s.rec[9], 'some') };
+  const code = C.encode(s.rec, s.how), g = C.group(code), want = norm(s.rec, s.how);
+  const reads = x => { const r = C.read(x); return r.kind === 'ok' && r.version === 2 && got(r) === want; };
+  check(reads(code.toLowerCase()), 'CY2: lower case reads');
+  check(reads(g) && reads('  ' + g.replace(/ /g, '\n') + '\n'), 'CY2: group spaces, other spaces, and line breaks read');
+  check(reads(code.slice(0, 4) + code.slice(4).replace(/(.{3})/g, '$1-')), 'CY2: hyphens inside the body read');
+  check(reads(code.slice(0, 4) + code.slice(4).replace(/(.{5})(?=.)/g, '$1 ')), 'CY2: a code someone regrouped in fives reads');
+  check(reads(code.replace(/^CY2-/, 'CY 2-')), 'CY2: a space typed inside the prefix reads');
+  check(reads('"' + g + '"') && reads('\u201c' + g + '\u201d') && reads('Code: ' + g + '.') && reads('My progress code is ' + g) && reads(code.replace('CY2-', 'CY2\u2013')),
+    'CY2: a code inside quotes, after "Code:", inside a sentence, or with a typed dash reads');
+  check(reads(code.slice(0, 4) + code.slice(4).replace(/0/g, 'O').replace(/1/g, 'l')) && reads(code.slice(0, 4) + code.slice(4).replace(/1/g, 'I')), 'CY2: O typed for 0, and l or I typed for 1, read');
+  check(C.read(code.slice(0, 6) + 'U' + code.slice(7)).kind === 'damaged' && C.read(code.slice(0, 6) + '*' + code.slice(7)).kind === 'damaged', 'CY2: U or another character inside the code reads as damaged');
+  check(C.read('CY2-').kind === 'damaged' && C.read('CY2-A').kind === 'damaged' && C.read('CY2-  ').kind === 'damaged', 'CY2- alone, or with one character, is damaged');
+  check(C.read(g + ' '.repeat(20001 - g.length)).kind === 'long' && reads(g + ' '.repeat(19990 - g.length)), 'CY2: a paste over 20,000 characters is refused, one under it reads');
+}
 
 // 4b. The code inside a longer paste: words after it, invisible characters from chat apps, and quoted email lines
-{
-  const rec = { 1: '2212201', 7: '2'.repeat(30) + '1', 12: '0012' }, code = C.encode(rec), g = C.group(code);
-  const reads = x => { const r = C.read(x); return r.kind === 'ok' && same(r.records, rec); };
+const mulW = (x, y) => { let r = 0; y = y || 30; while (y) { if (y & 1) r ^= x; y >>= 1; x <<= 1; if (x & 32) x ^= 37; } return r; };
+function pasted(name, enc, grp, rec, how) {
+  const code = enc(rec, how), g = grp(code), first = C.read(code);
+  const want = name === 'CY1' ? norm1(rec) : got(first);
+  const view = r => name === 'CY1' ? norm1(r.records) : got(r);
+  const reads = x => { const r = C.read(x); return r.kind === 'ok' && view(r) === want; };
+  const other = enc({ 2: '2' }, { 2: [37] });
   const pastes = [
     ['a sign-off on the next line', g + '\nMahalo, Kai'],
     ['words after it on the same line', g + ' from Kai'],
@@ -176,55 +304,90 @@ function learner() {
     ['a sentence around it that ends in a full stop', 'Here is my code: ' + g + '. Thanks!'],
     ['a label in brackets after it', g + ' (Freshman)'],
     ['Windows line breaks for the group spaces', g.replace(/ /g, '\r\n')],
-    ['no-break spaces for the group spaces', g.replace(/ /g, ' ')],
-    ['ideographic spaces for the group spaces', g.replace(/ /g, '　')],
-    ['zero-width spaces (U+200B) for the group spaces', g.replace(/ /g, '​')],
-    ['soft hyphens (U+00AD) for the group spaces', g.replace(/ /g, '­')],
-    ['zero-width joiners and non-joiners (U+200C, U+200D) inside it', g.replace(/ /g, '‌').replace(/(.{9})/, '$1‍')],
-    ['word joiners (U+2060) and a byte order mark (U+FEFF) inside it', '﻿' + g.replace(/ /g, '⁠')],
+    ['no-break spaces for the group spaces', g.replace(/ /g, '\u00a0')],
+    ['ideographic spaces for the group spaces', g.replace(/ /g, '\u3000')],
+    ['zero-width spaces (U+200B) for the group spaces', g.replace(/ /g, '\u200b')],
+    ['soft hyphens (U+00AD) for the group spaces', g.replace(/ /g, '\u00ad')],
+    ['zero-width joiners and non-joiners (U+200C, U+200D) inside it', g.replace(/ /g, '\u200c').replace(/(.{9})/, '$1\u200d')],
+    ['word joiners (U+2060) and a byte order mark (U+FEFF) inside it', '\ufeff' + g.replace(/ /g, '\u2060')],
     ['a list bullet before it', '- ' + g],
+    ['a name and a colon before it', 'Kai: ' + g],
+    ['a name and a comma before it', 'Leilani, ' + g],
     ['quoted email lines ("> ")', '> ' + g.replace(/ /g, '\n> ')],
     ['twice-quoted email lines (">> " and "> > ")', '>> ' + g.replace(/ /g, '\n> > ')],
-    ['two codes in one paste (the first one reads)', g + '\n' + C.group(C.encode({ 2: '2' }))],
+    ['a second code after it (the first one reads)', g + '\n' + grp(other)],
     ['lower case without spaces, then a word', code.toLowerCase() + ' thanks'],
   ];
-  for (const [what, text] of pastes) check(reads(text), 'reads with ' + what);
-  check(C.read('CY1-Y\nthanks').kind === 'ok' && norm(C.read('CY1-Y\nthanks').records) === '[]', 'the empty code CY1-Y reads with a word on the next line');
-  check(C.read('cy1-y').kind === 'ok', 'the empty code typed in lower case reads');
+  for (const [what, text] of pastes) check(reads(text), name + ': reads with ' + what);
   const typo = code.slice(0, 9) + C.A[(C.A.indexOf(code[9]) + 7) % 32] + code.slice(10);
-  check(C.read(C.group(typo) + ' from Kai').kind === 'damaged' && C.read(C.group(typo) + '\nMahalo').kind === 'damaged', 'a code with a typo, followed by words, still reads as damaged');
-  check(C.read(C.group(code).slice(0, -3) + ' thanks').kind === 'damaged', 'a code cut short, followed by a word, still reads as damaged');
+  check(C.read(grp(typo) + ' from Kai').kind === 'damaged' && C.read(grp(typo) + '\nMahalo').kind === 'damaged', name + ': a code with a typo, followed by words, still reads as damaged');
+  check(C.read(grp(code).slice(0, -3) + ' thanks').kind === 'damaged', name + ': a code cut short, followed by a word, still reads as damaged');
   // a shorter run never stops between two groups of the code, so a typo can't make the start of a code read alone
-  const full = Array.from({ length: 200 }, randomRecords).map(r => C.encode(r)).find(c => c.length > 20 && (c.length - 4) % 5 === 0), fg = C.group(full), fr = C.read(full).records;
-  const readsFull = x => { const r = C.read(x); return r.kind === 'ok' && same(r.records, fr); };
+  const G = name === 'CY1' ? 5 : 10;
+  let full = null;
+  for (let k = 0; k < 600 && !full; k++) {
+    const x = randomSet(), c = enc(x.rec, x.how);
+    if (c.length > 30 && (c.length - 4) % G === 0) full = c;
+  }
+  const fg = grp(full), fr = C.read(full), fwant = name === 'CY1' ? norm1(fr.records) : got(fr);
+  const readsFull = x => { const r = C.read(x); return r.kind === 'ok' && view(r) === fwant; };
   check(readsFull(fg + ' OK') && readsFull(fg + ' thx') && readsFull(fg + ' thanks') && readsFull(fg + '\nMahalo'),
-    'a code whose last group has five characters reads with OK, a lower-case word, or a longer word after it');
+    name + ': a code whose last group has ' + G + ' characters reads with OK, a lower-case word, or a longer word after it');
   check(readsFull(fg + '\nKate') && readsFull(fg + ' Ty') && readsFull(fg + '\n- Sam') && readsFull(fg + '\nMana'),
-    'it reads with a name in both letter cases after it (Kate, Ty, Sam, Mana), which never counts as a group');
+    name + ': it reads with a name in both letter cases after it (Kate, Ty, Sam, Mana), which never counts as a group');
   check(C.read(fg + ' THX').kind === 'damaged' && C.read(fg + ' 42').kind === 'damaged',
-    'it reads as damaged with a short upper-case word of code characters or a number after it, which looks like one more group (copy the code alone)');
+    name + ': it reads as damaged with a short upper-case word of code characters or a number after it, which looks like one more group (copy the code alone)');
+  const c2 = C.encode({ 2: '2' }, { 2: [37] }), c1 = cy1Encode({ 2: '2' });
+  check(readsFull(fg + '\n' + C.group(c2)) && readsFull(fg + ' ' + C.group(c2)) && readsFull(fg + '\n' + cy1Group(c1)) && readsFull(fg + ' ' + c1) && readsFull(fg + ' CY1-Y') && readsFull(fg + ' CY2-SZ'),
+    name + ': a code whose last group is full reads with another code after it (CY2 or CY1), on the next line or the same line');
   // a typo typed in lower case makes its group mixed-case; the stop rule still never lets a shorter code read
   let lsub = 0, lsubOk = 0;
   for (let k = 0; k < 4; k++) {
-    const lg = C.group(C.encode(learner()));
+    const x = sample(), lg = grp(enc(x.rec, x.how));
     for (let i = 4; i < lg.length; i++) {
       if (lg[i] === ' ') continue;
       for (const c of C.A) if (c !== lg[i] && /[A-Z]/.test(c)) { lsub++; if (C.read(lg.slice(0, i) + c.toLowerCase() + lg.slice(i + 1) + ' Ty').kind === 'ok') lsubOk++; }
     }
   }
-  check(lsubOk === 0, 'a typo typed in lower case inside a grouped code, then a name, is refused', lsub + ' tried, ' + lsubOk + ' read');
-  // the retry costs one pass over the paste: 20,000 characters of short words after CY1- read in well under a second
-  const t0 = Date.now(), junk = C.read('CY1-' + 'A '.repeat(9990));
-  check(junk.kind === 'damaged' && Date.now() - t0 < 1000, 'a 20,000-character paste of short words after CY1- reads as damaged, quickly', (Date.now() - t0) + ' ms');
-  // the worst case: one-character words picked so that every word end passes the check character
-  const mul = x => { let r = 0, y = 30; while (y) { if (y & 1) r ^= x; y >>= 1; x <<= 1; if (x & 32) x ^= 37; } return r; };
-  let crafted = 'CY1-', run = 1;
-  while (crafted.length < 19990) { const c = C.A[mul(run)]; crafted += c + ' '; run = mul(run) ^ C.A.indexOf(c); }
-  const t1 = Date.now(), cr = C.read(crafted), ms = Date.now() - t1;
-  check(cr.kind !== 'long' && ms < 1000, 'a crafted 20,000-character paste where every word end passes the check reads in well under a second', crafted.length + ' characters, ' + ms + ' ms, ' + cr.kind);
+  check(lsubOk === 0, name + ': a typo typed in lower case inside a grouped code, then a name, is refused', lsub + ' tried, ' + lsubOk + ' read');
+  // the retry costs one pass over the paste: 20,000 characters of short words after the prefix read in well under a second
+  const pre = name + '-', v = name === 'CY1' ? 1 : 2;
+  const t0 = Date.now(), junk = C.read(pre + 'A '.repeat(9990)), ms0 = Date.now() - t0;
+  check(junk.kind === 'damaged' && ms0 < 1000, name + ': a 20,000-character paste of short words after ' + pre + ' reads as damaged, quickly', ms0 + ' ms');
+  // the worst case: words picked so that every word end passes the check characters (one character a word for CY1,
+  // two for CY2, the two checks of all that comes before)
+  let crafted = pre, p = v, q = v;
+  while (crafted.length < 19990) {
+    if (v === 1) { const c = C.A[mulW(p)]; crafted += c + ' '; p = mulW(p) ^ C.A.indexOf(c); continue; }
+    const a = C.A[mulW(p)], b = C.A[mulW(q, 29)], pa = mulW(p) ^ C.A.indexOf(a), qa = mulW(q, 29) ^ C.A.indexOf(a);
+    crafted += a + b + ' '; p = mulW(pa) ^ C.A.indexOf(b); q = mulW(qa, 29) ^ C.A.indexOf(b);
+  }
+  const t1 = Date.now(), cr = C.read(crafted), ms1 = Date.now() - t1;
+  check(cr.kind !== 'long' && ms1 < 1000, name + ': a crafted 20,000-character paste where every word end passes the check reads in well under a second', crafted.length + ' characters, ' + ms1 + ' ms, ' + cr.kind);
+  return { fg, full };
+}
+{
+  check(C.read('CY1-Y\nthanks').kind === 'ok' && norm1(C.read('CY1-Y\nthanks').records) === '[]' && C.read('CY2-SZ\nthanks').kind === 'ok' && got(C.read('CY2-SZ\nthanks')) === '[]',
+    'the empty codes CY1-Y and CY2-SZ read with a word on the next line');
+  check(C.read('cy1-y').kind === 'ok' && C.read('cy2-sz').kind === 'ok', 'the empty codes typed in lower case read');
+  const rec = { 1: '2212201', 7: '2'.repeat(30) + '1', 12: '0012' };
+  pasted('CY1', r => cy1Encode(r), cy1Group, rec);
+  const { fg } = pasted('CY2', (r, h) => C.encode(r, h), C.group, rec, { 1: [37, 1, 12, 72, 40, 0, 5], 7: facts(rec[7], 'all'), 12: [0, 0, 3, 38] });
+  // a full code with crafted words after it, each passing both checks of everything before it: each run tried costs
+  // no decoding unless its length fits the framing
+  const body = fg.replace(/ /g, '').slice(4) + 'THANKS';
+  let p = 2, q = 2;
+  for (const ch of body) { p = mulW(p) ^ C.A.indexOf(ch); q = mulW(q, 29) ^ C.A.indexOf(ch); }
+  let tail = ' thanks';
+  while (fg.length + tail.length < 19990) {
+    const a = C.A[mulW(p)], b = C.A[mulW(q, 29)], pa = mulW(p) ^ C.A.indexOf(a), qa = mulW(q, 29) ^ C.A.indexOf(a);
+    tail += ' ' + a.toLowerCase() + b.toLowerCase(); p = mulW(pa) ^ C.A.indexOf(b); q = mulW(qa, 29) ^ C.A.indexOf(b);
+  }
+  const t2 = Date.now(), r2 = C.read(fg + tail), ms2 = Date.now() - t2;
+  check(r2.kind === 'ok' && got(r2) === got(C.read(fg)) && ms2 < 1000, 'CY2: a full code followed by crafted words that each pass both checks reads as itself, in well under a second', ms2 + ' ms, ' + r2.kind);
 }
 
-// 4c. collect(): two keys that claim one g leave that g out, held entries for it included
+// 4c. collect(): records, held entries, a g claimed twice, and the mastery beside them
 {
   const store = o => ({ length: Object.keys(o).length, key: i => Object.keys(o)[i], getItem: k => (Object.prototype.hasOwnProperty.call(o, k) ? o[k] : null) });
   const r = (k, gg, s) => JSON.stringify({ v: 1, g: gg, k, s });
@@ -234,12 +397,32 @@ function learner() {
   const b = C.collect(store({ 't4t.done.net-drills.trouble-tickets': r('net-drills.trouble-tickets', 12, '12'), 't4t.done.net-drills.config-audit': r('net-drills.config-audit', 12, '2222'),
     't4t.done.lockdown-drills.windows-server': r('lockdown-drills.windows-server', 3, '02'), 't4t.done.held': held }));
   check(b.clash && same(b.rec, { 3: '12', 40: '0201' }), 'two keys that claim one g leave it out, and a held entry for that g stays out too', JSON.stringify(b.rec));
+  const mm = (k, g, m, p) => JSON.stringify({ v: 1, g, k, m, p: p || {} });
+  const tt = 'net-drills.trouble-tickets', ws = 'lockdown-drills.windows-server', ca = 'net-drills.config-audit';
+  // entry: [verdicts, first right at, hints, reveal, clean repeats, time step, seconds, total seconds, carried]
+  const c = C.collect(store({
+    ['t4t.done.' + tt]: r(tt, 12, '2212'), ['t4t.mastery.' + tt]: mm(tt, 12, { 0: [1, 1, 0, 0, 0, 0, 12, 12, 0], 1: [4, 3, 2, 0, 5, 2, 200, 900, 0], 2: [2, 0, 1, 1, 0, 0, 0, 40, 0], 3: [1, 1, 0, 0, 0, 1, 50, 50, 0] }),
+    ['t4t.done.' + ws]: r(ws, 3, '02'), 't4t.done.held': JSON.stringify({ v: 1, held: { 40: '0201', 3: '1' } }), 't4t.mastery.held': JSON.stringify({ v: 1, held: { 40: [0, 40, 0, 5] } }) }));
+  check(!c.clash && JSON.stringify(c.rec) === JSON.stringify({ 3: '12', 12: '2212', 40: '0201' }), 'collect: done records and held digits as in CY1', JSON.stringify(c.rec));
+  check(JSON.stringify(c.how[12]) === JSON.stringify([37, 1 + 2 + 6 + 18, 1 + 3 + 4, 38]), 'collect: mastery entries pack to their steps (first time 36, a reveal as help step 3, tries capped at 3, repeats capped at 2)', JSON.stringify(c.how[12]));
+  check(c.how[3] === undefined && JSON.stringify(c.how[40]) === '[0,40,0,5]', 'collect: a tool without a mastery record has none; held mastery rides with held digits', JSON.stringify(c.how));
+  const d = C.collect(store({ ['t4t.done.' + tt]: r(tt, 12, '21'), ['t4t.mastery.' + tt]: mm(tt, 12, { 0: [1, 0, 0, 0, 0, 0, 0, 5, 0], 1: [2, 2, 0, 0, 0, 0, 9, 30, 0], 5: [1, 1, 0, 0, 0, 0, 3, 3, 0] }) }));
+  check(JSON.stringify(d.how[12]) === '[0,0]', 'collect: an entry that disagrees with its digit (right without a first right, to retry with one) reads as not measured', JSON.stringify(d.how[12]));
+  const e = C.collect(store({ ['t4t.done.' + tt]: r(tt, 12, '2'), ['t4t.mastery.' + tt]: mm('other', 12, { 0: [1, 1, 0, 0, 0, 0, 1, 1, 0] }) }));
+  check(JSON.stringify(e.how[12]) === '[]', 'collect: a mastery record for another k is left out');
+  const f = C.collect(store({ ['t4t.done.' + tt]: r(tt, 12, '22'), ['t4t.mastery.' + tt]: mm(tt, 12, { 0: [1, 1, 0, 0, 0, 0, 1, 1, 0], 1: [1, 1, 0], 2: 'x' }),
+    ['t4t.done.' + ca]: r(ca, 12, '2'), ['t4t.mastery.' + ca]: mm(ca, 12, { 0: [1, 1, 0, 0, 0, 0, 1, 1, 0] }), ['t4t.mastery.' + ws]: '{not json' }));
+  check(f.clash && f.how[12] === undefined && f.rec[12] === undefined, 'collect: a g that two keys claim carries no mastery either', JSON.stringify(f.how));
+  const h = C.collect(store({ ['t4t.done.' + tt]: r(tt, 12, '22'), ['t4t.mastery.' + tt]: mm(tt, 12, { 0: [1, 1, 0, 0, 0, 0, 1, 1, 0], 1: [1, 1, 0] }), ['t4t.done.' + ws]: r(ws, 3, '2'), ['t4t.mastery.' + ws]: '{not json' }));
+  check(JSON.stringify(h.how[12]) === '[37,0]' && JSON.stringify(h.how[3]) === '[]', 'collect: an entry shorter than its fields reads as not measured, and an unreadable record as none', JSON.stringify(h.how));
+  const code = C.group(C.encode(c.rec, c.how)), back = C.read(code);
+  check(back.kind === 'ok' && back.mastery[12].join() === '37,27,8,38' && back.mastery[40].join() === '0,40,0,5' && back.mastery[3].join() === '0,0', 'collect, encode, read: the code carries what the store holds', code);
 }
 
-// 5. Structure: a valid check character over a broken bit layout still reads as damaged
+// 5. Structure: valid check characters over a broken bit layout still read as damaged
+const gam = v => { const s = v.toString(2); return Array(s.length - 1).fill(0).concat(s.split('').map(Number)); };
 {
-  // k: the segment count written first (Elias-gamma of k + 1); bits: everything after it
-  const gam = v => { const s = v.toString(2); return Array(s.length - 1).fill(0).concat(s.split('').map(Number)); };
+  // CY1. k: the segment count written first (Elias-gamma of k + 1); bits: everything after it
   const fromBits = (bits, k) => {
     const b = gam((k === undefined ? 1 : k) + 1).concat(bits); while (b.length % 5) b.push(0);
     let o = ''; for (let i = 0; i < b.length; i += 5) o += C.A[b[i] * 16 + b[i + 1] * 8 + b[i + 2] * 4 + b[i + 3] * 2 + b[i + 4]];
@@ -248,69 +431,261 @@ function learner() {
   const dense = s => [].concat(...s.split('').map(c => c === '0' ? [0] : [1, c === '2' ? 1 : 0]));
   const seg = (dg, s) => gam(dg).concat(gam(s.length), [0], dense(s));
   const good = seg(3, '2120012'), head = gam(2).length;
-  check(C.read(fromBits(good)).kind === 'ok' && C.read(fromBits(good.concat(seg(2, '12')), 2)).kind === 'ok', 'hand-built valid layouts read (control)');
+  check(C.read(fromBits(good)).kind === 'ok' && C.read(fromBits(good.concat(seg(2, '12')), 2)).kind === 'ok', 'CY1: hand-built valid layouts read (control)');
   const padded = good.concat(Array(5 - (head + good.length) % 5 + 5).fill(0));
-  check(C.read(fromBits(padded)).kind === 'damaged', 'padding of 5 or more bits is damaged');
+  check(C.read(fromBits(padded)).kind === 'damaged', 'CY1: padding of 5 or more bits is damaged');
   const onePad = good.slice(); while ((head + onePad.length) % 5 !== 4) onePad.push(0); onePad.push(1);
-  check((head + onePad.length) % 5 === 0 && C.read(fromBits(onePad)).kind === 'damaged', 'padding with a 1 in it is damaged');
-  check(C.read(fromBits(good, 2)).kind === 'damaged' && C.read(fromBits(good.concat(seg(2, '12')), 1)).kind === 'damaged', 'a segment count that differs from the segments is damaged');
-  check(C.read(fromBits(good, 0)).kind === 'damaged' && C.read(fromBits([], 0)).kind === 'damaged', 'a segment count of 0 with a payload is damaged (the empty code has no payload)');
-  check(C.read(fromBits(gam(2).concat(gam(5), [1, 1, 0], gam(9)))).kind === 'damaged', 'a run past n is damaged');
-  check(C.read(fromBits(gam(2).concat(gam(5), [1, 1, 1], gam(5)))).kind === 'damaged', 'a first run of state 3 is damaged');
-  check(C.read(fromBits(seg(64, '2'))).kind === 'damaged' && C.read(fromBits(seg(40, '2').concat(seg(24, '2')))).kind === 'damaged', 'g over 63 is damaged');
-  check(C.read(fromBits(Array(12).fill(0).concat([1], Array(12).fill(0), seg(1, '2')))).kind === 'damaged', 'a g of 0 (no 1 bit within 12 bits) is damaged');
-  check(C.read(fromBits(gam(1).concat(gam(4096), [0], dense('2'.repeat(4096))))).kind === 'damaged', 'n over 4095 is damaged');
-  check(C.read(fromBits(seg(1, '2120')).slice(0)).kind === 'damaged', 'a segment ending in an untouched slot is damaged');
-  check(C.read(fromBits(seg(1, '000'))).kind === 'damaged', 'an all-zero segment is damaged');
-  check(C.read(fromBits(gam(1).concat(gam(20), [0], [1, 1, 1, 1]))).kind === 'damaged', 'bits that run out mid-segment are damaged');
-  const big = C.encode({ 4: '2'.repeat(400) });
-  check(C.read(big, { 4: 143 }).kind === 'damaged' && C.read(big, { 4: 144 }).kind === 'ok' && C.read(big).kind === 'ok', 'on a page that knows the segment, n over its slots plus 256 is damaged');
+  check((head + onePad.length) % 5 === 0 && C.read(fromBits(onePad)).kind === 'damaged', 'CY1: padding with a 1 in it is damaged');
+  check(C.read(fromBits(good, 2)).kind === 'damaged' && C.read(fromBits(good.concat(seg(2, '12')), 1)).kind === 'damaged', 'CY1: a segment count that differs from the segments is damaged');
+  check(C.read(fromBits(good, 0)).kind === 'damaged' && C.read(fromBits([], 0)).kind === 'damaged', 'CY1: a segment count of 0 with a payload is damaged (the empty code has no payload)');
+  check(C.read(fromBits(gam(2).concat(gam(5), [1, 1, 0], gam(9)))).kind === 'damaged', 'CY1: a run past n is damaged');
+  check(C.read(fromBits(gam(2).concat(gam(5), [1, 1, 1], gam(5)))).kind === 'damaged', 'CY1: a first run of state 3 is damaged');
+  check(C.read(fromBits(seg(64, '2'))).kind === 'damaged' && C.read(fromBits(seg(40, '2').concat(seg(24, '2')))).kind === 'damaged', 'CY1: g over 63 is damaged');
+  check(C.read(fromBits(Array(12).fill(0).concat([1], Array(12).fill(0), seg(1, '2')))).kind === 'damaged', 'CY1: a g of 0 (no 1 bit within 12 bits) is damaged');
+  check(C.read(fromBits(gam(1).concat(gam(4096), [0], dense('2'.repeat(4096))))).kind === 'damaged', 'CY1: n over 4095 is damaged');
+  check(C.read(fromBits(seg(1, '2120')).slice(0)).kind === 'damaged', 'CY1: a segment ending in an untouched slot is damaged');
+  check(C.read(fromBits(seg(1, '000'))).kind === 'damaged', 'CY1: an all-zero segment is damaged');
+  check(C.read(fromBits(gam(1).concat(gam(20), [0], [1, 1, 1, 1]))).kind === 'damaged', 'CY1: bits that run out mid-segment are damaged');
+  const big = cy1Encode({ 4: '2'.repeat(400) });
+  check(C.read(big, { 4: 143 }).kind === 'damaged' && C.read(big, { 4: 144 }).kind === 'ok' && C.read(big).kind === 'ok', 'CY1: on a page that knows the segment, n over its slots plus 256 is damaged');
+}
+{
+  // CY2: sections framed by hand, with both check characters valid
+  const fromBits = b => { b = b.slice(); while (b.length % 5) b.push(0); let o = ''; for (let i = 0; i < b.length; i += 5) o += C.A[b[i] * 16 + b[i + 1] * 8 + b[i + 2] * 4 + b[i + 3] * 2 + b[i + 4]]; return 'CY2-' + o + C.check('2' + o) + C.check('2' + o, 29); };
+  const sect = (rec, how, d) => { const io = C.ac(), segs = Object.keys(rec).map(Number).sort((a, b) => a - b).map(g => [g, rec[g], (how || {})[g] || []]); C.items(io, segs, d || 1); return io.end(); };
+  const frame = secs => { let b = gam(secs.length + 1), p = 0; for (const [tag, bits] of secs) { b = b.concat(gam(tag - p), gam(bits.length + 1), bits); p = tag; } return b; };
+  const it = sect({ 3: '2120012' }, { 3: [72, 5, 1, 0, 0, 3, 40] });
+  check(C.read(fromBits(frame([[1, it]]))).kind === 'ok', 'CY2: a hand-built layout reads (control)');
+  check(C.read(fromBits(frame([[1, it]]).concat([0, 0, 0, 0, 0, 0, 0, 0, 0, 0]))).kind === 'damaged', 'CY2: padding of 5 or more bits is damaged');
+  const one = frame([[1, it]]); while (one.length % 5 !== 4) one.push(0); one.push(1);
+  check(C.read(fromBits(one)).kind === 'damaged', 'CY2: padding with a 1 in it is damaged');
+  check(C.read(fromBits(gam(3).concat(frame([[1, it]]).slice(gam(2).length)))).kind === 'damaged', 'CY2: a section count above the sections present is damaged');
+  check(C.read(fromBits(gam(1).concat(frame([[1, it]]).slice(gam(2).length)))).kind === 'damaged', 'CY2: a section count of 0 with a body is damaged');
+  check(C.read(fromBits(gam(2).concat(gam(1), gam(it.length + 40), it))).kind === 'damaged', 'CY2: a section length that runs past the body is damaged');
+  check(C.read(fromBits(gam(2).concat(gam(64), gam(3), [1, 1]))).kind === 'damaged', 'CY2: a tag above 63 is damaged');
+  check(C.read(fromBits(frame([[1, it.concat([0])]]))).kind === 'damaged' && C.read(fromBits(frame([[1, it.slice(0, -1)]]))).kind === 'damaged', 'CY2: an items section one bit longer or shorter than the writer makes is damaged');
+  const flip = it.slice(); flip[flip.length - 1] ^= 1;
+  check(C.read(fromBits(frame([[1, flip]]))).kind !== 'ok' || got(C.read(fromBits(frame([[1, flip]])))) !== got(C.read(fromBits(frame([[1, it]])))), 'CY2: a changed last bit never reads as the same data');
+  const r2 = C.read(fromBits(frame([[1, it], [2, [1, 0, 1, 1, 0, 1]]])));
+  check(r2.kind === 'ok' && JSON.stringify(r2.sections[2]) === '[1,0,1,1,0,1]' && r2.skipped.join() === '2' && r2.records[3] === '2120012', 'CY2: a section with another tag is skipped and handed back, and the items still read');
+  const viaEncode = C.read(C.encode({ 3: '2120012' }, { 3: [72, 5, 1, 0, 0, 3, 40] }, { 2: [1, 0, 1, 1, 0, 1], 9: [] }));
+  check(viaEncode.kind === 'ok' && viaEncode.skipped.join() === '2,9' && viaEncode.sections[9].length === 0 && viaEncode.sections[2].join('') === '101101', 'CY2: encode() carries extra sections by tag, an empty one included');
+  const notTag = C.read(C.encode({ 3: '2' }, {}, { 1: [1, 1], 0: [1], 64: [1], x: [1] }));
+  check(notTag.kind === 'ok' && notTag.skipped.length === 0 && notTag.records[3] === '2', 'CY2: encode() leaves out extra sections outside tags 2 to 63');
+  check(C.read(fromBits(frame([[2, [1, 1]]]))).kind === 'ok' && got(C.read(fromBits(frame([[2, [1, 1]]])))) === '[]', 'CY2: a code with only another section reads, with no records');
+  check(C.read(C.encode({}, {}, { 2: [1, 1, 0] })).sections[2].join('') === '110', 'CY2: encode() with only another section gives a code that reads');
+  const lv = d => C.read(fromBits(frame([[1, sect({ 3: '22' }, { 3: [39, 72] }, d)]])));
+  check(lv(1).detail === 1 && lv(1).coarse === false && lv(1).mastery[3].join() === '39,72', 'CY2: detail level 1 carries time in three steps, exactly');
+  check(lv(2).detail === 2 && lv(2).coarse === true && lv(2).mastery[3].join() === '38,71', 'CY2: detail level 2 reads as coarse, with time step 2 carried as 1');
+  check(lv(3).detail === 3 && lv(3).coarse === true && lv(3).mastery[3].join() === '37,70', 'CY2: detail level 3 reads as coarse, with time left out (every time step reads 0)');
+  const lvl4 = (() => { const io = C.ac(); io.n(4, 63); io.n(1, 63); return io.end(); })();
+  check(C.read(fromBits(frame([[1, lvl4]]))).kind === 'newer', 'CY2: a detail level this reader does not know (4) reads as newer');
+  const big = C.encode({ 4: '2'.repeat(400) }, {});
+  check(C.read(big, { 4: 143 }).kind === 'damaged' && C.read(big, { 4: 144 }).kind === 'ok' && C.read(big).kind === 'ok', 'CY2: on a page that knows the segment, n over its slots plus 256 is damaged');
+  let refused = false; try { sect({ 3: '2120' }, {}); } catch (e) { refused = true; }
+  check(refused && C.read(C.encode({ 3: '2120' })).records[3] === '212', 'CY2: a segment that ends in an untouched slot never reaches a code (the writer trims it, and the stream walk refuses it)');
+  // crafted bits behind valid check characters: garbage in the items section
+  let junkOk = 0, junkN = 0;
+  for (let k = 0; k < 3000; k++) { const n = 20 + Math.floor(rnd() * 300), bits = Array.from({ length: n }, () => rnd() < 0.5 ? 1 : 0); junkN++; if (C.read(fromBits(frame([[1, bits]]))).kind === 'ok') junkOk++; }
+  console.log('INFO  CY2 random bits framed as an items section with valid check characters: ' + junkOk + ' of ' + junkN + ' read (each is a code a writer can make)');
 }
 
-// 6. Mode choice and lengths
-{
-  const modeBit = rec => { const c = C.encode(rec).slice(4, -1), bits = []; for (const ch of c) { const v = C.A.indexOf(ch); for (let k = 4; k >= 0; k--) bits.push((v >> k) & 1); }
-    let p = 0; const gm = () => { let z = 0; while (!bits[p++]) z++; let v = 1; while (z--) v = v * 2 + bits[p++]; return v; }; gm(); gm(); gm(); return bits[p]; };
-  check(modeBit({ 1: '2'.repeat(300) }) === 1 && modeBit({ 1: states(300, 'alt') }) === 0, 'the encoder picks runs for long runs and dense for alternating states');
-  let shorter = 0;
-  for (let k = 0; k < 300; k++) {
-    const s = states(1 + Math.floor(rnd() * 600), rnd() < 0.5 ? 'runs' : 'mix').replace(/0+$/, '') || '2', m = modeBit({ 1: s }), len = C.encode({ 1: s }).length;
-    const d = 4 + 1 + Math.ceil((gam1(2) + gam1(1) + gam1(s.length) + 1 + s.length + (s.match(/[12]/g) || []).length) / 5);
-    if ((m === 0 && len === d) || (m === 1 && len <= d)) shorter++;
+// 6. Lengths
+// The course model: the registry's shape, {g: {fam, runs: [{n, hint, grp}]}}: today's 12 segments (1,721 slots) with
+// `extra` Capstone slots appended to Defense Ladder. hint: the share of a run's items that offer hints or a shown answer.
+function course(extra) {
+  const Cs = {};
+  // Defense Ladder: 164 quizzes (113 of one item, 51 unit quizzes; 580 items), 26 match, 38 spot, 17 order, 1 typein
+  const dl = [], sizes = [];
+  for (let i = 0; i < 51; i++) sizes.push(i < 3 ? 18 : 8 + (i - 3 < 29 ? 1 : 0));
+  const act = [].concat(Array(26).fill('m'), Array(38).fill('p'), Array(17).fill('o'), ['y']);
+  let qi = 0, ai = 0;
+  const single = () => { dl.push({ n: 1, hint: 0, grp: 'q' + qi++ }); };
+  const activity = () => { const a = act[ai++]; dl.push({ n: 1, hint: a === 'o' || a === 'y' ? 1 : 0, grp: 'a' + ai }); };
+  for (let u = 0; u < 51; u++) {
+    for (let k = 0; k < 2 && qi < 113; k++) single();
+    if (ai < act.length) activity();
+    if (ai < act.length && u % 2) activity();
+    dl.push({ n: sizes[u], hint: 0, grp: 'Q' + u });
   }
-  function gam1(v) { return 2 * Math.floor(Math.log2(v)) + 1; }
-  check(shorter === 300, 'each segment takes the shorter mode', shorter + ' of 300');
-  // section 3's table, rebuilt with the same generator (simulate.js) and the CLI Lab's 182 tasks
-  let s7 = 7; const r7 = () => (s7 = (s7 * 1103515245 + 12345) % 2147483648) / 2147483648;
-  const seg = (n, touched, pRight, clustered) => { let s = ''; for (let i = 0; i < n; i++) { const t = clustered ? i < touched : r7() < touched / n; s += t ? (r7() < pRight ? '2' : '1') : '0'; } return s; };
-  const all = p => Object.fromEntries(Object.entries(SEG).map(([g, n]) => [g, seg(n, n, p, true)]));
-  const cases = [
-    ['nothing yet', {}, 5],
-    ['beginner', { 1: seg(662, 150, 0.85, true), 2: seg(84, 30, 0.9, true), 7: seg(140, 21, 0.86, true) }, 52],
-    ['middle', { 1: seg(662, 330, 0.8, true), 2: seg(84, 60, 0.85, true), 3: seg(92, 40, 0.85, true), 4: seg(71, 50, 0.8, true), 7: seg(140, 89, 0.8, true), 8: seg(117, 40, 0.8, true), 10: seg(182, 40, 1, true), 12: seg(67, 30, 0.7, false) }, 184],
-    ['every item, 85% right', all(0.85), 381],
-    ['every item, 97% right', all(0.97), 175],
-    ['every item, half right', all(0.5), 600],
-  ];
-  const lines = cases.map(([name, rec, want]) => { const n = C.encode(rec).length; return [name, n, want, Math.abs(n - want) <= Math.max(1, want * 0.1)]; });
-  check(lines.every(x => x[3]), 'code lengths are within 10% of the spec table', lines.map(x => x[0] + ' ' + x[1] + ' (table ' + x[2] + ')').join('; '));
-  const top =C.encode(Object.fromEntries(Object.entries(SEG).map(([g, n]) => [g, states(n, 'alt')]))).length;
-  check(top <= 740, 'the longest code at today\'s counts stays near 710 characters', top + ' characters');
+  while (qi < 113) single();
+  while (ai < act.length) activity();
+  for (let i = 0; i < 4 && extra; i++) dl.push({ n: Math.floor(extra / 4) + (i < extra % 4 ? 1 : 0), hint: 0, grp: 'cap' + i });
+  Cs[1] = { fam: 'dl', runs: dl };
+  const drill = (steps, typed, spot, judge, imp) => ({ fam: 'drill', runs: [{ n: steps, hint: typed / steps, grp: null }, { n: spot, hint: 0, grp: null }, { n: judge, hint: 0, grp: null }, { n: imp, hint: 0, grp: null }] });
+  Cs[2] = drill(51, 14, 15, 16, 2); Cs[3] = drill(57, 26, 17, 16, 2); Cs[4] = drill(38, 1, 9, 20, 4); Cs[5] = drill(33, 27, 8, 10, 2); Cs[6] = drill(24, 3, 9, 12, 2);
+  const range = (a, b, c, l4) => ({ fam: 'range', runs: [{ n: a, hint: 1, grp: 'r1' }, { n: b, hint: 1, grp: 'r2' }, { n: c, hint: 1, grp: 'r3' }, { n: l4, hint: 1, grp: 'r4' }] });
+  Cs[7] = range(26, 30, 33, 51); Cs[8] = range(20, 22, 25, 50); Cs[9] = range(28, 34, 45, 39);
+  Cs[10] = { fam: 'cli', runs: [11, 12, 17, 50, 14, 16, 62].map((n, i) => ({ n, hint: 1, grp: 'm' + i })) };
+  Cs[11] = { fam: 'audit', runs: [[12, 1], [6, 0], [9, 1], [7, 0], [8, 1], [5, 0], [7, 1], [6, 0]].map((x, i) => ({ n: x[0], hint: x[1], grp: 'c' + (i >> 1) })) };
+  Cs[12] = { fam: 'tickets', runs: [{ n: 42, hint: 0, grp: null }, { n: 25, hint: 0, grp: null }] };
+  for (const g in SEG) { const n = Cs[g].runs.reduce((a, r) => a + r.n, 0), want = SEG[g] + (+g === 1 ? extra || 0 : 0); if (n !== want) throw new Error('course(): segment ' + g + ' has ' + n + ' slots, expected ' + want); }
+  return Cs;
+}
+const slotsOf = Cs => Object.keys(Cs).reduce((a, g) => a + Cs[g].runs.reduce((x, r) => x + r.n, 0), 0);
+// Learner profiles. first: share right on the first attempt; hardGroup: share of groups where that share drops to 60%
+// of itself; groupCorr: how often an item takes its group's time step and clean-repeat count; time, hints, reps: odds
+// per step. uniform draws every fact evenly from what the item allows (the longest finished course any learner gives).
+const U3 = [1 / 3, 1 / 3, 1 / 3], U4 = [.25, .25, .25, .25];
+const PROFILES = {
+  steady: { first: .85, hardGroup: .1, unmeasured: 0, groupCorr: .7, time: [.75, .18, .07], hints: { range: [.7, .15, .08, .07], cli: [.8, 0, 0, .2], other: [.85, .05, .02, .08] }, reps: { drill: [.4, .35, .25], tickets: [.6, .25, .15], other: [.88, .09, .03] } },
+  average: { first: .7, hardGroup: .2, unmeasured: 0, groupCorr: .6, time: [.6, .27, .13], hints: { range: [.5, .2, .12, .18], cli: [.6, 0, 0, .4], other: [.7, .1, .05, .15] }, reps: { drill: [.3, .35, .35], tickets: [.5, .3, .2], other: [.8, .14, .06] } },
+  struggling: { first: .5, hardGroup: .3, unmeasured: 0, groupCorr: .5, time: [.4, .33, .27], hints: { range: [.3, .2, .15, .35], cli: [.4, 0, 0, .6], other: [.5, .15, .1, .25] }, reps: { drill: [.25, .35, .4], tickets: [.4, .3, .3], other: [.7, .2, .1] } },
+  erratic: { first: .5, hardGroup: .5, unmeasured: 0, groupCorr: .2, time: [.4, .3, .3], hints: { range: U4, cli: [.5, 0, 0, .5], other: U4 }, reps: { drill: U3, tickets: U3, other: [.5, .3, .2] } },
+  'half measured': { first: .7, hardGroup: .2, unmeasured: .5, groupCorr: .6, time: [.6, .27, .13], hints: { range: [.5, .2, .12, .18], cli: [.6, 0, 0, .4], other: [.7, .1, .05, .15] }, reps: { drill: [.3, .35, .35], tickets: [.5, .3, .2], other: [.8, .14, .06] } },
+  unmeasured: { first: .7, hardGroup: 0, unmeasured: 1, groupCorr: 0, time: U3, hints: { other: U4 }, reps: { other: U3 } },
+  perfect: { first: 1, hardGroup: 0, unmeasured: 0, groupCorr: 1, time: [1, 0, 0], hints: { other: [1, 0, 0, 0] }, reps: { other: [0, 0, 1] } },
+  uniform: { first: .5, hardGroup: 0, unmeasured: 0, groupCorr: 0, time: U3, hints: { cli: [.5, 0, 0, .5], other: U4 }, reps: { other: U3 } },
+};
+// a learner with every slot right under profile P -> {rec: {g: digits}, how: {g: [v]}}
+function finished(Cs, P, r) {
+  const pick = ps => { let x = r(), i = 0; while (i < ps.length - 1 && x >= ps[i]) { x -= ps[i]; i++; } return i; };
+  const rec = {}, how = {};
+  for (const g in Cs) {
+    const fam = Cs[g].fam, hs = P.hints[fam] || P.hints.other, rs = P.reps[fam] || P.reps.other;
+    let s = ''; const m = [];
+    for (const run of Cs[g].runs) {
+      const gTime = pick(P.time), gRep = pick(rs), hard = r() < P.hardGroup;
+      for (let i = 0; i < run.n; i++) {
+        s += '2';
+        if (r() < P.unmeasured) { m.push(0); continue; }
+        const f = r() < (hard ? P.first * 0.6 : P.first) ? 1 : 0, h = r() < run.hint ? pick(hs) : 0;
+        const c = run.grp && r() < P.groupCorr ? gRep : pick(rs), t = run.grp && r() < P.groupCorr ? gTime : pick(P.time);
+        m.push(1 + t + 3 * c + 9 * h + 36 * f);
+      }
+    }
+    rec[g] = s; how[g] = m;
+  }
+  return { rec, how };
+}
+// any learner: every slot drawn from untouched, to retry, and right at the odds given, facts even
+function mixed(Cs, odds, r) {
+  const rec = {}, how = {};
+  for (const g in Cs) {
+    let s = ''; const m = [];
+    for (const run of Cs[g].runs) for (let i = 0; i < run.n; i++) {
+      const x = r(), st = x < odds[0] ? 0 : x < odds[0] + odds[1] ? 1 : 2, hint = r() < run.hint;
+      s += st;
+      if (st === 2) m.push(1 + Math.floor(r() * 3) + 3 * Math.floor(r() * 3) + 9 * (hint ? Math.floor(r() * 4) : 0) + 36 * Math.floor(r() * 2));
+      else if (st === 1) m.push(1 + (hint ? Math.floor(r() * 4) : 0) + 4 * Math.floor(r() * 3));
+      else m.push(0);
+    }
+    rec[g] = s; how[g] = m;
+  }
+  return { rec, how };
+}
+// The adversary: a finished course whose every fact is picked, value by value, against the coder's own models at the
+// detail level the writer will use, with a randomized search around that choice. No learner produces such data; it
+// bounds what a finished course can do to the length.
+const advModels = n => Array.from({ length: n }, () => [1, 1]);
+const p0 = m => Math.floor(4096 * m[0] / (m[0] + m[1])) / 4096;
+const cost = (m, b) => -Math.log2(b ? 1 - p0(m) : p0(m));
+const upd = (m, b) => { m[b] += 2; if (m[0] + m[1] > 128) { m[0] = (m[0] + 1) >> 1; m[1] = (m[1] + 1) >> 1; } };
+function adversary(Cs, d, eps, seed) {
+  const r = makeRnd(seed), F = advModels(2), H = advModels(12), Cl = advModels(6), B = advModels(6), rec = {}, how = {};
+  for (const g of Object.keys(Cs).map(Number).sort((a, b) => a - b)) {
+    let s = '', pf = 1, ph = 0, pc = 0, pb = 0; const m = [];
+    for (const run of Cs[g].runs) for (let i = 0; i < run.n; i++) {
+      const hintable = run.hint >= 1 || (run.hint > 0 && (i / run.n) < run.hint), revealOnly = Cs[g].fam === 'cli' || Cs[g].fam === 'drill';
+      const pickBest = (opts, fn) => { if (r() < eps) return opts[Math.floor(r() * opts.length)]; let best = opts[0], bc = -1; for (const o of opts) { const c = fn(o); if (c > bc) { bc = c; best = o; } } return best; };
+      const f = pickBest([0, 1], v => cost(F[pf], v));
+      const hc = v => { let c = cost(H[ph], v > 0 ? 1 : 0); if (v > 0) { c += cost(H[4 + ph], v > 1 ? 1 : 0); if (v > 1) c += cost(H[8 + ph], v > 2 ? 1 : 0); } return c; };
+      const h = pickBest(!hintable ? [0] : revealOnly ? [0, 3] : [0, 1, 2, 3], hc);
+      const cc = v => { let c = cost(Cl[pc], v > 0 ? 1 : 0); if (v > 0) c += cost(Cl[3 + pc], v > 1 ? 1 : 0); return c; };
+      const c = pickBest([0, 1, 2], cc);
+      const tc = v => { let x = cost(B[pb], v > 0 ? 1 : 0); if (v > 0 && d < 2) x += cost(B[3 + pb], v > 1 ? 1 : 0); return x; };
+      const t = pickBest(d < 2 ? [0, 1, 2] : [0, 1], tc);
+      upd(F[pf], f); pf = f;
+      upd(H[ph], h > 0 ? 1 : 0); if (h > 0) { upd(H[4 + ph], h > 1 ? 1 : 0); if (h > 1) upd(H[8 + ph], h > 2 ? 1 : 0); } ph = h;
+      upd(Cl[pc], c > 0 ? 1 : 0); if (c > 0) upd(Cl[3 + pc], c > 1 ? 1 : 0); pc = c;
+      upd(B[pb], t > 0 ? 1 : 0); if (t > 0 && d < 2) upd(B[3 + pb], t > 1 ? 1 : 0); pb = t;
+      // level 2: stored as "longer than twice", so the exact code (level 1) runs long and the writer steps down
+      s += '2'; m.push(1 + (d < 2 ? t : t ? 2 : 0) + 3 * c + 9 * h + 36 * f);
+    }
+    rec[g] = s; how[g] = m;
+  }
+  return { rec, how };
+}
+// the adversary's longest code as copied per detail level the writer used, over both model levels, four search
+// widths, and six seeds: {1: n, 2: n, 3: n, top: n} (0 where the writer never used that level)
+function longest(Cs, bits) {
+  const extra = { 2: Array(bits).fill(1) }, out = { 1: 0, 2: 0, 3: 0, top: 0 };
+  for (const d of [1, 2]) for (const eps of [0, 0.1, 0.25, 0.5]) for (let seed = 1; seed <= 6; seed++) {
+    const L = adversary(Cs, d, eps, seed), code = C.encode(L.rec, L.how, extra), r = C.read(code), n = C.group(code).length;
+    if (r.kind !== 'ok') { out.unread = (out.unread || 0) + 1; continue; }
+    out[r.detail] = Math.max(out[r.detail], n); out.top = Math.max(out.top, n);
+  }
+  return out;
+}
+{
+  // CY1 is no longer written: one length check keeps the frozen copy exercised
+  const top = cy1Encode(Object.fromEntries(Object.entries(SEG).map(([g, n]) => [g, states(n, 'alt')]))).length;
+  check(top <= 740, 'CY1: the longest code at today\'s counts stays near 710 characters (the frozen writer)', top + ' characters');
+  // CY2: a fully finished course stays under 2,000 characters as copied
+  const ALLOW = 160, COURSE = course(0), FULL = course(ALLOW);
+  const PLACE = 2 + 3 * (1 + 2 + 3 + 5 * 7);            // the placement section: format, then three entries of taken, strength, areas, and five area ids
+  check(PLACE === 125, 'the placement section is 125 bits at its largest');
+  // the course model against the registry, when the kit is on this computer
+  const reg = path.join(path.dirname(KIT), 'progress_items.json');
+  if (fs.existsSync(reg)) {
+    let total = null;
+    try { total = JSON.parse(fs.readFileSync(reg, 'utf8')).segments.reduce((a, s) => a + (s.slots || []).length, 0); } catch (e) { total = null; }
+    if (total === null) console.log('INFO  the registry ' + reg + ' is unreadable, so the course model was not compared with it');
+    else if (total + ALLOW !== slotsOf(FULL)) console.log('INFO  the registry holds ' + total + ' slots; with the allowance of ' + ALLOW + ' that is ' + (total + ALLOW) + ', but course() in this test models ' + slotsOf(FULL) +
+      ': update SEG and course() to the registry, then read the length checks below again (Capstone slots past the allowance need the length proof run again)');
+    else console.log('INFO  the registry holds ' + total + ' slots, as course() models; with the allowance of ' + ALLOW + ': ' + slotsOf(FULL));
+  } else console.log('SKIP  comparing the course model with the registry (' + reg + ' is not on this computer)');
+  const table = [], N = 40;
+  let unread = 0;
+  for (const name in PROFILES) {
+    const r = makeRnd(4242); let sum = 0, top2 = 0, coarse = 0;
+    for (let k = 0; k < N; k++) {
+      const L = finished(FULL, PROFILES[name], r), extra = { 2: Array(PLACE).fill(1) };
+      const code = C.encode(L.rec, L.how, extra), len = C.group(code).length, back = C.read(code);
+      if (back.kind !== 'ok' || got(back) !== norm(L.rec, L.how, back.detail) || back.skipped.join() !== '2') unread++;
+      sum += len; top2 = Math.max(top2, len); if (back.coarse) coarse++;
+    }
+    table.push([name, Math.floor(sum / N + 0.5), top2, coarse]);
+  }
+  for (const [name, mean, t, coarse] of table) console.log('INFO  finished course, ' + name + ': mean ' + mean + ', longest ' + t + ' characters as copied' + (coarse ? '; time in two steps in ' + coarse + ' of ' + N : ''));
+  check(unread === 0, 'every finished-course sample reads back to its data at the detail level it was written with, its placement section skipped and handed back', unread + ' differ');
+  check(table.every(x => x[2] < 2000), 'a fully finished course (1,881 slots: today\'s 1,721 and 160 more, with the largest placement section) stays under 2,000 characters as copied, for every profile, the uniform one included', table.map(x => x[0] + ' ' + x[2]).join('; '));
+  check(table.filter(x => ['steady', 'average', 'half measured', 'unmeasured', 'perfect'].includes(x[0])).every(x => x[3] === 0), 'the steady, average, half measured, unmeasured, and perfect profiles keep time in three steps');
+  check(table.filter(x => ['erratic', 'uniform'].includes(x[0])).every(x => x[3] === N), 'the erratic and uniform profiles carry time in two steps, which keeps them under the limit');
+  const today = makeRnd(7); let t0 = 0; for (let k = 0; k < 10; k++) { const L = finished(COURSE, PROFILES.average, today); t0 = Math.max(t0, C.group(C.encode(L.rec, L.how)).length); }
+  console.log('INFO  finished course at today\'s 1,721 slots, average profile: longest ' + t0 + ' characters as copied');
+  // other shapes: a beginner, a learner half way, and the longest code any mix of states can make at these counts
+  const partial = (C0, share, P, r) => { const L = finished(C0, P, r); for (const g in L.rec) { const n = Math.floor(L.rec[g].length * share); L.rec[g] = L.rec[g].slice(0, n).replace(/2/g, () => r() < 0.85 ? '2' : '1'); L.how[g] = L.how[g].slice(0, n).map((v, i) => L.rec[g][i] === '1' ? 1 + (v % 4) : v); } return L; };
+  const rb = makeRnd(11), beg = partial(FULL, 0.15, PROFILES.average, rb), half = partial(FULL, 0.5, PROFILES.average, rb);
+  console.log('INFO  beginner (15% of each tool): ' + C.group(C.encode(beg.rec, beg.how)).length + '; half way: ' + C.group(C.encode(half.rec, half.how)).length + ' characters as copied');
+  let any = 0, anyBad = 0; const rm = makeRnd(99);
+  for (const odds of [[0, .2, .8], [0, .1, .9], [0, .3, .7], [.1, .2, .7], [0, .5, .5], [1 / 3, 1 / 3, 1 / 3]]) for (let k = 0; k < 6; k++) {
+    const L = mixed(FULL, odds, rm), code = C.encode(L.rec, L.how, { 2: Array(PLACE).fill(1) }), back = C.read(code);
+    if (back.kind !== 'ok' || got(back) !== norm(L.rec, L.how, back.detail)) anyBad++;
+    any = Math.max(any, C.group(code).length);
+  }
+  console.log('INFO  the longest code found for any mix of untouched, to retry, and right with even odds on every fact: ' + any + ' characters as copied');
+  check(any < 2000 && anyBad === 0, 'no mix of states and facts at these counts passes 1,999 characters as copied (the writer steps down a detail level where it would), and each reads back', any + ' characters; ' + anyBad + ' differ');
+  // facts picked against the coder's own models, at 1,881 slots and beyond
+  const a160 = longest(course(160), PLACE), a300 = longest(course(300), PLACE), a700 = longest(course(700), PLACE);
+  console.log('INFO  facts picked against the coder\'s own models, longest as copied at detail levels 1, 2, and 3: 1,881 slots ' + [a160[1], a160[2], a160[3]].join(', ') + '; 2,021 slots ' + [a300[1], a300[2], a300[3]].join(', ') + '; 2,421 slots ' + [a700[1], a700[2], a700[3]].join(', '));
+  check(!a160.unread && a160.top < 2000 && a160[2] > 0 && a160[3] === 0, 'the adversary\'s finished course of 1,881 slots stays under 2,000 with time in two steps at most, and never needs level 3', JSON.stringify(a160));
+  check(!a300.unread && !a700.unread && a300.top < 2000 && a300[3] > 0 && a700.top < 2000 && a700[3] > 0, 'at 2,021 and 2,421 slots the writer leaves time out (detail level 3) and the adversary\'s codes stay under 2,000', JSON.stringify(a300) + ' ' + JSON.stringify(a700));
+  if (process.argv.includes('--table')) { console.log('\n| Learner | Mean | Longest | Time steps |\n| --- | --- | --- | --- |'); for (const [name, mean, t, coarse] of table) console.log('| ' + name + ' | ' + mean + ' | ' + t + ' | ' + (coarse === 0 ? 'three' : coarse === N ? 'two' : 'two in ' + coarse + ' of ' + N) + ' |'); }
 }
 
 // 7. Words: no rounding call (Math.floor(x + 0.5) does that job), and the kit's page-word check passes over the codec
 {
   const rounding = new RegExp('Math\\.' + 'r' + 'ound');
   check(!rounding.test(src), 'the codec calls no Math rounding function by name');
-  const kit = process.env.T4T_WORD_CHECK || path.join(ROOT, '..', 'tool4that-src-dlbackup', 'curriculum', 'build_study_map.py');
-  if (fs.existsSync(kit)) {
-    const py = fs.readFileSync(kit, 'utf8'), m = py.match(/^BANNED = re\.compile\(((?:\s*r"[^"]*")+)\s*,\s*re\.I\)/m);
+  if (fs.existsSync(KIT)) {
+    const py = fs.readFileSync(KIT, 'utf8'), m = py.match(/^BANNED = re\.compile\(((?:\s*r"[^"]*")+)\s*,\s*re\.I\)/m);
     if (m) {
       const words = new RegExp(m[1].match(/r"([^"]*)"/g).map(x => x.slice(2, -1)).join(''), 'i');
       check(!words.test(src), 'the codec passes the kit\'s page-word check', (src.match(words) || [''])[0]);
-      check(!words.test(fs.readFileSync(__filename, 'utf8')), 'this test file passes it too');
-    } else check(false, 'the kit\'s page-word check is readable', kit);
-  } else console.log('SKIP  the kit\'s page-word check (' + kit + ' is not on this computer)');
+      check(!words.test(fs.readFileSync(__filename, 'utf8')), 'this test file passes it too', (fs.readFileSync(__filename, 'utf8').match(words) || [''])[0]);
+    } else check(false, 'the kit\'s page-word check is readable', KIT);
+  } else console.log('SKIP  the kit\'s page-word check (' + KIT + ' is not on this computer)');
 }
 
 console.log((fails ? 'FAILED' : 'PASSED') + ': ' + passes + ' passed, ' + fails + ' failed');

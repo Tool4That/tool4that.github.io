@@ -117,40 +117,102 @@ NAV_MORE = [("link", "My Cyber progress", "my-cyber-progress/"), ("button", "Cop
 NAV_OUT = ('<li class="t4t-nav-out"><span class="t4t-nav-say" role="status"></span><textarea class="t4t-nav-code" readonly hidden'
            ' rows="3" aria-label="Your progress code"></textarea></li>')
 
-# The Cyber progress code's encoder (format CY1; design/progress-code.js documents it and holds the decoder that My
-# Cyber progress carries). The site bar embeds it byte for byte, so its bytes, and with them the bar's policy hash,
-# are the same on every page; `prepare_tool.py --check-codec` confirms design/progress-code.js's encode part matches.
-# ES5 only (var, no eval), and free of the words the Study Map's page check refuses, since My Cyber progress carries it.
+# The Cyber progress code's encoder (format CY2, which carries each tool's marks and, per measured item, its mastery
+# steps; design/progress-code.js documents it and holds the decoder, which reads CY1 and CY2, that My Cyber progress
+# carries). The site bar embeds it byte for byte (about 6,300 bytes; the CY1 encoder was 2,732), so its bytes, and with
+# them the bar's policy hash, are the same on every page; `prepare_tool.py --check-codec` confirms
+# design/progress-code.js's encode part matches. ES5 only (var, no eval), plain ASCII, and free of the words the Study
+# Map's page check refuses, since My Cyber progress carries it.
 CODE_ENC = r"""
 var T4T_CODE=(function(){var A='0123456789ABCDEFGHJKMNPQRSTVWXYZ',has=Object.prototype.hasOwnProperty;
-function mul(x){var r=0,y=30;while(y){if(y&1)r^=x;y>>=1;x<<=1;if(x&32)x^=37;}return r;}
-function check(s){var r=0,i;for(i=0;i<s.length;i++)r=mul(r)^A.indexOf(s.charAt(i));return A.charAt(mul(r));}
+function mul(x,y){var r=0;y=y||30;while(y){if(y&1)r^=x;y>>=1;x<<=1;if(x&32)x^=37;}return r;}
+function check(s,w){var r=0,i;for(i=0;i<s.length;i++)r=mul(r,w)^A.indexOf(s.charAt(i));return A.charAt(mul(r,w));}
 function trim(s){return String(s).replace(/0+$/,'');}
 function seg(g,s){return typeof g==='number'&&g===Math.floor(g)&&g>=1&&g<=63&&typeof s==='string'&&/^[012]*$/.test(s)&&trim(s).length<=4095;}
 function gam(b,v){var s=v.toString(2),i;for(i=1;i<s.length;i++)b.push(0);for(i=0;i<s.length;i++)b.push(s.charAt(i)==='1'?1:0);}
-function dense(s){var b=[],i,c;for(i=0;i<s.length;i++){c=s.charAt(i);b.push(c==='0'?0:1);if(c!=='0')b.push(c==='2'?1:0);}return b;}
-function runs(s){var b=[],i=0,j,c,p=-1;while(i<s.length){c=+s.charAt(i);j=i;while(j<s.length&&+s.charAt(j)===c)j++;if(p<0)b.push(c>>1,c&1);else b.push(c>3-p-c?1:0);gam(b,j-i);p=c;i=j;}return b;}
-function encode(rec){var b=[],gs=[],k,i,s,d,r,p=0,o='';
+function ac(src,at,len){var lo=0,hi=16777215,pend=0,out=[],v=0,p=0,i,io;
+function nx(){return p++<len?src[at+p-1]:0;}
+function put(b){out.push(b);for(;pend;pend--)out.push(1-b);}
+if(src)for(i=0;i<24;i++)v=v*2+nx();
+io={b:function(m,b){var q=m?Math.floor(4096*m[0]/(m[0]+m[1])):2048,mid=lo+Math.floor((hi-lo+1)*q/4096)-1;
+if(src)b=v>mid?1:0;
+if(b)lo=mid+1;else hi=mid;
+if(m){m[b]+=2;if(m[0]+m[1]>128){m[0]=(m[0]+1)>>1;m[1]=(m[1]+1)>>1;}}
+for(;;){if(hi<8388608){if(!src)put(0);}else if(lo>=8388608){if(!src)put(1);lo-=8388608;hi-=8388608;v-=8388608;}
+else if(lo>=4194304&&hi<12582912){pend++;lo-=4194304;hi-=4194304;v-=4194304;}else break;
+lo*=2;hi=hi*2+1;if(src)v=v*2+nx();}
+return b;},
+n:function(x,top){var z=0,y=1,s,i;
+if(src){while(!io.b(null,0))if(++z>12)throw 0;while(z--)y=y*2+io.b(null,0);if(y>top)throw 0;return y;}
+s=x.toString(2);for(i=1;i<s.length;i++)io.b(null,0);for(i=0;i<s.length;i++)io.b(null,+s.charAt(i));return x;},
+end:function(){pend++;put(lo<4194304?0:1);return out;}};
+return io;}
+function mk(n){var a=[];while(n--)a.push([1,1]);return a;}
+function items(io,segs,d,known){var T=mk(3),R=mk(3),Me=mk(2),F=mk(2),H=mk(12),Cl=mk(6),B=mk(6),N=mk(6),Hr=mk(12),K,j,g=0,n,i,s,x,sg,dg,hw,ps,pm,pf,ph,pc,pb,pn,pq,t,c,h,f;
+d=io.n(d,63);if(d>3)throw 1;
+K=io.n(segs.length,63);
+for(j=0;j<K;j++){sg=segs[j]||[0,'',[]];g+=io.n(sg[0]-g,63);if(g>63)throw 0;
+n=io.n(sg[1].length,4095);if(known&&has.call(known,g)&&n>known[g]+256)throw 0;
+dg='';hw=[];ps=0;pm=1;pf=1;ph=0;pc=0;pb=0;pn=0;pq=0;
+for(i=0;i<n;i++){s=+sg[1].charAt(i)||0;x=sg[2][i];
+s=io.b(T[ps],s?1:0)?(io.b(R[ps],s>1?1:0)?2:1):0;ps=s;dg+=s;
+if(!s){hw.push(0);continue;}
+x=typeof x==='number'&&x===Math.floor(x)&&x>0&&x<=(s>1?72:12)?x:0;
+if(!io.b(Me[pm],x?1:0)){pm=0;hw.push(0);continue;}
+pm=1;x-=1;
+if(s>1){t=x%3;c=(x-t)/3%3;h=(x-x%9)/9%4;f=x<36?0:1;
+f=io.b(F[pf],f);pf=f;
+h=io.b(H[ph],h?1:0)?(io.b(H[4+ph],h>1?1:0)?(io.b(H[8+ph],h>2?1:0)?3:2):1):0;ph=h;
+c=io.b(Cl[pc],c?1:0)?(io.b(Cl[3+pc],c>1?1:0)?2:1):0;pc=c;
+t=d<3&&io.b(B[pb],t?1:0)?(d<2&&io.b(B[3+pb],t>1?1:0)?2:1):0;pb=t;
+hw.push(1+t+3*c+9*h+36*f);}
+else{h=x%4;c=(x-h)/4;
+c=io.b(N[pn],c?1:0)?(io.b(N[3+pn],c>1?1:0)?2:1):0;pn=c;
+h=io.b(Hr[pq],h?1:0)?(io.b(Hr[4+pq],h>1?1:0)?(io.b(Hr[8+pq],h>2?1:0)?3:2):1):0;pq=h;
+hw.push(1+h+4*c);}}
+if(!/[12]$/.test(dg))throw 0;
+segs[j]=[g,dg,hw];}
+return d;}
+function build(rec,how,extra,d){var b=[],gs=[],ss=[],segs=[],k,i,io,p=0,o='';
 for(k in rec)if(has.call(rec,k)&&/^[1-9]\d?$/.test(k)&&seg(+k,rec[k])&&trim(rec[k]))gs.push(+k);
 gs.sort(function(x,y){return x-y;});
-if(gs.length)gam(b,gs.length+1);
-for(i=0;i<gs.length;i++){s=trim(rec[gs[i]]);gam(b,gs[i]-p);p=gs[i];gam(b,s.length);d=dense(s);r=runs(s);b.push(r.length<d.length?1:0);b=b.concat(r.length<d.length?r:d);}
+for(i=0;i<gs.length;i++)segs.push([gs[i],trim(rec[gs[i]]),how&&has.call(how,gs[i])&&how[gs[i]]||[]]);
+if(segs.length){io=ac();items(io,segs,d);ss.push([1,io.end()]);}
+for(k in extra)if(has.call(extra,k)&&/^[1-9]\d?$/.test(k)&&+k>1&&+k<64&&extra[k]&&extra[k].length<131071)ss.push([+k,extra[k]]);
+ss.sort(function(x,y){return x[0]-y[0];});
+if(ss.length)gam(b,ss.length+1);
+for(i=0;i<ss.length;i++){gam(b,ss[i][0]-p);p=ss[i][0];gam(b,ss[i][1].length+1);b=b.concat(ss[i][1]);}
 while(b.length%5)b.push(0);
 for(i=0;i<b.length;i+=5)o+=A.charAt(b[i]*16+b[i+1]*8+b[i+2]*4+b[i+3]*2+b[i+4]);
-return 'CY1-'+o+check('1'+o);}
-function group(c){return c.slice(0,4)+c.slice(4).replace(/(.{5})(?=.)/g,'$1 ');}
+return 'CY2-'+o+check('2'+o)+check('2'+o,29);}
+function encode(rec,how,extra){var d=1,c=build(rec,how,extra,d);while(c.length>1818&&d<3)c=build(rec,how,extra,++d);return c;}
+function group(c){return c.slice(0,4)+c.slice(4).replace(/(.{10})(?=.)/g,'$1 ');}
 function rec(key,raw){var o;try{o=JSON.parse(raw);}catch(e){return null;}
-return o&&o.v===1&&typeof o.k==='string'&&'t4t.done.'+o.k===key&&seg(o.g,o.s)?{g:o.g,s:trim(o.s)}:null;}
+return o&&o.v===1&&typeof o.k==='string'&&'t4t.done.'+o.k===key&&seg(o.g,o.s)?{g:o.g,s:trim(o.s),k:o.k}:null;}
 function held(raw){var o,h,k,out={};try{o=JSON.parse(raw);}catch(e){return out;}h=o&&o.v===1?o.held:null;
 if(h&&typeof h==='object')for(k in h)if(has.call(h,k)&&/^[1-9]\d?$/.test(k)&&seg(+k,h[k])&&trim(h[k]))out[k]=trim(h[k]);return out;}
 function max(a,b){var o='',i,x,y,n=Math.max(a.length,b.length);for(i=0;i<n;i++){x=a.charAt(i)||'0';y=b.charAt(i)||'0';o+=x>y?x:y;}return trim(o);}
-function collect(ls){var r={},by={},bad={},clash=false,i,k,v,h,g,n=ls.length;
+function cap(x,top){return typeof x==='number'&&x>=0&&x===Math.floor(x)?(x>top?top:x):-1;}
+function pack(s,e){var n,w,h,c,t;if(!e||typeof e!=='object')return 0;
+n=cap(e[0],3);w=cap(e[1],2);h=cap(e[2],3);c=cap(e[4],2);t=cap(e[5],2);
+if(n<0||w<0||h<0||c<0||t<0||cap(e[3],1)<0)return 0;
+if(e[3])h=3;
+return s==='2'?(w?1+t+3*c+9*h+(w<2?36:0):0):s==='1'&&!w&&n?1+h+4*(n-1):0;}
+function how(g,k,d,raw){var o,m,out=[],i;try{o=JSON.parse(raw);}catch(e){return out;}
+m=o&&o.v===1&&o.g===g&&o.k===k?o.m:null;
+if(m&&typeof m==='object')for(i=0;i<d.length;i++)out.push(has.call(m,i)?pack(d.charAt(i),m[i]):0);
+return out;}
+function heldHow(raw){var o,h,k,out={};try{o=JSON.parse(raw);}catch(e){return out;}h=o&&o.v===1?o.held:null;
+if(h&&typeof h==='object')for(k in h)if(has.call(h,k)&&/^[1-9]\d?$/.test(k)&&h[k]&&typeof h[k].length==='number')out[k]=h[k];return out;}
+function collect(ls){var r={},by={},bad={},hw={},clash=false,i,k,v,h,hh,g,raw,n=ls.length;
 for(i=0;i<n;i++){k=ls.key(i);if(k==null||k==='t4t.done.held'||!/^t4t\.done\.[a-z0-9.-]+$/.test(k))continue;v=rec(k,ls.getItem(k));if(!v)continue;
-if(has.call(by,v.g)){clash=true;bad[v.g]=1;}else{by[v.g]=k;r[v.g]=v.s;}}
-for(g in bad)if(has.call(bad,g))delete r[g];
-h=held(ls.getItem('t4t.done.held'));for(g in h)if(has.call(h,g)&&!has.call(bad,g))r[g]=has.call(r,g)?max(r[g],h[g]):h[g];
-return {rec:r,clash:clash};}
-return {A:A,check:check,trim:trim,encode:encode,group:group,rec:rec,held:held,max:max,collect:collect};})();
+if(has.call(by,v.g)){clash=true;bad[v.g]=1;}else{by[v.g]=v.k;r[v.g]=v.s;}}
+for(g in bad)if(has.call(bad,g)){delete r[g];delete by[g];}
+h=held(ls.getItem('t4t.done.held'));hh=heldHow(ls.getItem('t4t.mastery.held'));
+for(g in h)if(has.call(h,g)&&!has.call(bad,g)){if(has.call(r,g))r[g]=max(r[g],h[g]);else{r[g]=h[g];if(has.call(hh,g))hw[g]=hh[g];}}
+for(g in by)if(has.call(by,g)){raw=ls.getItem('t4t.mastery.'+by[g]);if(raw!=null)hw[g]=how(+g,by[g],r[g],raw);}
+return {rec:r,how:hw,clash:clash};}
+return {A:A,mul:mul,check:check,trim:trim,encode:encode,group:group,rec:rec,held:held,max:max,how:how,heldHow:heldHow,collect:collect,ac:ac,items:items};})();
 """
 
 # GATHER: each Cyber tool save from before the progress code, and the record (t4t.done.<k>) that tool writes once it
@@ -270,20 +332,22 @@ NAV_SCRIPT = (
     + CODE_ENC
     + "var GATHER=" + json.dumps(GATHER, separators=(",", ":")) + ";"
     "var ACT={};"
-    # Copy my progress code: every valid t4t.done.* record (and t4t.done.held) as one grouped code on the clipboard,
-    # or, when the clipboard is unavailable, selected in the box for Ctrl+C; the status line says what it carries
-    "ACT['copy-code']=function(){var ls=null,c,g,s,i,ok=0,mi=0,n=0,gap=false,fix,tail,code,done,cb=navigator.clipboard,"
+    # Copy my progress code: every valid t4t.done.* record (and t4t.done.held), with each tool's mastery record
+    # (t4t.mastery.<k>, and t4t.mastery.held), as one grouped code on the clipboard, or, when the clipboard is
+    # unavailable, selected in the box for Ctrl+C; the status line says what it carries, measured items included
+    "ACT['copy-code']=function(){var ls=null,c,g,s,i,ok=0,mi=0,hm=0,n=0,gap=false,fix,tail,code,done,cb=navigator.clipboard,"
     "own=Object.prototype.hasOwnProperty,off='This window keeps saved work switched off, so your code here starts empty. Open a regular window to copy your full code.';"
     "try{ls=window.localStorage;}catch(e){}"
     "if(!ls){tell(off);return;}"
     "try{c=T4T_CODE.collect(ls);for(g in GATHER)if(own.call(GATHER,g)){s=ls.getItem(g);if(s!==null&&s!=='null'&&ls.getItem(GATHER[g])===null)gap=true;}}"
     "catch(e){tell(off);return;}"
     "for(g in c.rec)if(own.call(c.rec,g)&&c.rec[g]){n++;s=c.rec[g];for(i=0;i<s.length;i++){if(s.charAt(i)==='2')ok++;else if(s.charAt(i)==='1')mi++;}}"
-    "code=T4T_CODE.group(T4T_CODE.encode(c.rec));"
+    "for(g in c.how)if(own.call(c.how,g)&&c.rec[g])for(i=0;i<c.how[g].length;i++)if(c.how[g][i]>0&&c.rec[g].charAt(i)>'0')hm++;"
+    "code=T4T_CODE.group(T4T_CODE.encode(c.rec,c.how));"
     "fix=c.clash&&gap?'repair your saved results and gather your earlier work into the code':c.clash?'repair your saved results':gap?'gather your earlier work into the code':'';"
     "tail=(fix?' Open My Cyber progress once to '+fix+'.':'')+(location.protocol==='file:'?' This copy keeps its own progress. "
     "Paste the code into My Cyber progress (it opens online) to see it there.':'');"
-    "done=ok+mi?'Copied: '+(ok+mi)+' result'+(ok+mi===1?'':'s')+' from '+n+' tool'+(n===1?'':'s')+' ('+ok+' right, '+mi+' to retry).'"
+    "done=ok+mi?'Copied: '+(ok+mi)+' result'+(ok+mi===1?'':'s')+' from '+n+' tool'+(n===1?'':'s')+' ('+ok+' right, '+mi+' to retry; '+hm+' with mastery measured).'"
     ":'Copied. Your code fills in as you answer questions and pass checks.';"
     "function show(){if(!d.open||!box)return;tell('Selected. Press Ctrl+C (Command+C on a Mac) to copy; on a phone, tap and hold, then Copy.'+tail);"
     "box.value=code;box.hidden=false;box.removeAttribute('readonly');box.focus();box.select();"
@@ -607,6 +671,7 @@ def refresh_nav(files):
 CODEC = ROOT / "design" / "progress-code.js"
 PROGRESS_SLUG = "my-cyber-progress"
 DONE_BLOCK = re.compile(r"/\*@t4t-done\*/([\s\S]*?)/\*@/t4t-done\*/")
+MASTERY_BLOCK = re.compile(r"/\*@t4t-mastery\*/([\s\S]*?)/\*@/t4t-mastery\*/")
 PROGRESS_BLOCK = re.compile(r"/\*@progress-code\*/([\s\S]*?)/\*@/progress-code\*/")
 CP_DATA = re.compile(r'<script type="application/json" id="cp-data">([\s\S]*?)</script\s*>', re.I)
 SLOT_RANGE = re.compile(r"^(.*)\.(\d+)-(\d+)$")
@@ -699,6 +764,23 @@ def page_entries(data):
     return out
 
 
+def mastery_classes(block):
+    """The class letters (one per slot, "-" for a retired slot) from a tool's /*@t4t-mastery*/ block: the "t" of the
+    JSON object that follows the last "(T4T_DONE," in it, or None when that object is missing, unreadable, or has no
+    string "t"."""
+    at = block.rfind("(T4T_DONE,")
+    if at < 0:
+        return None
+    at += len("(T4T_DONE,")
+    while at < len(block) and block[at].isspace():
+        at += 1
+    try:
+        o, _ = json.JSONDecoder().raw_decode(block, at)
+    except ValueError:
+        return None
+    return o["t"] if isinstance(o, dict) and isinstance(o.get("t"), str) else None
+
+
 def page_segments(data):
     """{g: expanded slot ids} from My Cyber progress's page data (see page_entries)."""
     return {g: e["ids"] for g, e in page_entries(data).items()}
@@ -712,8 +794,10 @@ def progress_problems(cfg):
         /*@encode*/ or /*@decode*/ markers;
       - every segment in the page data must belong to a tool in tools.json (its "href", else its "k" with the first dot
         read as a slash), and that tool's page and each of its .html extras (Defense Ladder's grade downloads) must
-        carry one /*@t4t-done*/ block with the same g, the same k, and the same slot list;
-      - no other page of the category may carry a /*@t4t-done*/ block."""
+        carry one /*@t4t-done*/ block with the same g, the same k, and the same slot list, and one /*@t4t-mastery*/
+        block whose mastery data (the JSON object after "(T4T_DONE,") reads and lists one expected-time class per slot
+        in its "t" (the helper's text is checked for identity in the kit, by test_mastery.js);
+      - no other page of the category may carry a /*@t4t-done*/ or a /*@t4t-mastery*/ block."""
     t = next((t for t in cfg["tools"] if t["slug"] == PROGRESS_SLUG), None)
     if not t:
         return []
@@ -759,8 +843,22 @@ def progress_problems(cfg):
             if not (ROOT / name).is_file():
                 out.append(f"{name}: is missing, but {f} lists it as segment {g}{tag}; prepare it again from its current source")
                 continue
-            found = DONE_BLOCK.findall((ROOT / name).read_bytes().decode("utf-8"))
+            text = (ROOT / name).read_bytes().decode("utf-8")
+            found = DONE_BLOCK.findall(text)
             r = done_record(found[0]) if len(found) == 1 else None
+            mastery = MASTERY_BLOCK.findall(text)
+            classes = mastery_classes(mastery[0]) if len(mastery) == 1 else None
+            if not mastery:
+                out.append(f"{name}: carries no /*@t4t-mastery*/ block, but {f} lists it as segment {g}{tag}; "
+                           "prepare it again from its current source")
+            elif len(mastery) != 1:
+                out.append(f"{name}: carries {len(mastery)} /*@t4t-mastery*/ blocks (exactly one expected)")
+            elif classes is None:
+                out.append(f'{name}: its /*@t4t-mastery*/ block holds no readable (T4T_DONE,{{"t":…}}) mastery data; '
+                           "prepare it again from its current source")
+            elif len(classes) != len(s["ids"]):
+                out.append(f"{name}: its /*@t4t-mastery*/ block lists {len(classes)} classes for {len(s['ids'])} slots; "
+                           "prepare it again from its current source")
             if not found:
                 out.append(f"{name}: carries no /*@t4t-done*/ block, but {f} lists it as segment {g}{tag}; "
                            "prepare it again from its current source")
@@ -777,12 +875,15 @@ def progress_problems(cfg):
     for name, tool in files.items():
         if name in claimed or name == f or tool.get("category") != t.get("category") or not (ROOT / name).is_file():
             continue
-        found = DONE_BLOCK.findall((ROOT / name).read_bytes().decode("utf-8"))
+        text = (ROOT / name).read_bytes().decode("utf-8")
+        found = DONE_BLOCK.findall(text)
         if found:
             r = done_record(found[0])
             what = (f"segment {r['g']}" + (f" ({r['k']})" if r["k"] else "")) if r else "a segment"
             out.append(f"{name}: carries a /*@t4t-done*/ block for {what}, but {f} lists no segment for this page"
                        + (f" (segment {r['g']} is missing from {f})" if r and r["g"] not in segs else ""))
+        if MASTERY_BLOCK.search(text):
+            out.append(f"{name}: carries a /*@t4t-mastery*/ block, but {f} lists no segment for this page")
     return out
 
 
