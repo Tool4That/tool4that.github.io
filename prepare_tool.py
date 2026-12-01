@@ -312,6 +312,9 @@ NAV_SCRIPT = (
 # card rules on the Cyber hub pages. nav_refresh rebuilds the block, so --refresh-nav carries a palette or mapping
 # change to every published page, and build_hub.py refuses to build until it has. The block is a style, so the
 # policy's script hashes stay as they are. Every token name starts --t4t- (the site bar's start --t4t-nav-).
+# Other files carry a copy of a tool's system or of the names and letters (the manifests, the Study Map's and My Cyber
+# progress's page data, and the scripts of the tools in SYS_LABEL_TOOLS): sys_problems, further down, compares each
+# with this section and tools.json, and build_hub.py refuses to build while one differs.
 SYSTEMS = ("windows", "unix", "cisco", "all", "none")
 # key, the name on chips, the letter mark
 SYS_LABELS = {"windows": ("Windows", "W"), "unix": ("Unix-like", "U"), "cisco": ("Cisco", "C"), "all": ("Every system", ""), "none": ("", "")}
@@ -412,6 +415,8 @@ def sys_palette():
     print(json.dumps({
         "systems": list(SYSTEMS),
         "labels": {s: {"name": SYS_LABELS[s][0], "letter": SYS_LABELS[s][1]} for s in SYSTEMS},
+        "labelsBlock": sys_labels_text(),
+        "labelTools": list(SYS_LABEL_TOOLS),
         "short": SYS_SHORT,
         "palette": pal,
         "green": SYS_GREEN,
@@ -778,6 +783,125 @@ def progress_problems(cfg):
             what = (f"segment {r['g']}" + (f" ({r['k']})" if r["k"] else "")) if r else "a segment"
             out.append(f"{name}: carries a /*@t4t-done*/ block for {what}, but {f} lists no segment for this page"
                        + (f" (segment {r['g']} is missing from {f})" if r and r["g"] not in segs else ""))
+    return out
+
+
+# ---- System colors: the copies other files carry ------------------------------------------------------------------
+# SYS_LABELS, SYS_PALETTE, and each tool's "system" in tools.json are the one source. Five kinds of file carry a copy
+# of a name, a letter, or a mapping, each written by a builder from that source or held in a tool's own script:
+#   - a manifest's "system" per tool (add_tools.py copies it into tools.json);
+#   - the Study Map's page data: each app's "sys", "sysNames", and "sysMarks" (build_study_map.py);
+#   - My Cyber progress's page data: each segment's "sys", "sysNames", "sysMarks", and each Defense Ladder group's "sys", which
+#     repeats its unit's sys: key in the published course page (build_progress_page.py);
+#   - the /*@t4t-sys-labels*/ block of a tool whose own script writes system chips and marks (SYS_LABEL_TOOLS).
+# sys_problems lists every copy that disagrees, and build_hub.py refuses to build while it lists any, so a change to
+# the source reaches every page or the build says which builder to run.
+SM_DATA = re.compile(r'<script type="application/json" id="sm-data">([\s\S]*?)</script\s*>', re.I)
+SYS_LABELS_BLOCK = re.compile(r"/\*@t4t-sys-labels\*/([\s\S]*?)/\*@/t4t-sys-labels\*/")
+STUDY_MAP_SLUG, COURSE_SLUG = "study-map", "defense-ladder"
+# the tools whose own script writes system chips and marks: every page of theirs carries the names and letters as one
+# JSON object between /*@t4t-sys-labels*/ and /*@/t4t-sys-labels*/, equal to sys_labels()
+SYS_LABEL_TOOLS = ("defense-ladder", "net-drills/trouble-tickets")
+# a course unit as its page data opens it, with its system when it names one (the place build_progress_items.py reads)
+COURSE_UNIT = re.compile(r"\{id:'([a-z]+\d+)',title:'(?:\\.|[^'\\])*'(?:,bloom:'[A-Za-z]+')?(?:,sys:('[a-z]+'|\[[^\]]*\]))?")
+
+
+def sys_labels():
+    """{system: [chip name, letter mark]} for every system with a name: the object a /*@t4t-sys-labels*/ block holds."""
+    return {s: list(SYS_LABELS[s]) for s in SYSTEMS if SYS_LABELS[s][0]}
+
+
+def sys_labels_text():
+    """sys_labels() as the one line a source carries inside its /*@t4t-sys-labels*/ block."""
+    return json.dumps(sys_labels(), separators=(",", ":"))
+
+
+def sys_problems(cfg):
+    """Why a copy of the system mapping or of the chip names is out of step with tools.json and SYS_LABELS (see the
+    comment above), as a list of lines that each name the file and the way back; [] when every copy agrees."""
+    out = []
+    by_slug = {t["slug"]: t for t in cfg["tools"]}
+    names = {s: SYS_LABELS[s][0] for s in SYSTEMS if SYS_LABELS[s][0]}
+    marks = {s: SYS_LABELS[s][1] for s in SYSTEMS if SYS_LABELS[s][1]}
+
+    # manifests: a tool's "system" (its own, else the manifest's default) equals tools.json's
+    for mf in sorted((ROOT / "manifests").glob("*.json")):
+        try:
+            man = json.loads(mf.read_text(encoding="utf-8"))
+        except ValueError:
+            out.append(f"manifests/{mf.name}: unreadable JSON")
+            continue
+        for t in man.get("tools", []):
+            entry = by_slug.get(t.get("slug"))
+            want = t.get("system", man.get("defaults", {}).get("system"))
+            if entry is not None and want != entry.get("system"):
+                out.append(f'manifests/{mf.name}: {t["slug"]} has "system": {json.dumps(want)}, tools.json has '
+                           f'{json.dumps(entry.get("system"))}; give both the same value')
+
+    def page_json(slug, pattern, what):
+        t = by_slug.get(slug)
+        if not t or not (ROOT / t["file"]).is_file():
+            return None, None
+        m = pattern.search((ROOT / t["file"]).read_bytes().decode("utf-8"))
+        try:
+            return t["file"], json.loads(m.group(1)) if m else None
+        except ValueError:
+            out.append(f'{t["file"]}: its {what} page data is unreadable')
+            return t["file"], None
+
+    # the Study Map: each app's system, the names, and the letters
+    f, data = page_json(STUDY_MAP_SLUG, SM_DATA, "sm-data")
+    way = "rebuild the Study Map (build_study_map.py, then add_tools.py manifests/learning.json)"
+    if f and data is None:
+        out.append(f"{f}: its sm-data page data is missing; {way}")
+    elif f:
+        for slug, app in sorted((data.get("tools") or {}).items()):
+            want = by_slug.get(slug, {}).get("system")
+            if nav_category(cfg, by_slug.get(slug, {}).get("category")) and app.get("sys") != want:
+                out.append(f'{f}: lists {slug} as "{app.get("sys")}", tools.json has "{want}"; {way}')
+        if data.get("sysNames") != names or data.get("sysMarks") != marks:
+            out.append(f"{f}: its system names or letters differ from SYS_LABELS; {way}")
+
+    # My Cyber progress: each segment's system, the names, and each course group's system against the course page
+    f, data = page_json(PROGRESS_SLUG, CP_DATA, "cp-data")
+    way = "rebuild My Cyber progress (build_progress_items.py --write, build_progress_page.py, then add_tools.py manifests/learning.json)"
+    if f and data is not None:
+        course = by_slug.get(COURSE_SLUG)
+        units = None
+        if course and (ROOT / course["file"]).is_file():
+            units = {}
+            for m in COURSE_UNIT.finditer((ROOT / course["file"]).read_bytes().decode("utf-8")):
+                v = m.group(2)
+                units[m.group(1)] = None if v is None else (re.findall(r"'([a-z]+)'", v) if v.startswith("[") else v.strip("'"))
+        for s in data.get("segments", []):
+            slug = (s.get("href") or "").strip("/") or (s.get("k") or "").replace(".", "/", 1)
+            want = by_slug.get(slug, {}).get("system")
+            if slug in by_slug and s.get("sys") != want:
+                out.append(f'{f}: lists {slug} as "{s.get("sys")}", tools.json has "{want}"; {way}')
+            if slug == COURSE_SLUG and units is not None:
+                for g in s.get("groups", []):
+                    if g.get("id") in units and g.get("sys") != units[g["id"]]:
+                        out.append(f'{f}: lists unit {g["id"]} as {json.dumps(g.get("sys"))}, {course["file"]} has '
+                                   f'{json.dumps(units[g["id"]])}; {way}')
+        if data.get("sysNames") != names or data.get("sysMarks") != marks:
+            out.append(f"{f}: its system names or letters differ from SYS_LABELS; {way}")
+
+    # tools that write chips from their own script: the names and letters they carry
+    want, files = sys_labels(), tool_files(cfg)
+    for name, t in files:
+        if not nav_category(cfg, t.get("category")) or not (ROOT / name).is_file():
+            continue
+        found = SYS_LABELS_BLOCK.findall((ROOT / name).read_bytes().decode("utf-8"))
+        fix = f"its source takes /*@t4t-sys-labels*/{sys_labels_text()}/*@/t4t-sys-labels*/; then prepare it again"
+        if not found and t["slug"] in SYS_LABEL_TOOLS:
+            out.append(f"{name}: carries no /*@t4t-sys-labels*/ block (its script writes system chips); {fix}")
+        for block in found:
+            try:
+                got = json.loads(block)
+            except ValueError:
+                got = None
+            if got != want:
+                out.append(f"{name}: its system names or letters ({' '.join(block.split())[:120]}) differ from SYS_LABELS; {fix}")
     return out
 
 

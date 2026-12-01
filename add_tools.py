@@ -21,7 +21,8 @@ patterns against file names first, then page titles), it:
      edition) into SLUG/<out> with the variant's prep options, and records it in the entry's "extras".
 Tools with no source page are skipped and left as they are. A tool of a category with the site bar (Cyber) names its
 "system" in the manifest (windows, unix, cisco, all, or none), which picks its page's system colors; the run stops
-before anything is prepared when one is missing. Next: build_hub.py. Standard library only.
+before anything is prepared when one is missing, or when it differs from the "system" tools.json already holds for
+that tool (the two files keep one value). Next: build_hub.py. Standard library only.
 """
 import argparse, json, os, re, subprocess, sys, tempfile
 from pathlib import Path
@@ -158,6 +159,12 @@ def main():
             sys.exit(f'{s["slug"]}: a {with_bar[s["category"]]} tool needs "system" in its manifest entry (windows, unix, cisco, all, or none).')
         if s["category"] not in with_bar and s.get("system") is not None:
             sys.exit(f'{s["slug"]}: "system" belongs to {" and ".join(with_bar.values()) or "site bar"} tools alone; take it out of this manifest entry.')
+        # one mapping: a tool that tools.json already lists keeps one "system" in both files, so a change made in one
+        # of them alone stops here instead of being carried over, or undone, without a word
+        listed = next((t for t in cfg["tools"] if t["slug"] == s["slug"]), None)
+        if listed is not None and listed.get("system") is not None and listed["system"] != s.get("system"):
+            sys.exit(f'{s["slug"]}: its manifest entry has "system": "{s.get("system")}" and tools.json has "{listed["system"]}". '
+                     'Give both the same value, then follow "After changing the palette or a tool\'s system" in CLAUDE.md.')
         variants = []
         for v in t.get("variants", []):
             v = {**v, "prep": {**s["prep"], **v.get("prep", {})}}

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <!-- tool4that:head -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-0WB7f9DEDZFKG28DcO/BQUb/x5ds+6FoBCm9fxPRN9I=' 'sha256-qEzh62+X/EzmGCRf6fBKv9VVM4Y2jVGUADPqrKzMq1A=' 'sha256-wGbhNCZFEQeV9OXrE6mTBwbKQnY9tjZ1hP0gSOVlIX4='; style-src 'unsafe-inline'; img-src data:; font-src data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-inxZ4DFP8QUcShVGDsgaFg8/EFC7UJ0OPrU4rNvYhL8=' 'sha256-qEzh62+X/EzmGCRf6fBKv9VVM4Y2jVGUADPqrKzMq1A=' 'sha256-wGbhNCZFEQeV9OXrE6mTBwbKQnY9tjZ1hP0gSOVlIX4='; style-src 'unsafe-inline'; img-src data:; font-src data:; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="description" content="Study the complaint and real device output, then pick the root cause; every ticket ends with the fix. Log tickets add Windows, Linux, and Cisco logs: name what happened, then pick the command that surfaces it.">
 <link rel="canonical" href="https://freeapp4that.store/net-drills/trouble-tickets/">
@@ -92,11 +92,16 @@ fieldset.topics.grades{margin-top:0}
 .opt .k{display:grid;place-items:center;width:26px;height:26px;border-radius:6px;border:1.5px solid var(--rule);font:700 14px/1 var(--head);color:var(--muted)}
 .opt:not(:disabled):hover{border-color:var(--accent)}
 .opt.right{border-color:var(--ok);box-shadow:inset 4px 0 0 var(--ok)}
-.opt.wrong{border-color:var(--bad);box-shadow:inset 4px 0 0 var(--bad)}
+.opt.wrong{border-color:var(--bad);border-style:dashed;box-shadow:inset 4px 0 0 var(--bad)}
+/* a marked option says what it is: a glyph and a word under its text, and a solid (right) or dashed (wrong) edge */
+.opt .mk{grid-column:2;font-weight:700;font-size:14px}
+.opt.right .mk{color:var(--ok)}
+.opt.wrong .mk{color:var(--bad)}
 .opt:disabled{cursor:default}
 .res{margin:16px 0 0;padding:12px 14px;border-radius:8px;background:var(--bg)}
 .verdict{margin:0 0 6px;font:700 18px/1.2 var(--head)}
 .verdict.good{color:var(--ok)}.verdict.nope{color:var(--bad)}
+.verdict .names{font:600 15.5px/1.4 var(--body);color:var(--ink);overflow-wrap:anywhere}
 .res p{margin:0 0 8px}
 .fixl{font-weight:600;margin:10px 0 4px}
 .swipe{margin:4px 0 0;font-size:13px;color:var(--muted)}
@@ -536,7 +541,7 @@ Trying 192.168.1.1 ...
   opts: ['The VTY lines now accept only SSH', 'R1 is powered off', 'The Telnet password changed yesterday and is wrong', "The PC's default gateway is wrong"],
   why: 'Refused (not timed out) means R1 answered, so it is up and reachable. The PC tried Telnet, and transport input ssh admits SSH alone, a hardening change working as intended.',
   fix: 'ssh -l netadmin 192.168.1.1' },
-{ id: 'nopw', cat: 'Remote access', sys: 'windows', title: 'Password required, but none set',
+{ id: 'nopw', cat: 'Remote access', sys: ['windows', 'cisco'], title: 'Password required, but none set',
   sym: 'Telnet to the new router connects for a second, then drops.',
   ev: [['PC command prompt', `C:\\>telnet 192.168.1.1
 Trying 192.168.1.1 ...Open
@@ -600,7 +605,7 @@ VLAN Name                             Status    Ports
   opts: ['Fa0/4 is assigned to VLAN 20 (GUEST) instead of VLAN 10', 'The DHCP server is handing out the wrong range', 'PC4 has a static IP address', 'The trunk is not carrying VLAN 10'],
   why: 'The switch port decides the VLAN, and the VLAN decides which DHCP scope answers. Fa0/4 sits in GUEST, so PC4 gets a guest address.',
   fix: 'interface f0/4\nswitchport access vlan 10' },
-{ id: 'arpspoof', cat: 'Switching', sys: 'windows', title: 'Two neighbors, one MAC address',
+{ id: 'arpspoof', cat: 'Switching', sys: ['windows', 'cisco'], title: 'Two neighbors, one MAC address',
   sym: 'The student at PHN-LAB-07 says pages load slowly, and the browser warns about certificates on sites that worked yesterday.',
   ev: [['PHN-LAB-07 command prompt', `C:\\>arp -a
 
@@ -1659,9 +1664,15 @@ Gateway:        10.1.10.1`]],
 
 const CATS = ['Addressing', 'Physical', 'Switching', 'Device config', 'Services', 'Remote access', 'Access lists', 'Config accuracy'];
 const LCATS = ['Windows logs', 'Linux logs', 'Cisco logs'];
-/* System colors: a network ticket names its systems in sys (one name, or a list of two); a log ticket takes its category's. */
+/* System colors: a network ticket names its systems in sys (one name, or a list of two); a log ticket takes its
+   category's. A ticket takes the systems of the devices in its evidence, and each further system that its fix commands
+   belong to (two of its evidence panes and fix lines, or a fifth of them). */
 const SYS_OF_CAT = { 'Windows logs': 'windows', 'Linux logs': 'unix', 'Cisco logs': 'cisco' };
-const SYS_NAME = { windows: 'Windows', unix: 'Unix-like', cisco: 'Cisco' };
+/* the names on the chips: one JSON object, system: [chip name, letter mark], which the site's build compares with its
+   own list and refuses to publish while they differ (the text between the two markers stays one line of JSON) */
+const SYS_LABELS = /*@t4t-sys-labels*/{"windows":["Windows","W"],"unix":["Unix-like","U"],"cisco":["Cisco","C"],"all":["Every system",""]}/*@/t4t-sys-labels*/;
+const SYS_NAME = {};
+Object.keys(SYS_LABELS).forEach(k => { SYS_NAME[k] = SYS_LABELS[k][0]; });
 const sysOf = t => [].concat(t.sys || SYS_OF_CAT[t.cat] || []);
 const GRADES = ['Sophomore', 'Junior', 'Senior'];
 /* Grade tag and Defense Ladder links per ticket: [grade, [[unit hash, link text], ...], ticket ids] */
@@ -1796,9 +1807,19 @@ function markOpts(fs, oi) {
   fs.querySelectorAll('.opt').forEach(b => {
     const bi = Number(b.dataset.oi);
     b.disabled = true;
-    if (bi === 0) b.classList.add('right');
-    else if (bi === oi) b.classList.add('wrong');
+    /* right and wrong each show a glyph and a word beside their color */
+    const mark = bi === 0 ? ['right', '✓ Right answer'] : bi === oi ? ['wrong', '✗ Your pick'] : null;
+    if (!mark) return;
+    b.classList.add(mark[0]);
+    const m = document.createElement('span');
+    m.className = 'mk'; m.textContent = mark[1];
+    b.append(m);
   });
+}
+/* the right answer in words, for a verdict: "answer 2: <its text>", with the number its button shows */
+function rightIs(fs, text, stop) {
+  const n = [...fs.querySelectorAll('.opt')].findIndex(b => b.dataset.oi === '0') + 1;
+  return 'answer ' + n + ': ' + text + (stop && !/[.!?]$/.test(text) ? '.' : '');
 }
 function show() {
   if (pos >= deck.length) { finish(); return; }
@@ -1842,6 +1863,8 @@ function explain(res, t, o) {
   const v = res.querySelector('.verdict');
   v.textContent = o.verdict;
   v.className = 'verdict ' + (o.right ? 'good' : 'nope');
+  /* a miss names the right answer in words: its number and its text */
+  if (o.names) { const n = document.createElement('span'); n.className = 'names'; n.textContent = ' ' + o.names; v.append(n); }
   res.querySelector('.why').textContent = o.why;
   if (!o.right && o.w) {
     const p = document.createElement('p'); p.className = 'picked';
@@ -1887,13 +1910,13 @@ function answer(oi, quiet) {
   markOpts($('#t-opts'), oi);
   const w = (t.whys || OPTWHY[t.id] || [])[oi - 1];
   if (!t.cmd) {
-    explain($('#t-res'), t, { right, verdict: right ? 'Solved.' : 'Not this time. The answer outlined in green is the root cause.', why: t.why, picked: t.opts[oi], w, fixl: 'Fix' });
+    explain($('#t-res'), t, { right, verdict: right ? 'Solved.' : 'Not this time.', names: right ? '' : 'The root cause is ' + rightIs($('#t-opts'), t.opts[0], true), why: t.why, picked: t.opts[oi], w, fixl: 'Fix' });
     score(t, right);
     return;
   }
   firstRight = right; step = 2; pick1 = oi;
   const res = $('#t-res');
-  explain(res, t, { right, verdict: right ? 'Right.' : 'Not this time. The answer outlined in green is what happened.', why: t.why, picked: t.opts[oi], w });
+  explain(res, t, { right, verdict: right ? 'Right.' : 'Not this time.', names: right ? '' : 'What happened is ' + rightIs($('#t-opts'), t.opts[0], true), why: t.why, picked: t.opts[oi], w });
   const fs = $('#t-opts2');
   fs.querySelector('legend').textContent = t.q2 || 'Step 2 of 2: which command surfaces it on this system?';
   order2 = buildOpts(fs, t.cmd, answer2, 'cmd');
@@ -1909,8 +1932,8 @@ function answer2(ci) {
   if (answered || step !== 2) return;
   const t = deck[pos], right = ci === 0;
   markOpts($('#t-opts2'), ci);
-  explain($('#t-res2'), t, { right, verdict: right ? (firstRight ? 'Solved.' : 'Right command.') : 'Not this time. The command outlined in green surfaces it.',
-    why: t.cwhy, picked: t.cmd[ci], w: t.cwhys[ci - 1], fixl: 'Response' });
+  explain($('#t-res2'), t, { right, verdict: right ? (firstRight ? 'Solved.' : 'Right command.') : 'Not this time.',
+    names: right ? '' : 'The command that surfaces it is ' + rightIs($('#t-opts2'), t.cmd[0], false), why: t.cwhy, picked: t.cmd[ci], w: t.cwhys[ci - 1], fixl: 'Response' });
   score(t, firstRight && right);
 }
 function finish() {

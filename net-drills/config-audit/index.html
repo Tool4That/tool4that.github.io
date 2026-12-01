@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <!-- tool4that:head -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-K5OupLYl+8XODqF+hH5J88mQR0jiKGvpuyCF1WzcFqE=' 'sha256-bwh3TBvIC7vb2tS6lxHRhg13pvKuJmTPDx5BBCNKLXk=' 'sha256-qEzh62+X/EzmGCRf6fBKv9VVM4Y2jVGUADPqrKzMq1A='; style-src 'unsafe-inline'; img-src data:; font-src data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-/9u3fBhdgK9WCOvyIbykk8ZeYhle7YLCaeM1yLurybE=' 'sha256-K5OupLYl+8XODqF+hH5J88mQR0jiKGvpuyCF1WzcFqE=' 'sha256-qEzh62+X/EzmGCRf6fBKv9VVM4Y2jVGUADPqrKzMq1A='; style-src 'unsafe-inline'; img-src data:; font-src data:; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="description" content="Flag every risky line in a running-config, choose the best fix, and name the protections that are missing entirely. Four configs, including a Site B switch and router.">
 <link rel="canonical" href="https://freeapp4that.store/net-drills/config-audit/">
@@ -26,7 +26,7 @@
   padding-bottom:env(safe-area-inset-bottom,0px);
   --bg:#E8ECF0;--face:#F7F9FA;--ink:#17212B;--muted:#55647A;--rule:#C6D0DA;
   --orange:#C8561A;--green:#23794A;--blue:#1F5C9E;--brown:#6E4526;
-  --ok:#18733F;--bad:#B8322A;--warn:#5A3E00;--warn-fill:#F2B134;--focus:#1F5C9E;
+  --ok:#18733F;--bad:#B8322A;--warn:#5A3E00;--warn-fill:#F2B134;--warn-wash:#FFF0B3;--focus:#1F5C9E;
   --accent:var(--t4t-sys,var(--blue));--on-accent:#FFFFFF;
   --head:"Bahnschrift","DIN Alternate","Roboto Condensed","Avenir Next Condensed","Arial Narrow",system-ui,sans-serif;
   --body:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
@@ -37,14 +37,14 @@
   :root:not([data-theme="light"]){
     --bg:#111922;--face:#19242F;--ink:#E2E9F0;--muted:#98A8B9;--rule:#2E3D4C;
     --orange:#F0874A;--green:#4DBB7F;--blue:#6AA5EA;--brown:#C08B63;
-    --ok:#4DBB7F;--bad:#F06A5E;--warn:#F5D442;--warn-fill:#F5D442;--focus:#8CC4F2;--on-accent:#111922;
+    --ok:#4DBB7F;--bad:#F06A5E;--warn:#F5D442;--warn-fill:#F5D442;--warn-wash:initial;--focus:#8CC4F2;--on-accent:#111922;
     color-scheme:dark;
   }
 }
 :root[data-theme="dark"]{
   --bg:#111922;--face:#19242F;--ink:#E2E9F0;--muted:#98A8B9;--rule:#2E3D4C;
   --orange:#F0874A;--green:#4DBB7F;--blue:#6AA5EA;--brown:#C08B63;
-  --ok:#4DBB7F;--bad:#F06A5E;--warn:#F5D442;--warn-fill:#F5D442;--focus:#8CC4F2;--on-accent:#111922;
+  --ok:#4DBB7F;--bad:#F06A5E;--warn:#F5D442;--warn-fill:#F5D442;--warn-wash:initial;--focus:#8CC4F2;--on-accent:#111922;
   color-scheme:dark;
 }
 html{scroll-padding-top:env(safe-area-inset-top,0px);-webkit-text-size-adjust:100%}
@@ -95,7 +95,7 @@ button.ln:hover{background:color-mix(in srgb,var(--accent) 9%,transparent)}
 .ln.note{font:italic 14px/1.6 var(--body);color:var(--muted);cursor:default}
 .ln.found{border-left-color:var(--bad);background:color-mix(in srgb,var(--bad) 10%,transparent)}
 .ln.found .tag{color:var(--bad)}
-.ln.missed{border-left-color:var(--warn-fill);background:color-mix(in srgb,var(--warn-fill) 12%,transparent)}
+.ln.missed{border-left-color:var(--warn-fill);background:var(--warn-wash,color-mix(in srgb,var(--warn-fill) 12%,transparent))}
 .ln.missed .tag{color:var(--warn)}
 .ln.fine{border-left-color:var(--rule)}
 .card{margin:6px 12px 12px 3em;padding:14px 16px;background:var(--bg);border:1.5px solid var(--rule);border-radius:8px;font:15px/1.5 var(--body)}
@@ -108,7 +108,11 @@ button.ln:hover{background:color-mix(in srgb,var(--accent) 9%,transparent)}
 .opts legend{font-weight:600;padding:0;margin-bottom:6px}
 .opt{display:block;width:100%;text-align:left;padding:9px 12px;border:1.5px solid var(--rule);border-radius:6px;background:var(--face);color:var(--ink);font:13.5px/1.5 var(--mono);white-space:pre-wrap}
 .opt.right{border-color:var(--ok);box-shadow:inset 4px 0 0 var(--ok)}
-.opt.wrong{border-color:var(--bad);box-shadow:inset 4px 0 0 var(--bad)}
+.opt.wrong{border-color:var(--bad);border-style:dashed;box-shadow:inset 4px 0 0 var(--bad)}
+/* a marked fix says what it is: a glyph and a word under its text, and a solid (best) or dashed (picked) edge */
+.opt .mk{display:block;margin-top:4px;font:700 13.5px/1.4 var(--body);white-space:normal}
+.opt.right .mk{color:var(--ok)}
+.opt.wrong .mk{color:var(--bad)}
 .opt:disabled{cursor:default;opacity:1}
 .verdict{font-weight:700;margin:6px 0 4px}
 .verdict.good{color:var(--ok)}.verdict.nope{color:var(--bad)}
@@ -745,7 +749,8 @@ function findingCard(st) {
   const showResult = () => {
     res.innerHTML = '<p class="verdict"></p><p></p>';
     const v = res.querySelector('.verdict');
-    v.textContent = st.right ? 'Best fix.' : 'Not the best fix. The one outlined in green is.';
+    /* a miss names the best fix in words: its place in the list and its mark */
+    v.textContent = st.right ? 'Best fix.' : 'Not the best fix. The best fix is choice ' + (st.order.indexOf(0) + 1) + ', marked ✓ Best fix.';
     v.className = 'verdict ' + (st.right ? 'good' : 'nope');
     res.querySelectorAll('p')[1].textContent = f.note;
     const hash = LEARN[st.id];
@@ -771,8 +776,13 @@ function markOpts(fs, st) {
   $$('.opt', fs).forEach(b => {
     const oi = Number(b.dataset.oi);
     b.disabled = true;
-    if (oi === 0) b.classList.add('right');
-    else if (oi === st.pick) b.classList.add('wrong');
+    /* the best fix and a pick that missed each show a glyph and a word beside their color */
+    const mark = oi === 0 ? ['right', '✓ Best fix'] : oi === st.pick ? ['wrong', '✗ Your pick'] : null;
+    if (!mark) return;
+    b.classList.add(mark[0]);
+    const m = document.createElement('span');
+    m.className = 'mk'; m.textContent = mark[1];
+    b.append(m);
   });
 }
 function renderMissing() {
@@ -855,7 +865,7 @@ $('#b-reveal').addEventListener('click', () => {
   /* a revealed finding counts as to retry */
   T4T_DONE.markMany(Object.values(S.F).filter(v => !v.found).map(v => [key + '/' + v.id, false]));
   Object.values(S.F).forEach(v => { if (!v.found) v.missed = true; });
-  $('#hintline').textContent = 'Revealed lines are outlined in gold. Tap one to see the problem and pick its fix.';
+  $('#hintline').textContent = 'Revealed lines are outlined in gold and tagged Missed. Tap one to see the problem and pick its fix.';
   paintRows(); updStats();
 });
 $('#b-restart').addEventListener('click', () => { closeCard(); load(key); });

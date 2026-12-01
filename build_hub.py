@@ -150,13 +150,30 @@ body { background: var(--t4t-page, var(--paper)); }
 .badges li.sys { background: var(--t4t-sys-tint, transparent); color: var(--t4t-sys, var(--ink-2)); border-radius: 999px; font-size: 12.5px; }
 .syskey { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; margin: 0 0 14px; font-size: 14px; color: var(--ink-2); }
 """
+# The color key names each system's color in a word. The word is worked out from SYS_PALETTE (the hue of the light line
+# color and of the dark outline color), so a retuned palette changes the sentence with it, and a pair of values that
+# HUE_WORDS gives no single word stops the build.
+HUE_WORDS = ((15, "red"), (45, "orange"), (70, "yellow"), (165, "green"), (200, "teal"), (250, "blue"), (290, "purple"), (335, "pink"), (360, "red"))
+def color_word(hexes):
+    """The one color word for these palette values (a system's light line color and its dark outline color), or None
+    when one of them is too gray to name or the two fall under different words."""
+    words = set()
+    for h in hexes:
+        r, g, b = (int(h[i:i + 2], 16) / 255 for i in (1, 3, 5))
+        hi, lo = max(r, g, b), min(r, g, b)
+        if hi - lo < 0.2:
+            return None
+        hue = 60 * (((g - b) / (hi - lo)) % 6 if hi == r else (b - r) / (hi - lo) + 2 if hi == g else (r - g) / (hi - lo) + 4)
+        words.add(next(w for top, w in HUE_WORDS if hue <= top))
+    return words.pop() if len(words) == 1 else None
+SYS_WORD = {s: color_word(prep.SYS_PALETTE[k][:2]) for s, k in prep.SYS_SHORT.items()}
 def sys_key(label):
     """The one-line color key under a category's note: a chip for each named system, then what the colors mean. The
-    color words follow prepare_tool.py's SYS_PALETTE; the names come from its SYS_LABELS."""
+    color words come from prepare_tool.py's SYS_PALETTE (SYS_WORD above) and the names from its SYS_LABELS."""
     name = {s: prep.SYS_LABELS[s][0] for s in prep.SYSTEMS}
     chips = "".join(f'<span class="t4t-chip" data-t4t-sys="{s}">{e(name[s])}</span>' for s in prep.SYSTEMS if name[s])
-    return (f'    <p class="syskey">{chips}<span>Each system keeps its color on every {e(label)} page: blue for {e(name["windows"])}, '
-            f'purple for {e(name["unix"])} systems (Linux and FreeBSD), and orange for {e(name["cisco"])}. '
+    return (f'    <p class="syskey">{chips}<span>Each system keeps its color on every {e(label)} page: {SYS_WORD["windows"]} for {e(name["windows"])}, '
+            f'{SYS_WORD["unix"]} for {e(name["unix"])} systems (Linux and FreeBSD), and {SYS_WORD["cisco"]} for {e(name["cisco"])}. '
             'A three-color band marks pages that cover every system.</span></p>\n')
 
 def head(title, desc, url, image, extra=""):
@@ -266,6 +283,10 @@ for t in cfg["tools"]:
     elif "system" in t: problems.append(f'tool "{t["slug"]}": "system" belongs to tools of a category with the site bar alone; take it out')
 for s in SERIES:
     if sectioned_cat(s.get("category")) and not s.get("section"): problems.append(f'series "{s["slug"]}": category "{s.get("category")}" uses sections, so this series needs a "section"')
+# the color key's words: each system's two palette values give one color word, and the three words differ
+for s, w in SYS_WORD.items():
+    if not w: problems.append(f'system colors: SYS_PALETTE gives {s} the values {" and ".join(prep.SYS_PALETTE[prep.SYS_SHORT[s]][:2])}, which HUE_WORDS in build_hub.py gives no single color word; the color key needs one')
+if all(SYS_WORD.values()) and len(set(SYS_WORD.values())) < len(SYS_WORD): problems.append("system colors: two systems share one color word (" + ", ".join(f"{s}: {w}" for s, w in SYS_WORD.items()) + "); the color key tells the systems apart by word")
 if problems:
     sys.exit("tools.json problems, nothing written:\n  " + "\n  ".join(problems))
 # Each tool page with the site bar carries its Menu as it was when the page was prepared, so after a tool of that
@@ -282,6 +303,12 @@ for f, t in prep.tool_files(cfg):
         stale.append(f"{f} ({err})")
 if stale:
     sys.exit("Site bar or system colors out of date, nothing written. Run py prepare_tool.py --refresh-nav, then build_hub.py again:\n  " + "\n  ".join(stale))
+# The system mapping and the chip names have one source (tools.json and prepare_tool.py's SYS_LABELS). The manifests,
+# the Study Map's and My Cyber progress's page data, and the scripts of the tools that write chips themselves carry
+# copies, and the build stops while one disagrees (prepare_tool.sys_problems has the rules and names the way back).
+sys_drift = prep.sys_problems(cfg)
+if sys_drift:
+    sys.exit("System mapping or names out of step with tools.json and SYS_LABELS, nothing written:\n  " + "\n  ".join(sys_drift))
 # Once tools.json lists My Cyber progress, its code reader and slot lists must match the Cyber tools': every segment
 # of its page data has a published tool page (Defense Ladder's grade downloads included) whose /*@t4t-done*/ block
 # carries the same g, k, and slot list, no other Cyber page carries a block, design/progress-code.js's encode part
