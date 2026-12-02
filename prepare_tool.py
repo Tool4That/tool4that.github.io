@@ -118,10 +118,10 @@ NAV_OUT = ('<li class="t4t-nav-out"><span class="t4t-nav-say" role="status"></sp
            ' rows="3" aria-label="Your progress code"></textarea></li>')
 
 # The Cyber progress code's encoder (format CY2, which carries each tool's marks and, per measured item, its mastery
-# steps; design/progress-code.js documents it and holds the decoder, which reads CY1 and CY2, that My Cyber progress
-# carries). The site bar embeds it byte for byte (about 6,300 bytes; the CY1 encoder was 2,732), so its bytes, and with
-# them the bar's policy hash, are the same on every page; `prepare_tool.py --check-codec` confirms
-# design/progress-code.js's encode part matches. ES5 only (var, no eval), plain ASCII, and free of the words the Study
+# steps, and in tag 2 Placement Check's results; design/progress-code.js documents it and holds the decoder, which reads
+# CY1 and CY2, that My Cyber progress carries). The site bar embeds it byte for byte (about 7,200 bytes; the CY1 encoder
+# was 2,732), so its bytes, and with them the bar's policy hash, are the same on every page; `prepare_tool.py
+# --check-codec` confirms design/progress-code.js's encode part matches. ES5 only (var, no eval), plain ASCII, and free of the words the Study
 # Map's page check refuses, since My Cyber progress carries it.
 CODE_ENC = r"""
 var T4T_CODE=(function(){var A='0123456789ABCDEFGHJKMNPQRSTVWXYZ',has=Object.prototype.hasOwnProperty;
@@ -204,15 +204,23 @@ if(m&&typeof m==='object')for(i=0;i<d.length;i++)out.push(has.call(m,i)?pack(d.c
 return out;}
 function heldHow(raw){var o,h,k,out={};try{o=JSON.parse(raw);}catch(e){return out;}h=o&&o.v===1?o.held:null;
 if(h&&typeof h==='object')for(k in h)if(has.call(h,k)&&/^[1-9]\d?$/.test(k)&&h[k]&&typeof h[k].length==='number')out[k]=h[k];return out;}
-function collect(ls){var r={},by={},bad={},hw={},clash=false,i,k,v,h,hh,g,raw,n=ls.length;
+function collect(ls){var r={},by={},bad={},hw={},clash=false,i,k,v,h,hh,g,raw,p,n=ls.length;
 for(i=0;i<n;i++){k=ls.key(i);if(k==null||k==='t4t.done.held'||!/^t4t\.done\.[a-z0-9.-]+$/.test(k))continue;v=rec(k,ls.getItem(k));if(!v)continue;
 if(has.call(by,v.g)){clash=true;bad[v.g]=1;}else{by[v.g]=v.k;r[v.g]=v.s;}}
 for(g in bad)if(has.call(bad,g)){delete r[g];delete by[g];}
 h=held(ls.getItem('t4t.done.held'));hh=heldHow(ls.getItem('t4t.mastery.held'));
 for(g in h)if(has.call(h,g)&&!has.call(bad,g)){if(has.call(r,g))r[g]=max(r[g],h[g]);else{r[g]=h[g];if(has.call(hh,g))hw[g]=hh[g];}}
 for(g in by)if(has.call(by,g)){raw=ls.getItem('t4t.mastery.'+by[g]);if(raw!=null)hw[g]=how(+g,by[g],r[g],raw);}
-return {rec:r,how:hw,clash:clash};}
-return {A:A,mul:mul,check:check,trim:trim,encode:encode,group:group,rec:rec,held:held,max:max,how:how,heldHow:heldHow,collect:collect,ac:ac,items:items};})();
+p=pl(ls);return {rec:r,how:hw,clash:clash,place:p?p.bits:null,placeN:p?p.n:0};}
+function pl(ls){var K=['windows','unix','cisco'],b=[0,0],t=[],n=0,i,j,o,a,x;
+function put(v,w){for(var k=w-1;k>=0;k--)b.push(v>>k&1);}
+for(i=0;i<3;i++){o=null;try{o=JSON.parse(ls.getItem('t4t.place.'+K[i]));}catch(e){}
+if(!o||o.v!==1||o.k!==K[i]||!(o.b===0||o.b===1||o.b===2)||!(o.r===0||o.r===1||o.r===2||o.r===3||o.r===4)||!(o.a instanceof Array)){b.push(0);continue;}
+a=[];for(j=0;j<o.a.length&&a.length<4;j++){x=o.a[j];if(typeof x==='number'&&x===Math.floor(x)&&x>=0&&x<=127&&a.indexOf(x)<0)a.push(x);}
+b.push(1);put(o.b,2);put(a.length,3);for(j=0;j<a.length;j++)put(a[j],7);t.push(o.r);n++;}
+for(i=0;i<t.length;i++)put(t[i],3);return n?{bits:b,n:n}:null;}
+function place(ls){var p=pl(ls);return p?p.bits:null;}
+return {A:A,mul:mul,check:check,trim:trim,encode:encode,group:group,rec:rec,held:held,max:max,how:how,heldHow:heldHow,collect:collect,place:place,ac:ac,items:items};})();
 """
 
 # GATHER: each Cyber tool save from before the progress code, and the record (t4t.done.<k>) that tool writes once it
@@ -333,9 +341,10 @@ NAV_SCRIPT = (
     + "var GATHER=" + json.dumps(GATHER, separators=(",", ":")) + ";"
     "var ACT={};"
     # Copy my progress code: every valid t4t.done.* record (and t4t.done.held), with each tool's mastery record
-    # (t4t.mastery.<k>, and t4t.mastery.held), as one grouped code on the clipboard, or, when the clipboard is
-    # unavailable, selected in the box for Ctrl+C; the status line says what it carries, measured items included
-    "ACT['copy-code']=function(){var ls=null,c,g,s,i,ok=0,mi=0,hm=0,n=0,gap=false,fix,tail,code,done,cb=navigator.clipboard,"
+    # (t4t.mastery.<k>, and t4t.mastery.held) and Placement Check's results (t4t.place.<system>, in tag 2), as one
+    # grouped code on the clipboard, or, when the clipboard is unavailable, selected in the box for Ctrl+C; the status
+    # line says what it carries, measured items included, and closes with the placement sentence when results ride
+    "ACT['copy-code']=function(){var ls=null,c,g,s,i,ok=0,mi=0,hm=0,n=0,gap=false,fix,tail,code,done,pn,cb=navigator.clipboard,"
     "own=Object.prototype.hasOwnProperty,off='This window keeps saved work switched off, so your code here starts empty. Open a regular window to copy your full code.';"
     "try{ls=window.localStorage;}catch(e){}"
     "if(!ls){tell(off);return;}"
@@ -343,11 +352,14 @@ NAV_SCRIPT = (
     "catch(e){tell(off);return;}"
     "for(g in c.rec)if(own.call(c.rec,g)&&c.rec[g]){n++;s=c.rec[g];for(i=0;i<s.length;i++){if(s.charAt(i)==='2')ok++;else if(s.charAt(i)==='1')mi++;}}"
     "for(g in c.how)if(own.call(c.how,g)&&c.rec[g])for(i=0;i<c.how[g].length;i++)if(c.how[g][i]>0&&c.rec[g].charAt(i)>'0')hm++;"
-    "code=T4T_CODE.group(T4T_CODE.encode(c.rec,c.how));"
+    "code=T4T_CODE.group(T4T_CODE.encode(c.rec,c.how,c.place?{2:c.place}:undefined));"
     "fix=c.clash&&gap?'repair your saved results and gather your earlier work into the code':c.clash?'repair your saved results':gap?'gather your earlier work into the code':'';"
     "tail=(fix?' Open My Cyber progress once to '+fix+'.':'')+(location.protocol==='file:'?' This copy keeps its own progress. "
     "Paste the code into My Cyber progress (it opens online) to see it there.':'');"
+    "pn=c.placeN?' system'+(c.placeN===1?'':'s'):'';"
     "done=ok+mi?'Copied: '+(ok+mi)+' result'+(ok+mi===1?'':'s')+' from '+n+' tool'+(n===1?'':'s')+' ('+ok+' right, '+mi+' to retry; '+hm+' with mastery measured).'"
+    "+(pn?' Placement results for '+c.placeN+pn+' ride along.':'')"
+    ":pn?'Copied: placement results for '+c.placeN+pn+'. Your code fills in as you answer questions and pass checks.'"
     ":'Copied. Your code fills in as you answer questions and pass checks.';"
     "function show(){if(!d.open||!box)return;tell('Selected. Press Ctrl+C (Command+C on a Mac) to copy; on a phone, tap and hold, then Copy.'+tail);"
     "box.value=code;box.hidden=false;box.removeAttribute('readonly');box.focus();box.select();"

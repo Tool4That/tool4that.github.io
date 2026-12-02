@@ -18,9 +18,9 @@
        Elias-gamma(tag - previous tag) (the previous tag starts at 0; tags run 1 to 63), Elias-gamma(bits + 1), and that
        many payload bits (0 to 131,070);
      then zero bits to fill the last character (at most 4).
-   Tag 1 holds the items; tag 2 is reserved for placement results; tags 3 to 63 are free for later use. A reader hands
-   back the bits of a tag it does not know in sections[tag] and lists the tag in skipped, so data can be added later
-   without a version change. Refused as damaged: S of 0 with a body, a section count above the sections present, a
+   Tag 1 holds the items; tag 2 holds Placement Check's results; tags 3 to 63 are free for later use. A reader hands
+   back the bits of every section after the items in sections[tag], and lists a tag it does not know (3 to 63) in
+   skipped, so data can be added later without a version change. Refused as damaged: S of 0 with a body, a section count above the sections present, a
    length that runs past the body, more than 4 padding bits, a 1 among the padding bits, and a tag above 63.
 
    Section 1, the items: one stream from a binary arithmetic coder (ac: 24-bit low and high, bit-by-bit output, carry
@@ -35,7 +35,7 @@
    help step, each chosen by the context of the slot before it (level 4 reads clean repeats as 2 and the help step of
    an item to retry as 0). The writer builds the code at detail level 1 and steps down to 2, 3, then 4, while it is
    longer than 1,818 characters (1,999 as copied, group spaces included); the codec test proves that level 4 fits for
-   every record of up to 1,881 slots with a 125-bit placement section. The reader encodes what it read again and
+   every record of up to 1,881 slots with a 125-bit placement section (the writer's largest is 113 bits). The reader encodes what it read again and
    compares, so only a stream a writer can produce reads, and it refuses a stream that carries more than 8,191 slots in
    all, so one read costs little whatever the paste.
 
@@ -44,6 +44,17 @@
    30 for the first character (CY1's own check) and 29 for the second. Every single changed character and every swap
    of two neighbors changes the first; the section lengths make a code cut short, or with a character added or
    dropped, fail.
+
+   Section 2, Placement Check's results (t4t.place.windows, t4t.place.unix, and t4t.place.cisco), most significant bit
+   first:
+     format              2 bits, 0
+     windows entry, unix entry, cisco entry, in that order; each:
+       taken             1 bit (1 for a valid record: v 1, k its system, b 0 to 2, r 0 to 4, a a list)
+       if taken:         strength 2 bits (0 to 2), area count 3 bits (written 0 to 4; read 0 to 5), and 7 bits per
+                         area id (whole numbers 0 to 127, each once, in the record's order)
+     then, per entry taken, in the same order: reach, 3 bits (0 to 4)
+   At most 2 + 3 x (1 + 2 + 3 + 4 x 7) + 3 x 3 = 113 bits. The section is left out when no system has a result, and a
+   code may hold it alone. Its reader takes a format of 0 only and passes over bits after the last reach.
 
    CY1 (read only): "CY1-" + payload + one check character (W 30 over "1" + payload); the payload holds the segment
    count, then per segment its g gap, its slot count, a mode bit, and its states (dense or runs).
@@ -56,9 +67,10 @@
      (t4t.done.held), max(a, b) (per-slot maximum), how(g, k, digits, raw) -> [v, ...] (one t4t.mastery.<k> record,
      each entry [n, w, h, r, c, b, t, T, q] packed to its step value; an entry that disagrees with its digit packs to
      0), heldHow(raw) -> {g: [v, ...]} (t4t.mastery.held), collect(storage) -> {rec: {g: digits}, how: {g: [v, ...]},
-     clash: bool} (every valid record with held entries merged in; two keys that claim one g are both left out, along
-     with any held entry for that g, and clash is true), ac and items (the coder and the stream walk, which the
-     decode part reuses) }.
+     clash: bool, place: [bits] or null, placeN} (every valid record with held entries merged in; two keys that claim
+     one g are both left out, along with any held entry for that g, and clash is true; place is section 2 and placeN
+     the systems it carries), place(storage) -> [bits] or null (section 2 from the t4t.place.<system> records; it reads
+     getItem alone), ac and items (the coder and the stream walk, which the decode part reuses) }.
      prepare_tool.py --check-codec confirms the two copies match byte for byte.
    - decode: My Cyber progress carries it after the encode part. T4T_CODE.read(text, known) finds the code inside a
      longer paste: it drops soft hyphens and zero-width characters (U+00AD, U+200B to U+200D, U+2060, U+FEFF) and the
@@ -79,7 +91,10 @@
        {kind: "other"}                                         any other text
        {kind: "long"}                                          a paste over 20,000 characters
      known (optional): {g: slot count} for the segments the page knows; a code whose n tops a known count by more
-     than 256 reads as damaged. */
+     than 256 reads as damaged. T4T_CODE.placeRead(bits) reads section 2 (sections[2]): {windows, unix, cisco}, each
+     null (still to take) or {b: strength, r: reach, a: [area ids]}, or null for a section it cannot take (a format
+     above 0, a strength of 3, an area count of 6 or 7, or bits that end before every reach); a page that gets null
+     treats tag 2 as a part it learns about in a later update. */
 /*@encode*/
 var T4T_CODE=(function(){var A='0123456789ABCDEFGHJKMNPQRSTVWXYZ',has=Object.prototype.hasOwnProperty;
 function mul(x,y){var r=0;y=y||30;while(y){if(y&1)r^=x;y>>=1;x<<=1;if(x&32)x^=37;}return r;}
@@ -161,15 +176,23 @@ if(m&&typeof m==='object')for(i=0;i<d.length;i++)out.push(has.call(m,i)?pack(d.c
 return out;}
 function heldHow(raw){var o,h,k,out={};try{o=JSON.parse(raw);}catch(e){return out;}h=o&&o.v===1?o.held:null;
 if(h&&typeof h==='object')for(k in h)if(has.call(h,k)&&/^[1-9]\d?$/.test(k)&&h[k]&&typeof h[k].length==='number')out[k]=h[k];return out;}
-function collect(ls){var r={},by={},bad={},hw={},clash=false,i,k,v,h,hh,g,raw,n=ls.length;
+function collect(ls){var r={},by={},bad={},hw={},clash=false,i,k,v,h,hh,g,raw,p,n=ls.length;
 for(i=0;i<n;i++){k=ls.key(i);if(k==null||k==='t4t.done.held'||!/^t4t\.done\.[a-z0-9.-]+$/.test(k))continue;v=rec(k,ls.getItem(k));if(!v)continue;
 if(has.call(by,v.g)){clash=true;bad[v.g]=1;}else{by[v.g]=v.k;r[v.g]=v.s;}}
 for(g in bad)if(has.call(bad,g)){delete r[g];delete by[g];}
 h=held(ls.getItem('t4t.done.held'));hh=heldHow(ls.getItem('t4t.mastery.held'));
 for(g in h)if(has.call(h,g)&&!has.call(bad,g)){if(has.call(r,g))r[g]=max(r[g],h[g]);else{r[g]=h[g];if(has.call(hh,g))hw[g]=hh[g];}}
 for(g in by)if(has.call(by,g)){raw=ls.getItem('t4t.mastery.'+by[g]);if(raw!=null)hw[g]=how(+g,by[g],r[g],raw);}
-return {rec:r,how:hw,clash:clash};}
-return {A:A,mul:mul,check:check,trim:trim,encode:encode,group:group,rec:rec,held:held,max:max,how:how,heldHow:heldHow,collect:collect,ac:ac,items:items};})();
+p=pl(ls);return {rec:r,how:hw,clash:clash,place:p?p.bits:null,placeN:p?p.n:0};}
+function pl(ls){var K=['windows','unix','cisco'],b=[0,0],t=[],n=0,i,j,o,a,x;
+function put(v,w){for(var k=w-1;k>=0;k--)b.push(v>>k&1);}
+for(i=0;i<3;i++){o=null;try{o=JSON.parse(ls.getItem('t4t.place.'+K[i]));}catch(e){}
+if(!o||o.v!==1||o.k!==K[i]||!(o.b===0||o.b===1||o.b===2)||!(o.r===0||o.r===1||o.r===2||o.r===3||o.r===4)||!(o.a instanceof Array)){b.push(0);continue;}
+a=[];for(j=0;j<o.a.length&&a.length<4;j++){x=o.a[j];if(typeof x==='number'&&x===Math.floor(x)&&x>=0&&x<=127&&a.indexOf(x)<0)a.push(x);}
+b.push(1);put(o.b,2);put(a.length,3);for(j=0;j<a.length;j++)put(a[j],7);t.push(o.r);n++;}
+for(i=0;i<t.length;i++)put(t[i],3);return n?{bits:b,n:n}:null;}
+function place(ls){var p=pl(ls);return p?p.bits:null;}
+return {A:A,mul:mul,check:check,trim:trim,encode:encode,group:group,rec:rec,held:held,max:max,how:how,heldHow:heldHow,collect:collect,place:place,ac:ac,items:items};})();
 /*@/encode*/
 /*@decode*/
 (function(C){
@@ -225,12 +248,23 @@ function parse2(b,nb,known){
           for(i=0;i<len;i++)if(again[i]!==b[p+i])throw 0;
           for(i=0;i<segs.length;i++){out.records[segs[i][0]]=segs[i][1];out.mastery[segs[i][0]]=segs[i][2];}
           out.coarse=d>1;out.detail=d;
-        }else{out.sections[tag]=b.slice(p,p+len);out.skipped.push(tag);}
+        }else{out.sections[tag]=b.slice(p,p+len);if(tag!==2)out.skipped.push(tag);}
       }
     }
   }catch(e){return e===1?{kind:'newer'}:null;}
   return out;
 }
+// tag 2, Placement Check's results: {windows, unix, cisco}, each null or {b, r, a}, or null for the whole section when
+// it is one this reader cannot take (a format above 0, a strength of 3, an area count of 6 or 7, or bits that end before
+// every entry taken has its reach); bits past the last reach are passed over
+C.placeRead=function(bits){var K=['windows','unix','cisco'],p=0,out={},got=[],i,j,n,e;
+function take(w){var v=0,k;if(p+w>bits.length){p=-1;return 0;}for(k=0;k<w;k++)v=v*2+bits[p++];return v;}
+if(!bits||take(2)!==0||p<0)return null;
+for(i=0;i<3;i++){out[K[i]]=null;if(!take(1)){if(p<0)return null;continue;}
+e={b:take(2),r:0,a:[]};n=take(3);if(p<0||e.b>2||n>5)return null;
+for(j=0;j<n;j++){e.a.push(take(7));if(p<0)return null;}out[K[i]]=e;got.push(e);}
+for(i=0;i<got.length;i++){got[i].r=take(3);if(p<0||got[i].r>4)return null;}
+return out;};
 // a word's letter case: 0 digits only, 1 upper case only, 2 lower case only, 3 both (a name such as Kate, never a group)
 function kase(s){var up=/[A-Z]/.test(s),lo=/[a-z]/.test(s);return up?(lo?3:1):lo?2:0;}
 // may a shorter run stop between word a and the next word b? Not when they look like two groups of one code: a has

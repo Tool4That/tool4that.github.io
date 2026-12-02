@@ -4,7 +4,9 @@
 // checks the codec against the kit's page-word check when ../tool4that-src-dlbackup/curriculum/build_study_map.py is
 // there (or the file named in T4T_WORD_CHECK); without it, that one check is skipped and says so. The registry beside
 // that file (progress_items.json), when present, is compared with the course model of the length proof (section 6).
-// The writer makes CY2; CY1 samples come from OLD below, a frozen copy of the CY1 writer.
+// The writer makes CY2; CY1 samples come from OLD below, a frozen copy of the CY1 writer. Section 5c reads the codec as
+// committed before Placement Check (git df9a393) from this checkout's history, and says SKIP where git or that commit is
+// absent.
 'use strict';
 const fs = require('fs'), path = require('path'), os = require('os'), cp = require('child_process');
 const ROOT = path.resolve(__dirname, '..');
@@ -62,14 +64,15 @@ const cy1Encode = OLD.encode, cy1Group = OLD.group;
   vm.runInNewContext(ENC + DEC + ';this.C=T4T_CODE;', box);
   check(typeof box.C.encode === 'function' && typeof box.C.read === 'function', 'the two parts alone define T4T_CODE with encode and read');
   vm.runInNewContext(ENC + ';this.E=T4T_CODE;', box);
-  check(['A', 'mul', 'check', 'trim', 'encode', 'group', 'rec', 'held', 'max', 'how', 'heldHow', 'collect', 'ac', 'items'].every(k => k in box.E) && !('read' in box.E),
-    'the encode part alone gives A, mul, check, trim, encode, group, rec, held, max, how, heldHow, collect, ac, and items (and no read)', Object.keys(box.E).join(', '));
+  check(['A', 'mul', 'check', 'trim', 'encode', 'group', 'rec', 'held', 'max', 'how', 'heldHow', 'collect', 'place', 'ac', 'items'].every(k => k in box.E) && !('read' in box.E) && !('placeRead' in box.E),
+    'the encode part alone gives A, mul, check, trim, encode, group, rec, held, max, how, heldHow, collect, place, ac, and items (and no read or placeRead)', Object.keys(box.E).join(', '));
+  check(typeof box.C.place === 'function' && typeof box.C.placeRead === 'function', 'the two parts together give place and placeRead');
   check(!/\blet\b|\bconst\b|=>|`/.test(ENC + DEC), 'the codec is ES5: var only, no arrow functions or template strings');
   check(!/\beval\s*\(|new\s+Function/.test(ENC + DEC), 'the codec runs no code from strings');
   const odd = src.match(/[^\t\n\r\x20-\x7e]/);
   check(/^[\t\n\r\x20-\x7e]*$/.test(src), 'design/progress-code.js holds only ASCII, so the reader\'s character classes stay written as \\u escapes',
     odd ? 'U+' + odd[0].charCodeAt(0).toString(16).toUpperCase().padStart(4, '0') + ' at character ' + odd.index : '');
-  check(Buffer.byteLength(ENC) < 6500, 'the encode part the site bar carries stays near 6,300 bytes', Buffer.byteLength(ENC) + ' bytes');
+  check(Buffer.byteLength(ENC) < 7300, 'the encode part the site bar carries stays near 7,200 bytes (6,407 before Placement Check)', Buffer.byteLength(ENC) + ' bytes');
   fs.rmSync(dir, { recursive: true, force: true });
 }
 
@@ -423,6 +426,17 @@ function pasted(name, enc, grp, rec, how) {
   check(JSON.stringify(h.how[12]) === '[37,0]' && JSON.stringify(h.how[3]) === '[]', 'collect: an entry shorter than its fields reads as not measured, and an unreadable record as none', JSON.stringify(h.how));
   const code = C.group(C.encode(c.rec, c.how)), back = C.read(code);
   check(back.kind === 'ok' && back.mastery[12].join() === '37,27,8,38' && back.mastery[40].join() === '0,40,0,5' && back.mastery[3].join() === '0,0', 'collect, encode, read: the code carries what the store holds', code);
+  // Placement Check's results ride beside the records: place and placeN, from t4t.place.<system> alone
+  const pr = (k, b, r, a, more) => JSON.stringify(Object.assign({ v: 1, k, b, r, a, n: 1, q: 0 }, more || {}));
+  check(c.place === null && c.placeN === 0, 'collect: a store without placement results gives place null and placeN 0', JSON.stringify([c.place, c.placeN]));
+  const pstore = { ['t4t.done.' + tt]: r(tt, 12, '2212'), 't4t.place.windows': pr('windows', 1, 2, [14, 25], { d: { pool: 'x', used: 900, items: [['f14q.4', 2]] } }), 't4t.place.cisco': pr('cisco', 2, 4, []),
+    't4t.place.unix': pr('windows', 0, 0, []), 't4t.place.run': JSON.stringify({ v: 1, k: 'unix' }) };
+  const p = C.collect(store(pstore));
+  check(p.placeN === 2 && JSON.stringify(p.place) === JSON.stringify(C.place(store(pstore))) && same(p.rec, { 12: '2212' }), 'collect: place equals C.place for the same store and placeN counts the valid records (a unix key holding a windows record and the attempt in progress count for nothing)', p.placeN + ' ' + (p.place || []).join(''));
+  check(JSON.stringify(C.place({ getItem: k => (Object.prototype.hasOwnProperty.call(pstore, k) ? pstore[k] : null) })) === JSON.stringify(p.place), 'place reads getItem alone');
+  const pcode = C.encode(p.rec, p.how, p.place ? { 2: p.place } : undefined), pback = C.read(pcode);
+  check(pback.kind === 'ok' && pback.skipped.length === 0 && JSON.stringify(C.placeRead(pback.sections[2])) === JSON.stringify({ windows: { b: 1, r: 2, a: [14, 25] }, unix: null, cisco: { b: 2, r: 4, a: [] } }) && pback.records[12] === '2212',
+    'collect, encode, read: the code carries the placement results, read back by placeRead, with skipped empty', C.group(pcode));
 }
 
 // 5. Structure: valid check characters over a broken bit layout still read as damaged
@@ -472,10 +486,12 @@ const gam = v => { const s = v.toString(2); return Array(s.length - 1).fill(0).c
   check(C.read(fromBits(frame([[1, it.concat([0])]]))).kind === 'damaged' && C.read(fromBits(frame([[1, it.slice(0, -1)]]))).kind === 'damaged', 'CY2: an items section one bit longer or shorter than the writer makes is damaged');
   const flip = it.slice(); flip[flip.length - 1] ^= 1;
   check(C.read(fromBits(frame([[1, flip]]))).kind !== 'ok' || got(C.read(fromBits(frame([[1, flip]])))) !== got(C.read(fromBits(frame([[1, it]])))), 'CY2: a changed last bit never reads as the same data');
-  const r2 = C.read(fromBits(frame([[1, it], [2, [1, 0, 1, 1, 0, 1]]])));
-  check(r2.kind === 'ok' && JSON.stringify(r2.sections[2]) === '[1,0,1,1,0,1]' && r2.skipped.join() === '2' && r2.records[3] === '2120012', 'CY2: a section with another tag is skipped and handed back, and the items still read');
+  const r2 = C.read(fromBits(frame([[1, it], [3, [1, 0, 1, 1, 0, 1]]])));
+  check(r2.kind === 'ok' && JSON.stringify(r2.sections[3]) === '[1,0,1,1,0,1]' && r2.skipped.join() === '3' && r2.records[3] === '2120012', 'CY2: a section with a tag this reader does not know (3) is skipped and handed back, and the items still read');
+  const r2p = C.read(fromBits(frame([[1, it], [2, [1, 0, 1, 1, 0, 1]], [3, [1]]])));
+  check(r2p.kind === 'ok' && JSON.stringify(r2p.sections[2]) === '[1,0,1,1,0,1]' && r2p.skipped.join() === '3' && r2p.records[3] === '2120012', 'CY2: tag 2 is a tag this reader knows: its bits come back in sections[2], it stays out of skipped (even when placeRead cannot take them), and tag 3 beside it is still listed');
   const viaEncode = C.read(C.encode({ 3: '2120012' }, { 3: [72, 5, 1, 0, 0, 3, 40] }, { 2: [1, 0, 1, 1, 0, 1], 9: [] }));
-  check(viaEncode.kind === 'ok' && viaEncode.skipped.join() === '2,9' && viaEncode.sections[9].length === 0 && viaEncode.sections[2].join('') === '101101', 'CY2: encode() carries extra sections by tag, an empty one included');
+  check(viaEncode.kind === 'ok' && viaEncode.skipped.join() === '9' && viaEncode.sections[9].length === 0 && viaEncode.sections[2].join('') === '101101', 'CY2: encode() carries extra sections by tag, an empty one included');
   const notTag = C.read(C.encode({ 3: '2' }, {}, { 1: [1, 1], 0: [1], 64: [1], x: [1] }));
   check(notTag.kind === 'ok' && notTag.skipped.length === 0 && notTag.records[3] === '2', 'CY2: encode() leaves out extra sections outside tags 2 to 63');
   check(C.read(fromBits(frame([[2, [1, 1]]]))).kind === 'ok' && got(C.read(fromBits(frame([[2, [1, 1]]])))) === '[]', 'CY2: a code with only another section reads, with no records');
@@ -526,6 +542,139 @@ const gam = v => { const s = v.toString(2); return Array(s.length - 1).fill(0).c
   C.items = walk0;
   const ms2 = Date.now() - t;
   check(ms2 < 1000 && kinds.damaged === 400 && walks === 0, 'CY2: read 400 more times as the class view joins a line at a time below it, it stays damaged, takes under a second in all, and never decodes the run that failed again', ms2 + ' ms, ' + JSON.stringify(kinds) + ', ' + walks + ' stream walks');
+}
+
+// 5b. Tag 2, Placement Check's results: place (the writer) and placeRead (the reader)
+const PK = ['windows', 'unix', 'cisco'];
+const pStore = o => ({ getItem: k => (Object.prototype.hasOwnProperty.call(o, k) ? o[k] : null) });
+const pRec = (k, b, r, a) => JSON.stringify({ v: 1, k, b, r, a, n: 1, q: 0 });
+// a plain second writer, from the layout in the header comment: what place() must give for entries e ({b, r, a} or null)
+const pBits = E => {
+  const b = [0, 0], put = (v, w) => { for (let k = w - 1; k >= 0; k--) b.push((v >> k) & 1); };
+  for (const e of E) { if (!e) { b.push(0); continue; } b.push(1); put(e.b, 2); put(e.a.length, 3); for (const x of e.a) put(x, 7); }
+  for (const e of E) if (e) put(e.r, 3);
+  return E.some(e => e) ? b : null;
+};
+const pFrame = secs => { let b = gam(secs.length + 1), p = 0; for (const [tag, bits] of secs) { b = b.concat(gam(tag - p), gam(bits.length + 1), bits); p = tag; } return b; };
+const pCode = b => { b = b.slice(); while (b.length % 5) b.push(0); let o = ''; for (let i = 0; i < b.length; i += 5) o += C.A[b[i] * 16 + b[i + 1] * 8 + b[i + 2] * 4 + b[i + 3] * 2 + b[i + 4]]; return 'CY2-' + o + C.check('2' + o) + C.check('2' + o, 29); };
+{
+  // every combination: each system not taken, or taken with every strength, every reach, and zero to four areas
+  // (ids 0, 50, and 127 among them)
+  const AREAS = [[], [0], [127], [50, 0], [0, 50, 127], [127, 50, 0, 1], [3, 99, 64, 127]];
+  const one = [null];
+  for (let b = 0; b <= 2; b++) for (let r = 0; r <= 4; r++) for (const a of AREAS) one.push({ b, r, a });
+  const texts = PK.map(k => one.map(e => (e ? pRec(k, e.b, e.r, e.a) : null)));
+  let n = 0, bad = 0, top = 0, nulls = 0, first = '';
+  for (let i = 0; i < one.length; i++) for (let j = 0; j < one.length; j++) for (let k = 0; k < one.length; k++) {
+    const st = {}, E = [one[i], one[j], one[k]], ix = [i, j, k];
+    for (let s = 0; s < 3; s++) if (E[s]) st['t4t.place.' + PK[s]] = texts[s][ix[s]];
+    const bits = C.place(pStore(st)), want = pBits(E);
+    n++;
+    if (!want) { if (bits !== null) bad++; nulls++; continue; }
+    top = Math.max(top, bits ? bits.length : 0);
+    const back = bits && C.placeRead(bits);
+    const ok = bits && bits.join('') === want.join('') && back && PK.every((s, x) => JSON.stringify(back[s]) === JSON.stringify(E[x]));
+    if (!ok) { bad++; if (!first) first = JSON.stringify(E); }
+  }
+  check(bad === 0 && nulls === 1, 'place and placeRead there and back for every combination of taken systems, strengths, reaches, and zero to four areas (' + n + ' stores), each bit as the layout says; no result gives null', bad + ' differ ' + first);
+  check(top === 113, 'the writer\'s largest placement section is 113 bits (format, three full entries of four areas, three reaches)', top + ' bits');
+  // five area ids in a record write four; ids out of range, repeated, or not whole numbers are passed over
+  const five = C.placeRead(C.place(pStore({ 't4t.place.unix': pRec('unix', 2, 3, [9, 8, 7, 6, 5]) })));
+  check(JSON.stringify(five) === JSON.stringify({ windows: null, unix: { b: 2, r: 3, a: [9, 8, 7, 6] }, cisco: null }), 'five area ids in a record write the first four', JSON.stringify(five));
+  const odd = C.placeRead(C.place(pStore({ 't4t.place.unix': pRec('unix', 1, 1, [128, -1, 2.5, '7', null, 7, 7, NaN, 1e9, 4]) })));
+  check(JSON.stringify(odd && odd.unix) === '{"b":1,"r":1,"a":[7,4]}', 'area ids outside 0 to 127, repeated, or not whole numbers are left out of the section', JSON.stringify(odd));
+  // an invalid record is left out: each rule of a valid record broken once
+  const badRecs = [['not JSON', '{x'], ['v 2', JSON.stringify({ v: 2, k: 'cisco', b: 1, r: 1, a: [] })], ['k of another system', pRec('unix', 1, 1, [])],
+    ['b 3', pRec('cisco', 3, 1, [])], ['b "1"', pRec('cisco', '1', 1, [])], ['b 1.5', pRec('cisco', 1.5, 1, [])], ['r 5', pRec('cisco', 1, 5, [])], ['r -1', pRec('cisco', 1, -1, [])],
+    ['r 2.5', pRec('cisco', 1, 2.5, [])], ['a not a list', pRec('cisco', 1, 1, { 0: 3 })], ['a missing', JSON.stringify({ v: 1, k: 'cisco', b: 1, r: 1 })], ['null', 'null'], ['a number', '5']];
+  const leftOut = badRecs.filter(([, raw]) => { const c = C.collect(Object.assign(pStore({ 't4t.place.cisco': raw }), { length: 0, key: () => null })); return c.place !== null || c.placeN !== 0 || C.place(pStore({ 't4t.place.cisco': raw })) !== null; });
+  check(leftOut.length === 0, 'an invalid record is left out (' + badRecs.map(x => x[0]).join(', ') + ')', leftOut.map(x => x[0]).join(', '));
+  const throwing = { getItem: () => { throw new Error('off'); } };
+  check(C.place(throwing) === null, 'a store whose getItem throws gives no placement section');
+  // the reader refuses what a writer of format 0 never makes, and passes over bits after the last reach
+  const full = C.place(pStore({ 't4t.place.windows': pRec('windows', 2, 4, [1, 2, 3, 4]), 't4t.place.unix': pRec('unix', 0, 0, []), 't4t.place.cisco': pRec('cisco', 1, 2, [127]) }));
+  const fullE = { windows: { b: 2, r: 4, a: [1, 2, 3, 4] }, unix: { b: 0, r: 0, a: [] }, cisco: { b: 1, r: 2, a: [127] } };
+  check(JSON.stringify(C.placeRead(full)) === JSON.stringify(fullE), 'placeRead reads a section with all three systems (control)');
+  let cut = 0;
+  for (let L = 0; L < full.length; L++) if (C.placeRead(full.slice(0, L)) !== null) cut++;
+  check(cut === 0, 'a section cut short by any number of bits reads as null (one bit short among them)', cut + ' of ' + full.length + ' read');
+  const fmt1 = full.slice(); fmt1[1] = 1; const fmt2 = full.slice(); fmt2[0] = 1;
+  check(C.placeRead(fmt1) === null && C.placeRead(fmt2) === null, 'a format of 1 or 2 reads as null');
+  const s3 = full.slice(); s3[3] = 1; s3[4] = 1;          // windows strength: bits 3 and 4
+  check(C.placeRead(s3) === null, 'a strength of 3 reads as null');
+  const n6 = pBits([{ b: 1, r: 1, a: [] }, null, null]); n6.splice(5, 3, 1, 1, 0); const n7 = pBits([{ b: 1, r: 1, a: [] }, null, null]); n7.splice(5, 3, 1, 1, 1);
+  check(C.placeRead(n6.concat(Array(49).fill(0))) === null && C.placeRead(n7.concat(Array(56).fill(0))) === null, 'an area count of 6 or 7 reads as null, whatever follows');
+  // format 0; windows taken, strength 1, five areas (5 to 9); unix and cisco still to take; windows reach 3
+  const n5 = [0, 0, 1, 0, 1, 1, 0, 1].concat(...[5, 6, 7, 8, 9].map(x => x.toString(2).padStart(7, '0').split('').map(Number)), [0], [0], [0, 1, 1]);
+  check(JSON.stringify(C.placeRead(n5)) === JSON.stringify({ windows: { b: 1, r: 3, a: [5, 6, 7, 8, 9] }, unix: null, cisco: null }), 'a reader takes five areas (a later writer may carry them)', JSON.stringify(C.placeRead(n5)));
+  const r5 = pBits([{ b: 1, r: 4, a: [] }, null, null]); r5[r5.length - 3] = 1; r5[r5.length - 1] = 1;   // reach 5
+  check(C.placeRead(r5) === null, 'a reach above 4 reads as null');
+  check(JSON.stringify(C.placeRead(full.concat([1, 0, 1, 1, 0, 1, 1, 1]))) === JSON.stringify(fullE), 'bits after the last reach are passed over');
+  check(C.placeRead([]) === null && C.placeRead(null) === null && C.placeRead(undefined) === null && JSON.stringify(C.placeRead([0, 0, 0, 0, 0])) === '{"windows":null,"unix":null,"cisco":null}',
+    'no bits, or none given, read as null; a format-0 section with no system taken reads as three still to take');
+  // in a code: tag 2 alone, tag 2 beside the items, and tag 2 beside a tag this reader does not know
+  const alone = C.read(C.group(C.encode({}, {}, { 2: full })));
+  check(alone.kind === 'ok' && got(alone) === '[]' && alone.skipped.length === 0 && JSON.stringify(C.placeRead(alone.sections[2])) === JSON.stringify(fullE), 'a code may hold tag 2 alone: it reads with no records, skipped empty, and the results', C.group(C.encode({}, {}, { 2: full })));
+  const both = C.read(C.encode({ 1: '2210012' }, { 1: [37] }, { 2: full, 3: [1, 0] }));
+  check(both.kind === 'ok' && both.records[1] === '2210012' && both.skipped.join() === '3' && JSON.stringify(C.placeRead(both.sections[2])) === JSON.stringify(fullE), 'a code with items, tag 2, and tag 3: tag 3 is listed in skipped, tag 2 is not');
+  // damage to the section: every single changed character, every swap of two neighbors, every dropped or added
+  // character of codes that carry it is refused, or reads to the same records, mastery, and results
+  let tries = 0, refused = 0, same0 = 0, differs = 0;
+  const rr = makeRnd(77), view = r => r.kind === 'ok' ? JSON.stringify([got(r), C.placeRead(r.sections[2]), r.skipped]) : r.kind;
+  for (let s = 0; s < 24; s++) {
+    const E = PK.map(() => (rr() < 0.25 ? null : { b: Math.floor(rr() * 3), r: Math.floor(rr() * 5), a: Array.from({ length: Math.floor(rr() * 5) }, (_, x) => (x * 37 + Math.floor(rr() * 30)) % 128).filter((x, i, a) => a.indexOf(x) === i) }));
+    const st = {}; PK.forEach((k, x) => { if (E[x]) st['t4t.place.' + k] = pRec(k, E[x].b, E[x].r, E[x].a); });
+    const bits = C.place(pStore(st)); if (!bits) continue;
+    const rec = s % 2 ? { 4: states(30, 'mix') } : {}, code = C.encode(rec, {}, { 2: bits }), want = view(C.read(code));
+    const variants = [];
+    for (let i = 4; i < code.length; i++) {
+      for (const ch of C.A) if (ch !== code[i]) variants.push(code.slice(0, i) + ch + code.slice(i + 1));
+      if (i + 1 < code.length && code[i] !== code[i + 1]) variants.push(code.slice(0, i) + code[i + 1] + code[i] + code.slice(i + 2));
+      variants.push(code.slice(0, i) + code.slice(i + 1));
+      variants.push(code.slice(0, i) + C.A[Math.floor(rr() * 32)] + code.slice(i));
+    }
+    for (const v of variants) { tries++; const r = C.read(v); if (r.kind !== 'ok') refused++; else if (view(r) === want) same0++; else differs++; }
+  }
+  check(differs === 0, 'damage to a code that carries placement results (every changed character, swap of neighbors, dropped character, and an added one at each place) is refused or reads the same', tries + ' damaged codes: ' + refused + ' refused, ' + same0 + ' read the same, ' + differs + ' read otherwise');
+  // bits changed behind valid check characters (what no typing makes): the reader takes the section or gives null,
+  // and never fails or reads past it
+  let flips = 0, odd2 = 0;
+  for (let i = 0; i < full.length; i++) { const f = full.slice(); f[i] ^= 1; const r = C.read(pCode(pFrame([[2, f]]))); flips++; if (r.kind !== 'ok' || r.skipped.length) odd2++; else { const x = C.placeRead(r.sections[2]); if (x !== null && !PK.every(k => x[k] === null || (x[k].b <= 2 && x[k].r <= 4 && x[k].a.length <= 5 && x[k].a.every(v => v >= 0 && v <= 127)))) odd2++; } }
+  check(odd2 === 0, 'every bit of a full section flipped behind valid check characters still frames: placeRead gives null or results in range', flips + ' flips, ' + odd2 + ' otherwise');
+}
+
+// 5c. The codec as committed before Placement Check (git df9a393, Phase 6): every code it writes reads the same with
+// this reader, this writer gives its codes byte for byte when no placement result is stored, and its reader takes a
+// code with placement results as it takes any section it does not know (ok, the records and mastery as written, the
+// bits in sections[2], and 2 listed in skipped, so its My Cyber progress says the code also carries a part that page
+// learns about in a later update)
+{
+  const g = cp.spawnSync('git', ['-C', ROOT, 'show', 'df9a393:design/progress-code.js'], { encoding: 'utf8', maxBuffer: 1 << 24 });
+  if (g.status !== 0 || !g.stdout) console.log('SKIP  the codec as committed at df9a393 is not in this checkout\'s history (' + ((g.stderr || '') + (g.error ? g.error.message : '')).trim().split('\n')[0] + ')');
+  else {
+    const box = {}; require('vm').runInNewContext(g.stdout + ';this.O=T4T_CODE;', box); const O = box.O;
+    const view = (r, drop2) => r.kind !== 'ok' ? r.kind : JSON.stringify({ v: r.version, rec: r.records, m: r.mastery || null, c: r.coarse, d: r.detail, s: r.sections || null, k: r.skipped ? r.skipped.filter(t => !(drop2 && t === 2)) : null });
+    const rc = makeRnd(1129); let n = 0, diff = 0, enc = 0, cy1 = 0;
+    const edge = [{ rec: {}, how: {} }, { rec: { 1: '2' }, how: { 1: [72] } }, { rec: { 63: '1' }, how: { 63: [12] } }, { rec: { 1: '2'.repeat(4095) }, how: { 1: Array(4095).fill(37) } },
+      { rec: { 1: '12', 63: '21' }, how: { 1: [5, 40], 63: [72, 12] } }, { rec: { 4: '221' }, how: { 4: [99, -1, 13] } }];
+    const sets = edge.concat(Array.from({ length: 600 }, randomSet), Array.from({ length: 30 }, sample));
+    for (let i = 0; i < sets.length; i++) {
+      const s = sets[i], extra = i % 3 === 1 ? { 2: Array.from({ length: 1 + Math.floor(rc() * 140) }, () => (rc() < 0.5 ? 1 : 0)) } : i % 3 === 2 ? { 9: [1, 0, 1] } : undefined;
+      const code = O.encode(s.rec, s.how, extra);
+      for (const text of [code, O.group(code)]) { n++; if (view(C.read(text), true) !== view(O.read(text), true)) diff++; }
+      if (!extra && C.encode(s.rec, s.how) !== code) enc++;
+      const one = cy1Encode(s.rec); n++; if (view(C.read(one)) !== view(O.read(one))) cy1++;
+    }
+    check(diff === 0 && cy1 === 0, 'every CY1 and CY2 code the committed codec writes (' + n + ', grouped and not, some with a tag 2 or tag 9 section) reads to identical records, mastery, detail, and sections with this reader (tag 2 alone leaves skipped)', diff + ' CY2 and ' + cy1 + ' CY1 differ');
+    check(enc === 0, 'with no placement result stored, this writer gives the committed writer\'s codes byte for byte', enc + ' differ');
+    const st = { 't4t.done.defense-ladder': JSON.stringify({ v: 1, g: 1, k: 'defense-ladder', s: '2210012' }), 't4t.place.windows': pRec('windows', 1, 2, [14, 25]), 't4t.place.cisco': pRec('cisco', 2, 4, [3]) };
+    const store = Object.assign(pStore(st), { length: Object.keys(st).length, key: i => Object.keys(st)[i] });
+    const c = C.collect(store), code = C.group(C.encode(c.rec, c.how, { 2: c.place })), old = O.read(code), now = C.read(code);
+    check(old.kind === 'ok' && old.records[1] === '2210012' && old.skipped.join() === '2' && old.sections[2].join('') === c.place.join('') && now.skipped.length === 0 && JSON.stringify(now.records) === JSON.stringify(old.records),
+      'the committed reader takes a code with placement results as one with a section it does not know: ok, the same records, the bits in sections[2], and 2 in skipped', code);
+    const oc = O.collect(store);
+    check(O.group(O.encode(oc.rec, oc.how)) === C.group(C.encode(c.rec, c.how)), 'the committed bar\'s code for a store with placement results equals this writer\'s code without them (the results stay home until the bar updates)');
+  }
 }
 
 // 6. Lengths
@@ -779,8 +928,12 @@ const countsWith = extra => { const o = {}; for (const g in SEG) o[g] = SEG[g] +
   check(top <= 740, 'CY1: the longest code at today\'s counts stays near 710 characters (the frozen writer)', top + ' characters');
   // CY2: a fully finished course stays under 2,000 characters as copied
   const ALLOW = 160, COURSE = course(0), FULL = course(ALLOW);
-  const PLACE = 2 + 3 * (1 + 2 + 3 + 5 * 7);            // the placement section: format, then three entries of taken, strength, areas, and five area ids
-  check(PLACE === 125, 'the placement section is 125 bits at its largest');
+  // the reserve the proof carries for tag 2: format, then three entries of taken, strength, areas, and five area ids
+  // (Phase 4's sizing). Placement Check's writer needs 113 bits at most (four areas, then three reaches), inside it
+  const PLACE = 2 + 3 * (1 + 2 + 3 + 5 * 7);
+  check(PLACE === 125, 'the length proof reserves 125 bits for the placement section');
+  const FULLP = C.place(pStore({ 't4t.place.windows': pRec('windows', 2, 4, [127, 126, 125, 124]), 't4t.place.unix': pRec('unix', 2, 4, [1, 2, 3, 4]), 't4t.place.cisco': pRec('cisco', 2, 4, [5, 6, 7, 8]) }));
+  check(FULLP.length === 2 + 3 * (1 + 2 + 3 + 4 * 7) + 3 * 3 && FULLP.length === 113 && FULLP.length <= PLACE, 'the writer\'s largest placement section, 113 bits, sits inside the 125-bit reserve, so the proof below stands as it is', FULLP.length + ' bits');
   // the course model against the registry, when the kit is on this computer
   const reg = path.join(path.dirname(KIT), 'progress_items.json');
   if (fs.existsSync(reg)) {
@@ -799,13 +952,13 @@ const countsWith = extra => { const o = {}; for (const g in SEG) o[g] = SEG[g] +
     for (let k = 0; k < N; k++) {
       const L = finished(FULL, PROFILES[name], r), extra = { 2: Array(PLACE).fill(1) };
       const code = C.encode(L.rec, L.how, extra), len = C.group(code).length, back = C.read(code);
-      if (back.kind !== 'ok' || got(back) !== norm(L.rec, L.how, back.detail) || back.skipped.join() !== '2') unread++;
+      if (back.kind !== 'ok' || got(back) !== norm(L.rec, L.how, back.detail) || back.skipped.length || back.sections[2].join('') !== extra[2].join('')) unread++;
       sum += len; top2 = Math.max(top2, len); if (back.coarse) coarse++;
     }
     table.push([name, Math.floor(sum / N + 0.5), top2, coarse]);
   }
   for (const [name, mean, t, coarse] of table) console.log('INFO  finished course, ' + name + ': mean ' + mean + ', longest ' + t + ' characters as copied' + (coarse ? '; time in two steps in ' + coarse + ' of ' + N : ''));
-  check(unread === 0, 'every finished-course sample reads back to its data at the detail level it was written with, its placement section skipped and handed back', unread + ' differ');
+  check(unread === 0, 'every finished-course sample reads back to its data at the detail level it was written with, its 125-bit section handed back in sections[2]', unread + ' differ');
   check(table.every(x => x[2] < 2000), 'a fully finished course (1,881 slots: the 1,721 before Phase 6 and 160 more, with the largest placement section) stays under 2,000 characters as copied, for every profile, the uniform one included', table.map(x => x[0] + ' ' + x[2]).join('; '));
   check(table.filter(x => ['steady', 'average', 'half measured', 'unmeasured', 'perfect'].includes(x[0])).every(x => x[3] === 0), 'the steady, average, half measured, unmeasured, and perfect profiles keep time in three steps');
   check(table.filter(x => ['erratic', 'uniform'].includes(x[0])).every(x => x[3] === N), 'the erratic and uniform profiles carry time in two steps, which keeps them under the limit');
@@ -841,6 +994,22 @@ const countsWith = extra => { const o = {}; for (const g in SEG) o[g] = SEG[g] +
   let over = 0, seen = 0;
   for (const extra of [0, 62, ALLOW]) for (const L of adv[extra + 'any'].codes.concat(adv[extra].codes)) { seen++; if (lengthAt(L.rec, L.how, 4, PLACE) > pr[extra].copied) over++; }
   check(over === 0, 'proof: every adversary code built at level 4 measures at or under the bound', seen + ' codes, ' + over + ' over');
+  // the worst case with Placement Check's largest real section (113 bits): the proof's bound, and the writer's longest
+  // adversary code carrying that section, at 1,783 slots (today) and 1,881 (the allowance)
+  const worst = {};
+  for (const [extra, slots] of [[62, '1,783'], [ALLOW, '1,881']]) {
+    const b = proof(countsWith(extra), FULLP.length);
+    let top = 0, bad = 0;
+    for (const L of adv[extra + 'any'].codes.concat(adv[extra].codes)) {
+      const code = C.encode(L.rec, L.how, { 2: FULLP }), r = C.read(code);
+      if (r.kind !== 'ok' || got(r) !== norm(L.rec, L.how, r.detail) || r.skipped.length || JSON.stringify(C.placeRead(r.sections[2])) !== JSON.stringify(C.placeRead(FULLP))) bad++;
+      top = Math.max(top, C.group(code).length);
+    }
+    worst[extra] = { b: b.copied, top, bad };
+    console.log('INFO  with the largest placement section (113 bits), ' + slots + ' slots: the proof bounds detail level 4 at ' + b.copied + ' characters as copied (' + pr[extra].copied + ' with the 125-bit reserve); the writer\'s longest adversary code is ' + top + ' characters');
+  }
+  check([62, ALLOW].every(x => worst[x].b <= pr[x].copied && worst[x].b < 2000 && worst[x].top < 2000 && !worst[x].bad), 'with a full 113-bit placement section, every record at 1,783 and 1,881 slots stays under 2,000 characters as copied (the proof\'s bound and the adversary\'s longest), and each adversary code reads back with its results',
+    [62, ALLOW].map(x => 'bound ' + worst[x].b + ', longest ' + worst[x].top + (worst[x].bad ? ', ' + worst[x].bad + ' differ' : '')).join('; '));
   if (process.argv.includes('--table')) { console.log('\n| Learner | Mean | Longest | Time steps |\n| --- | --- | --- | --- |'); for (const [name, mean, t, coarse] of table) console.log('| ' + name + ' | ' + mean + ' | ' + t + ' | ' + (coarse === 0 ? 'three' : coarse === N ? 'two' : 'two in ' + coarse + ' of ' + N) + ' |'); }
 }
 
