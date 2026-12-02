@@ -409,7 +409,7 @@ footer.foot{margin-top:1.6rem;padding-top:.8rem;border-top:1px solid var(--rule)
         <p class="note cv-how">Export roster saves the names and codes as a text file on this computer; Load roster opens it again, and also reads learners’ progress files, each named for its learner. While a class shows, printing gives the class view alone; a wide table asks for landscape paper.</p>
         <div id="cv-grid"></div>
         <h3 id="h-cv-table">Learners</h3>
-        <p class="note" id="cv-key"><span id="cv-count"></span> <span class="cv-ok" aria-hidden="true">✓</span> right, <span class="cv-re" aria-hidden="true">↻</span> to retry, and <span class="cv-un" aria-hidden="true">○</span> untouched. Mastery is the mean rating, out of 100, of a learner’s right, measured items, with their count in brackets.<span class="cv-plk" hidden> Placement shows the grade each system’s solid work reaches: Fr, So, Jr, or Sr; →Fr means the Freshman units come next, and – means that check is still to take. Open a learner’s code under Open a code for strength, focus units, and a Cyber PUG position.</span><span class="cv-how"> Press a column heading to sort by it: once for the most first, twice for the least first, and a third time for roster order.</span><span id="cv-coarse" hidden> An asterisk marks a code that carries less detail to stay short, so its mean can read higher than its owner’s own page.</span><span class="cv-ppr"> A dash reads not measured.</span></p>
+        <p class="note" id="cv-key"><span id="cv-count"></span> <span class="cv-ok" aria-hidden="true">✓</span> right, <span class="cv-re" aria-hidden="true">↻</span> to retry, and <span class="cv-un" aria-hidden="true">○</span> untouched. Mastery is the mean rating, out of 100, of a learner’s right, measured items, with their count in brackets.<span class="cv-plk" hidden> Placement shows the grade each system’s solid work reaches: Fr, So, Jr, or Sr; →Fr means the Freshman units come next, and – means that check is still to take. Open a learner’s code under Open a code for strength, focus units, and a Cyber PUG position.</span><span class="cv-how"> Press a column heading to sort by it: once for the most first, twice for the least first, and a third time for roster order.</span><span id="cv-coarse" hidden> An asterisk marks a code that carries less detail to stay short, so its mean can read higher than its owner’s own page.</span><span class="cv-ppr"> In Mastery, a dash reads not measured.</span></p>
         <div class="cv-scroll" id="cv-scroll" role="region" aria-labelledby="h-cv-table" tabindex="0"></div>
         <p class="note" id="cv-sorted" role="status"></p>
         <div id="cv-foot"></div>
@@ -950,8 +950,10 @@ function pcSay(s, PUG, NAMES) {
         for (i = 0; i < s.slots.length; i++) {
           r = s.slots[i];
           if (retired(r) || at(d, i) !== '1') continue;
-          if (!has.call(by, r[3])) { by[r[3]] = []; order.push(r[3]); }
-          by[r[3]].push(r);
+          /* a Capstone task sits under the unit that teaches it (its u tag), as the Capstone map links it */
+          var gk = s.type === 'dl' && r[4] && r[4].u && r[4].bloom && s.grp[r[4].u] ? r[4].u : r[3];
+          if (!has.call(by, gk)) { by[gk] = []; order.push(gk); }
+          by[gk].push(r);
         }
         if (!order.length) return;
         if (s.type === 'dl') {
@@ -1298,6 +1300,10 @@ function pcSay(s, PUG, NAMES) {
     function plMove(pl) {
       var t = pl.come.length ? 'Placement: ' + plNames(pl.come) + (pl.come.length === 1 ? ' comes' : ' come') + ' along.' : '';
       if (pl.keep.length) t += (t ? ' This browser keeps its own ' : 'Placement: this browser keeps its own ') + plNames(pl.keep) + (pl.keep.length === 1 ? ' result.' : ' results.');
+      /* where the two readings differ, name both, and the way to take the code's */
+      var differ = pl.keep.filter(function (k) { var h = plRec(k), c = LOOKED_PL && LOOKED_PL[k]; return h && c && (h.b !== c.b || h.r !== c.r); });
+      differ.forEach(function (k) { var h = plRec(k), c = LOOKED_PL[k]; t += ' ' + PL_NAMES[k] + ' here: ' + plWords(h).replace(/\.$/, '') + '; this code: ' + plWords(c); });
+      if (differ.length) t += ' To take the code’s, clear your placement results in Placement Check, then add again.';
       return t;
     }
     /* the slots whose step values an Add would write into t4t.mastery.held for a tool this page learns about later:
