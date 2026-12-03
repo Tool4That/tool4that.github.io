@@ -4,16 +4,16 @@
 
 Free, single-file tools that run in your browser: no sign-ups, no tracking, nothing uploaded.
 
-Live at https://freeapp4that.store/ (primary) and https://tool4that.github.io/ (backup copy). The home page is a category chooser; each category has its own page (`/finance/`, `/cyber/`, `/imagination-land/`), each series has its own page (`/net-drills/`, `/lockdown-drills/`, `/lockdown-range/`), and `/all/` lists everything. The Cybersecurity page is split into two in-page sections: **Learning** (concepts) and **Practice** (hands-on drills and hardening labs). **Imagination Land** collects creative side projects until there are enough of a kind for a category of their own.
+Live at https://freeapp4that.store/ (primary) and https://tool4that.github.io/ (backup copy). The home page is a category chooser; each category has its own page (`/finance/`, `/cyber/`, `/imagination-land/`), each series has its own page (`/net-drills/`, `/lockdown-drills/`, `/lockdown-range/`), and `/all/` lists everything. The Cybersecurity page shows five tabs, each with its own link (`/cyber/#my-stats` and so on): **My Stats** (Baseline and Record), **Learning** (the course and the two Codexes), **Drills** (Lockdown Drills and Net Drills), **Ranges** (the hardening labs), and **Team** (Cyber PUG); without script every tab's section shows in one page. **Imagination Land** collects creative side projects until there are enough of a kind for a category of their own.
 
 | Tool | What it does |
 |---|---|
 | [Maxed & Matched TSP Calculator](https://freeapp4that.store/maxed-and-matched/) | Your exact myPay TSP percentages from your LES. Max out without losing the BRS match. |
 | [PFAT — Personal Finance Advisor Tool](https://freeapp4that.store/spend-lens/) | Add, paste, or import CSV/PDF statements; money-in, money-out HUD, paycheck plan, 30-day look ahead, plain-language checkup. |
 | [Defense Ladder](https://freeapp4that.store/defense-ladder/) | Cybersecurity &rsaquo; Learning: a four-grade cybersecurity ladder (Freshman to Senior) built on Bloom's taxonomy and aligned with the NICE Framework and CIS Controls, from concepts to quizzes, drills, an end-of-grade Capstone, and a hardening checklist you build yourself. |
-| [Study Map](https://freeapp4that.store/study-map/) | Cybersecurity &rsaquo; Learning: every concept in the course in one place. Search as you type or browse by topic, track, grade, network layer, or app; see the Defense Ladder unit that teaches each concept, the drills and labs that practice it, and the commands on each system; rate what you know to get your own path. Printable. |
-| [My Cyber progress](https://freeapp4that.store/my-cyber-progress/) | Cybersecurity &rsaquo; Learning: your results from every Cyber tool and the progress code that carries them, with a mastery rating for each measured item, and a progress file to download. A teacher can look at one code, or paste a class's codes into the class view for one sortable table and the items the most learners have to retry; the roster stays in memory and in the file the teacher saves. A progress grid shows each learner's share right, items to retry, and mean mastery in Defense Ladder, the Drills, and Lockdown Range, by system, with the weakest items one click away, and Placement Check results show beside them. |
-| [Placement Check](https://freeapp4that.store/placement-check/) | Cybersecurity &rsaquo; Learning: a timed check each for Windows, Unix-like systems, and Cisco, with a result that names strength, reach, where to invest next, and a Cyber PUG position to try. |
+| [Concept Codex](https://freeapp4that.store/concept-codex/) | Cybersecurity &rsaquo; Learning: every concept in the course in one place. Search as you type or browse by topic, track, grade, network layer, or app; see the Defense Ladder unit that teaches each concept, the drills and labs that practice it, and the commands on each system; rate what you know to get your own path. Printable. |
+| [Record](https://freeapp4that.store/record/) | Cybersecurity &rsaquo; My Stats: your results from every Cyber tool and the progress code that carries them, with a mastery rating for each measured item, and a progress file to download. A teacher can look at one code, or paste a class's codes into the class view for one sortable table and the items the most learners have to retry; the roster stays in memory and in the file the teacher saves. A progress grid shows each learner's share right, items to retry, and mean mastery in Defense Ladder, the Drills, and Lockdown Range, by system, with the weakest items one click away, and Baseline results show beside them. |
+| [Baseline](https://freeapp4that.store/baseline/) | Cybersecurity &rsaquo; My Stats: a timed check each for Windows, Unix-like systems, and Cisco, with a result that names strength, reach, where to invest next, and a Cyber PUG position to try. |
 | [Subnet Sprint](https://freeapp4that.store/net-drills/subnet-sprint/) | Net Drills: subnet sandbox; network, broadcast, and host ranges; VLSM planning; IPv6. |
 | [IOS CLI Lab](https://freeapp4that.store/net-drills/ios-cli-lab/) | Net Drills: configure a simulated router and switch, then prove it from two PCs. |
 | [Config Audit](https://freeapp4that.store/net-drills/config-audit/) | Net Drills: find risky config lines, choose fixes, name what's missing. |
@@ -30,7 +30,7 @@ Live at https://freeapp4that.store/ (primary) and https://tool4that.github.io/ (
 
 Defense Ladder, Net Drills, Lockdown Drills, and Lockdown Range are unofficial, general cybersecurity study and practice, not affiliated with or endorsed by Microsoft, Canonical, Linux Mint, the FreeBSD Project, or Cisco. They teach defensive skills only. Lockdown Range machines are simulations that run entirely in the page. Try hardening commands on a practice VM, not a computer you depend on.
 
-**Color key for the Cybersecurity pages:** each system keeps one color on every page: blue for Windows, purple for Unix-like systems (Linux and FreeBSD), and orange for Cisco. A three-color band marks a tool that covers every system. Every color comes with the system's name on a chip or a letter mark, so the pages read the same with or without color. The palette lives in one place, `SYS_PALETTE` in `prepare_tool.py`, and each cybersecurity tool names its system in `tools.json`, and in its manifest where it has one (`"system"`: `windows`, `unix`, `cisco`, `all`, or `none`; Defense Ladder and Cyber PUG have no manifest). The two files keep one value: `add_tools.py` and `build_hub.py` stop when they differ, and `build_hub.py` also stops while the Study Map, My Cyber progress, or a tool's own chip names are out of step with them.
+**Color key for the Cybersecurity pages:** each system keeps one color on every page: blue for Windows, purple for Unix-like systems (Linux and FreeBSD), and orange for Cisco. A three-color band marks a tool that covers every system. Every color comes with the system's name on a chip or a letter mark, so the pages read the same with or without color. The palette lives in one place, `SYS_PALETTE` in `prepare_tool.py`, and each cybersecurity tool names its system in `tools.json`, and in its manifest where it has one (`"system"`: `windows`, `unix`, `cisco`, `all`, or `none`; Defense Ladder and Cyber PUG have no manifest). The two files keep one value: `add_tools.py` and `build_hub.py` stop when they differ, and `build_hub.py` also stops while the Concept Codex, Record, or a tool's own chip names are out of step with them.
 
 ## Add or update tools
 
@@ -45,7 +45,7 @@ Defense Ladder, Net Drills, Lockdown Drills, and Lockdown Range are unofficial, 
    - `--dry-run`: show which file matches which tool; change nothing.
    - `add_tools.py`: cleans each page, runs `prepare_tool.py` (security policy, preview tags, hub link), copies its reference `.txt`, and updates `tools.json`.
    - One-off single tool (no manifest): `python3 prepare_tool.py SOURCE.html <slug> --name "Name" --description "..." --icon "🔢"`, then add the `tools.json` entry by hand (empty `sha256`/`updated`) and rebuild.
-4. If a cybersecurity tool changed, rebuild the Study Map, which lists only places it confirms against the tool pages:
+4. If a cybersecurity tool changed, rebuild the Concept Codex, which lists only places it confirms against the tool pages:
    ```bash
    python3 build_concepts.py
    python3 ../tool4that-src/curriculum/build_study_map.py --repo .
@@ -57,7 +57,7 @@ Defense Ladder, Net Drills, Lockdown Drills, and Lockdown Range are unofficial, 
    git add -A && git commit -m "Add <tool>" && git push
    ```
 
-`tools.json` groups tools by `categories`, optional `series` (each with its own page), and optional `sections` (an in-page grouping inside a category, above its series, e.g. Learning and Practice). `build_hub.py` validates `tools.json`, then regenerates `index.html`, the category, series, and all-tools pages, `404.html`, `robots.txt`, and `sitemap.xml`. It computes each tool's size and SHA-256, and changes a tool's "Updated" date only when its file changes. It uses the Python standard library only. `concepts.json` holds the public concept data behind the Study Map; `build_concepts.py` confirms it against the tool pages.
+`tools.json` groups tools by `categories`, optional `series` (each with its own page), and optional `sections` (an in-page grouping inside a category, above its series, e.g. My Stats, Learning, Drills, Ranges, and Team, which the Cyber page shows as tabs). `build_hub.py` validates `tools.json`, then regenerates `index.html`, the category, series, and all-tools pages, `404.html`, `robots.txt`, and `sitemap.xml`. It computes each tool's size and SHA-256, and changes a tool's "Updated" date only when its file changes. It uses the Python standard library only. `concepts.json` holds the public concept data behind the Concept Codex; `build_concepts.py` confirms it against the tool pages.
 
 ## Verify a download
 
@@ -77,6 +77,6 @@ certutil -hashfile maxed-and-matched.html SHA256
 - **Hosting, two copies from one repository:** Cloudflare Pages deploys the primary (`freeapp4that.store`) on every push and honors `_headers` and `_redirects`; GitHub Pages serves the backup (`tool4that.github.io`). Never set a custom domain in the GitHub Pages settings: GitHub would redirect the backup address to the primary, which defeats the purpose. `.nojekyll` makes GitHub serve the files exactly as committed.
 - **No custom security headers:** GitHub Pages can't send them. Instead:
   - every page carries its own Content Security Policy;
-  - the hub runs no JavaScript at all;
+  - the hub runs JavaScript only on the Cybersecurity pages (the site bar's menus and the Cyber page's tabs), each script pinned by its SHA-256 in the page's policy;
   - tools that read personal data refuse to run inside another site's frame.
 - **Independent:** these are independent projects, not affiliated with any government agency.

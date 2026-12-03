@@ -12,7 +12,7 @@ concepts.json lists domains, concepts (layers, prerequisites, references), and t
 concept is learned or practiced. This script checks the data (unique ids, known tools, kinds, and layers;
 prerequisites that exist and don't loop), then confirms every place against the tool's published page in
 this repository (SLUG/index.html plus its extras .txt): each "where" step and at least one "find" term must
-appear, case-insensitive, as whole words. Places it can't confirm are listed; the Study Map
+appear, case-insensitive, as whole words. Places it can't confirm are listed; the Concept Codex
 (../tool4that-src/curriculum/build_study_map.py, which imports this module) leaves them out, so it never
 points at something a tool doesn't have. Concepts with nothing hands-on are listed as gaps.
 Standard library only; reads UTF-8.

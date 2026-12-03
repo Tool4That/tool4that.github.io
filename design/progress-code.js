@@ -18,7 +18,7 @@
        Elias-gamma(tag - previous tag) (the previous tag starts at 0; tags run 1 to 63), Elias-gamma(bits + 1), and that
        many payload bits (0 to 131,070);
      then zero bits to fill the last character (at most 4).
-   Tag 1 holds the items; tag 2 holds Placement Check's results; tags 3 to 63 are free for later use. A reader hands
+   Tag 1 holds the items; tag 2 holds Baseline's results; tags 3 to 63 are free for later use. A reader hands
    back the bits of every section after the items in sections[tag], and lists a tag it does not know (3 to 63) in
    skipped, so data can be added later without a version change. Refused as damaged: S of 0 with a body, a section count above the sections present, a
    length that runs past the body, more than 4 padding bits, a 1 among the padding bits, and a tag above 63.
@@ -45,7 +45,7 @@
    of two neighbors changes the first; the section lengths make a code cut short, or with a character added or
    dropped, fail.
 
-   Section 2, Placement Check's results (t4t.place.windows, t4t.place.unix, and t4t.place.cisco), most significant bit
+   Section 2, Baseline's results (t4t.place.windows, t4t.place.unix, and t4t.place.cisco), most significant bit
    first:
      format              2 bits, 0
      windows entry, unix entry, cisco entry, in that order; each:
@@ -72,7 +72,7 @@
      the systems it carries), place(storage) -> [bits] or null (section 2 from the t4t.place.<system> records; it reads
      getItem alone), ac and items (the coder and the stream walk, which the decode part reuses) }.
      prepare_tool.py --check-codec confirms the two copies match byte for byte.
-   - decode: My Cyber progress carries it after the encode part. T4T_CODE.read(text, known) finds the code inside a
+   - decode: Record carries it after the encode part. T4T_CODE.read(text, known) finds the code inside a
      longer paste: it drops soft hyphens and zero-width characters (U+00AD, U+200B to U+200D, U+2060, U+FEFF) and the
      "> " marks of a quoted email, reads typed dashes as hyphens, O as 0 and I or L as 1, and drops spaces, line
      breaks, and hyphens after the prefix. The run ends where another code begins, so the first of two codes reads
@@ -254,7 +254,7 @@ function parse2(b,nb,known){
   }catch(e){return e===1?{kind:'newer'}:null;}
   return out;
 }
-// tag 2, Placement Check's results: {windows, unix, cisco}, each null or {b, r, a}, or null for the whole section when
+// tag 2, Baseline's results: {windows, unix, cisco}, each null or {b, r, a}, or null for the whole section when
 // it is one this reader cannot take (a format above 0, a strength of 3, an area count of 6 or 7, or bits that end before
 // every entry taken has its reach); bits past the last reach are passed over
 C.placeRead=function(bits){var K=['windows','unix','cisco'],p=0,out={},got=[],i,j,n,e;

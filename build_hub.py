@@ -6,7 +6,9 @@ Each tool's size and SHA-256 are computed from its file; "updated" changes only 
 An extra that is a second .html download (e.g. an offline edition) gets its own size, SHA-256, and date the same way.
 A series (tools.json "series") groups tools inside a category and gets its own page at /<series-slug>/.
 A category with a "nav_label" (Cybersecurity) gets the site bar and the system colors on its own page and its series
-pages (HUB_SYS): each card takes the tint, band, and name chip of its tool's "system". Every other page stays plain.
+pages (HUB_SYS): each card takes the tint, band, and name chip of its tool's "system". Its own page shows one tab per
+section (TABS). Those pages alone run script: the bar's menus and the tabs, each pinned by its SHA-256 in the page's
+policy. Every other page stays plain and script-free.
 Standard library only.
 """
 import datetime, hashlib, html, importlib.util, json, sys
@@ -23,6 +25,9 @@ prep = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(prep)
 def hub_nav(cat, here, current):
     return prep.nav_block(cfg, cat, here, current) if prep.nav_category(cfg, cat) else ""
+def csp_for(*scripts):
+    """The hub policy, with script-src pinning each script's text (CSP alone when there are none)."""
+    return CSP if not scripts else CSP.replace("default-src 'none'; ", "default-src 'none'; script-src " + " ".join(prep.sha256_csp(x) for x in scripts) + "; ", 1)
 SITE = cfg["site"].rstrip("/")
 TODAY = datetime.date.today().isoformat()
 e = html.escape
@@ -149,7 +154,27 @@ body { background: var(--t4t-page, var(--paper)); }
   background-size: 100% 4px, 100% 100%; background-repeat: no-repeat; }
 .badges li.sys { background: var(--t4t-sys-tint, transparent); color: var(--t4t-sys, var(--ink-2)); border-radius: 999px; font-size: 12.5px; }
 .syskey { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; margin: 0 0 14px; font-size: 14px; color: var(--ink-2); }
+.tabs ul { display: flex; flex-wrap: wrap; gap: 4px; margin: 6px 0 22px; padding: 0; list-style: none; border-bottom: 2px solid var(--rule); }
+.tabs a { display: block; margin-bottom: -2px; padding: 8px 14px; border-bottom: 3px solid transparent; border-radius: 6px 6px 0 0; font-weight: 700; color: var(--ink-2); text-decoration: none; }
+.tabs a:hover { color: var(--ink); background: var(--sheet); text-decoration: underline; }
+.tabs a[aria-current] { color: var(--ink); background: var(--sheet); border-bottom-color: var(--go); }
+.tabp { scroll-margin-top: 12px; }
+html:not(.tabs-on) .tabp + .tabp { margin-top: 40px; }
 """
+# The category page's tabs (a category with the site bar): one tab per section, each a link to its section
+# (cyber/#my-stats). Without script every section shows and the tabs jump to them; TABS shows the section the address
+# names (or the one holding the element it names, or the first), marks its tab aria-current, and keeps the address in
+# step, so each tab has its own link and the browser's Back button returns to the tab before.
+TABS = ("(function(){var d=document,n=d.querySelector('.tabs'),P=d.querySelectorAll('.tabp'),A=n?n.querySelectorAll('a'):[];"
+        "if(!n||!P.length)return;"
+        "function pick(){var h='',e,p,i;try{h=decodeURIComponent(location.hash.slice(1));}catch(x){}"
+        "e=h&&d.getElementById(h);p=e&&e.closest?e.closest('.tabp'):null;p=p||P[0];"
+        "for(i=0;i<P.length;i++)P[i].hidden=P[i]!==p;"
+        "for(i=0;i<A.length;i++){if(A[i].getAttribute('href')==='#'+p.id)A[i].setAttribute('aria-current','true');else A[i].removeAttribute('aria-current');}}"
+        "d.documentElement.classList.add('tabs-on');"
+        "n.addEventListener('click',function(e){var a=e.target.closest&&e.target.closest('a[href^=\"#\"]');if(!a)return;e.preventDefault();"
+        "if(location.hash!==a.getAttribute('href'))history.pushState(null,'',a.getAttribute('href'));pick();});"
+        "window.addEventListener('hashchange',pick);window.addEventListener('popstate',pick);pick();})();")
 # The color key names each system's color in a word. The word is worked out from SYS_PALETTE (the hue of the light line
 # color and of the dark outline color), so a retuned palette changes the sentence with it, and a pair of values that
 # HUE_WORDS gives no single word stops the build.
@@ -176,13 +201,13 @@ def sys_key(label):
             f'{SYS_WORD["unix"]} for {e(name["unix"])} systems (Linux and FreeBSD), and {SYS_WORD["cisco"]} for {e(name["cisco"])}. '
             'A three-color band marks pages that cover every system.</span></p>\n')
 
-def head(title, desc, url, image, extra=""):
+def head(title, desc, url, image, extra="", csp=None):
     return f"""<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="{CSP}">
+<meta http-equiv="Content-Security-Policy" content="{csp or CSP}">
 <meta name="referrer" content="no-referrer">
 <meta name="color-scheme" content="light dark">
 <title>{e(title)}</title>
@@ -304,19 +329,19 @@ for f, t in prep.tool_files(cfg):
 if stale:
     sys.exit("Site bar or system colors out of date, nothing written. Run py prepare_tool.py --refresh-nav, then build_hub.py again:\n  " + "\n  ".join(stale))
 # The system mapping and the chip names have one source (tools.json and prepare_tool.py's SYS_LABELS). The manifests,
-# the Study Map's and My Cyber progress's page data, and the scripts of the tools that write chips themselves carry
+# the Concept Codex's and Record's page data, and the scripts of the tools that write chips themselves carry
 # copies, and the build stops while one disagrees (prepare_tool.sys_problems has the rules and names the way back).
 sys_drift = prep.sys_problems(cfg)
 if sys_drift:
     sys.exit("System mapping or names out of step with tools.json and SYS_LABELS, nothing written:\n  " + "\n  ".join(sys_drift))
-# Once tools.json lists My Cyber progress, its code reader and slot lists must match the Cyber tools': every segment
+# Once tools.json lists Record, its code reader and slot lists must match the Cyber tools': every segment
 # of its page data has a published tool page (Defense Ladder's grade downloads included) whose /*@t4t-done*/ block
 # carries the same g, k, and slot list, no other Cyber page carries a block, design/progress-code.js's encode part
 # equals CODE_ENC, and the page's encoder and decoder equal CODE_ENC and design/progress-code.js's decode part
 # (prepare_tool.progress_problems has the rules).
 out_of_step = prep.progress_problems(cfg)
 if out_of_step:
-    sys.exit("My Cyber progress is out of step with the Cyber tools, nothing written. Run "
+    sys.exit("Record is out of step with the Cyber tools, nothing written. Run "
              "py -I ..\\tool4that-src-dlbackup\\curriculum\\build_progress_items.py --write --repo ., then "
              "py -I ..\\tool4that-src-dlbackup\\curriculum\\build_progress_page.py --repo ., "
              "prepare the changed pages again, then build_hub.py:\n  " + "\n  ".join(out_of_step))
@@ -386,11 +411,12 @@ def series_block(s, base, lvl, colored=False):
     n = len(in_series(s["slug"]))
     return (f'    <h{lvl} class="series-h" id="s-{e(s["slug"])}"><a href="{base}{e(s["slug"])}/">{e(s["title"])}</a><span class="count">{n} tool{"s" if n != 1 else ""}</span></h{lvl}>\n'
             f'    <p class="cat-note">{e(s["description"])}</p>\n' + cards(in_series(s["slug"]), base, lvl + 1, colored))
-def listing(c, base, lvl=2, sectioned=False, colored=False):
+def listing(c, base, lvl=2, sectioned=False, colored=False, tabbed=False):
     """A category's tools: loose tools first (names at heading level lvl), then one group per series (heading lvl, names lvl+1).
     When sectioned, group everything under its section (heading lvl), with loose tools and series one level below.
     colored (the category's own page, when it has the site bar): cards carry their system colors, and the color key
-    follows the category note."""
+    follows the category note. tabbed (the same page): each section sits in its own <section class="tabp" id="<slug>">
+    after a row of tabs that link to them, and TABS shows one at a time."""
     key = sys_key(prep.nav_category(cfg, c["slug"])["nav_label"]) if colored else ""
     secs = sections_in(c["slug"]) if sectioned else []
     if not secs:
@@ -400,17 +426,23 @@ def listing(c, base, lvl=2, sectioned=False, colored=False):
             out += series_block(s, base, lvl, colored)
         return out
     out = note(c) + key
+    if tabbed:
+        out += '    <nav class="tabs" aria-label="' + e(c["title"]) + ' groups"><ul>' + "".join(f'<li><a href="#{e(sec["slug"])}">{e(sec["title"])}</a></li>' for sec in secs) + "</ul></nav>\n"
     for sec in secs:
+        if tabbed: out += f'    <section class="tabp" id="{e(sec["slug"])}" aria-labelledby="sec-{e(sec["slug"])}">\n'
         out += f'    <h{lvl} class="section-h" id="sec-{e(sec["slug"])}">{e(sec["title"])}</h{lvl}>\n'
         if sec.get("intro"): out += f'    <p class="section-intro">{e(sec["intro"])}</p>\n'
         loose = loose_in(c["slug"], sec["slug"])
         if loose: out += cards(loose, base, lvl + 1, colored)
         for s in series_in_sec(c["slug"], sec["slug"]):
             out += series_block(s, base, lvl + 1, colored)
+        if tabbed: out += "    </section>\n"
     return out
 for c in CATS:
-    colored = bool(prep.nav_category(cfg, c["slug"]))   # system colors go with the site bar
-    page = head(f"{c['title']} | {cfg['name']}", c["description"], f"{SITE}/{c['slug']}/", SITE + "/og-image.png", HUB_SYS if colored else "") + f"""<body>{hub_nav(c["slug"], c["slug"] + "/", ("category", c["slug"]))}
+    colored = bool(prep.nav_category(cfg, c["slug"]))   # system colors, the bar's menus, and the tabs go with the site bar
+    tabbed = colored and bool(sections_in(c["slug"]))
+    page = head(f"{c['title']} | {cfg['name']}", c["description"], f"{SITE}/{c['slug']}/", SITE + "/og-image.png", HUB_SYS if colored else "",
+                csp_for(*([prep.NAV_HUB_SCRIPT] if colored else []), *([TABS] if tabbed else []))) + f"""<body>{hub_nav(c["slug"], c["slug"] + "/", ("category", c["slug"]))}
 <header class="hero small">
   <div class="wrap">
     {LOGO("../")}
@@ -421,9 +453,9 @@ for c in CATS:
 </header>
 <main class="wrap">
   <section aria-label="{e(c['title'])} tools">
-{listing(c, "../", 2, sectioned=True, colored=colored)}  </section>
+{listing(c, "../", 2, sectioned=True, colored=colored, tabbed=tabbed)}  </section>
 </main>
-""" + FOOT
+""" + (f"<script>{TABS}</script>\n" if tabbed else "") + FOOT
     (ROOT / c["slug"]).mkdir(exist_ok=True)
     (ROOT / c["slug"] / "index.html").write_text(page, encoding="utf-8", newline="\n")
 for s in SERIES:
@@ -433,7 +465,8 @@ for s in SERIES:
     # the site bar's trail already links up to the category page, so a series page with the bar skips the back link
     colored = bool(prep.nav_category(cfg, c["slug"]))
     crumb = "" if colored else f'\n    <p class="crumb"><a href="../{e(c["slug"])}/">&larr; {e(c["title"])}</a></p>'
-    page = head(f"{s['title']} | {cfg['name']}", s["description"], f"{SITE}/{s['slug']}/", SITE + "/og-image.png", HUB_SYS if colored else "") + f"""<body>{hub_nav(c["slug"], s["slug"] + "/", ("series", s["slug"]))}
+    page = head(f"{s['title']} | {cfg['name']}", s["description"], f"{SITE}/{s['slug']}/", SITE + "/og-image.png", HUB_SYS if colored else "",
+                csp_for(prep.NAV_HUB_SCRIPT) if colored else None) + f"""<body>{hub_nav(c["slug"], s["slug"] + "/", ("series", s["slug"]))}
 <header class="hero small">
   <div class="wrap">
     {LOGO("../")}{crumb}

@@ -93,36 +93,41 @@ def head_at(page):
 
 # ---- The site bar -------------------------------------------------------------------------------------------------
 # A category with a "nav_label" in tools.json (only Cybersecurity, labelled "Cyber") gets a slim bar at the top of
-# every one of its tool pages (here) and hub pages (build_hub.py calls nav_block too): on the left a breadcrumb trail
-# that starts at the category page (the current page isn't repeated; the category page itself has none), on the
-# right a "<label> tools" menu button that opens over the page and lists "All <label> tools" and then every tool of
-# the category, grouped as the category page groups them (sections, then series, then tools), with the current one
-# marked. Nothing outside the category appears. Hub pages run no JavaScript, so the menu is a plain <details> that
-# hides its panel once focus moves outside the Menu (NAV_CSS_HUB); tool pages add NAV_SCRIPT (Escape closes
-# and returns focus, a tap or click outside or Tab past the end closes, aria-expanded kept right, keys pressed in the
-# bar stay away from the tool's shortcuts, links point at SITE from a downloaded copy, and the bar stays first in
-# <body> when a tool inserts something before it). All of it sits in one <!-- tool4that:nav --> block with one style
-# block scoped under #t4t-nav (ids and classes t4t-nav-*), so the tool's CSS never reaches it and it never restyles
-# the tool. The closed bar sits low (z-index 1), under a tool's own overlays (menus, panes, dialogs); the open one
-# rises to 90, over the tools' sticky headers. NAV_SCRIPT is the same text on every page, so it adds the same hash
-# to each page's policy, and a change to the Menu's list alone never changes a page's hashes (see refresh_nav).
+# every one of its tool pages (here) and hub pages (build_hub.py calls nav_block too): the "<label>" link to the
+# category page, then one menu per section of the category, in the order tools.json lists the sections (My Stats,
+# Learning, Drills, Ranges, and Team on Cyber). A menu lists its section's loose tools, then its series: a series
+# shows as one link to its page, or, with "nav_tools": true in tools.json, as its tools (the Ranges menu lists the
+# three Ranges). A new tool joins its section's menu through its "section" (or its series'), so adding one is a data
+# change alone. The current page carries aria-current="page", and its menu's button a mark. Nothing outside the
+# category appears. The markup works without script: each menu button is a link to its section's tab on the
+# category page (cyber/#my-stats), and on phones (600 px and narrower) one "Menu" link leads there. NAV_CORE (on tool
+# and hub pages alike) turns those links into buttons: a click or tap opens a menu; Enter or Space too; Escape closes
+# it and returns focus to its button; Up and Down (Home and End) move through its items, and Down or Up on a button
+# opens it; Left and Right move between the buttons; a click or tap outside, or Tab past the last item, closes it;
+# aria-expanded is true only while its panel shows; on phones the one Menu button opens every section at once. Keys
+# pressed in the bar stay away from the tool's shortcuts. Tool pages add NAV_TOOL (links point at SITE from a
+# downloaded copy, Copy my progress code, and the bar stays first in <body> when a tool inserts something before it).
+# All of it sits in one <!-- tool4that:nav --> block with one style block scoped under #t4t-nav (ids and classes
+# t4t-nav-*), so the tool's CSS never reaches it and it never restyles the tool. The closed bar sits low (z-index 1),
+# under a tool's own overlays (menus, panes, dialogs); the open one rises to 90, over the tools' sticky headers.
+# NAV_SCRIPT and NAV_HUB_SCRIPT are each the same text on every page, so each adds one fixed hash to a page's policy,
+# and a change to the menus' lists alone never changes a page's hashes (see refresh_nav).
 #
-# NAV_MORE: the Menu's closing group, below the tools. Each item is ("link", label, site path), shown on hub and tool
-# pages, or ("button", label, action), shown on tool pages only and run by NAV_SCRIPT's ACT table (ACT.<action>).
-# A link names a tool page of the category: it shows once tools.json lists that tool, carries aria-current="page" on
-# that tool's own page, and the tool list above leaves that tool out, so the Menu names each page once. The copy-code
-# button is followed by a status line (role="status", there from the start so screen readers announce it) and a
-# hidden read-only box that shows the code when the clipboard is unavailable.
-NAV_MORE = [("link", "My Cyber progress", "my-cyber-progress/"), ("button", "Copy my progress code", "copy-code")]
+# NAV_ACTS: buttons at the end of the menu that lists a tool, on tool pages only, each run by NAV_SCRIPT's
+# ACT table (ACT.<action>): (the tool's slug, label, action). Copy my progress code ends the menu that lists Record
+# (My Stats). The copy-code button is followed by a status line (role="status", there from the start so screen
+# readers announce it) and a hidden read-only box that shows the code when the clipboard is unavailable.
+NAV_ACTS = [("record", "Copy my progress code", "copy-code")]
+NAV_PHONE = 600  # px: at this width and narrower, the menus fold into one Menu button
 NAV_OUT = ('<li class="t4t-nav-out"><span class="t4t-nav-say" role="status"></span><textarea class="t4t-nav-code" readonly hidden'
            ' rows="3" aria-label="Your progress code"></textarea></li>')
 
 # The Cyber progress code's encoder (format CY2, which carries each tool's marks and, per measured item, its mastery
-# steps, and in tag 2 Placement Check's results; design/progress-code.js documents it and holds the decoder, which reads
-# CY1 and CY2, that My Cyber progress carries). The site bar embeds it byte for byte (about 7,200 bytes; the CY1 encoder
+# steps, and in tag 2 Baseline's results; design/progress-code.js documents it and holds the decoder, which reads
+# CY1 and CY2, that Record carries). The site bar embeds it byte for byte (about 7,200 bytes; the CY1 encoder
 # was 2,732), so its bytes, and with them the bar's policy hash, are the same on every page; `prepare_tool.py
-# --check-codec` confirms design/progress-code.js's encode part matches. ES5 only (var, no eval), plain ASCII, and free of the words the Study
-# Map's page check refuses, since My Cyber progress carries it.
+# --check-codec` confirms design/progress-code.js's encode part matches. ES5 only (var, no eval), plain ASCII, and free of the words the Concept
+# Codex's page check refuses, since Record carries it.
 CODE_ENC = r"""
 var T4T_CODE=(function(){var A='0123456789ABCDEFGHJKMNPQRSTVWXYZ',has=Object.prototype.hasOwnProperty;
 function mul(x,y){var r=0;y=y||30;while(y){if(y&1)r^=x;y>>=1;x<<=1;if(x&32)x^=37;}return r;}
@@ -224,7 +229,7 @@ return {A:A,mul:mul,check:check,trim:trim,encode:encode,group:group,rec:rec,held
 """
 
 # GATHER: each Cyber tool save from before the progress code, and the record (t4t.done.<k>) that tool writes once it
-# opens after the update. When a save is here without its record, Copy my progress code says to open My Cyber progress
+# opens after the update. When a save is here without its record, Copy my progress code says to open Record
 # once, which gathers that earlier work. It changes only when a tool with an older save joins (out with --refresh-nav).
 GATHER = {
     "defense-ladder-v1": "t4t.done.defense-ladder",
@@ -249,41 +254,41 @@ NAV_CSS = (
     "display:block;position:relative;z-index:1;margin:0;padding:0;background:var(--t4t-nav-bg);color:var(--t4t-nav-ink);"
     "border-bottom:1px solid var(--t4t-nav-line);font:400 .875rem/1.4 system-ui,-apple-system,\"Segoe UI\",Roboto,Arial,sans-serif;"
     "text-align:left;letter-spacing:normal;text-transform:none;user-select:auto;-webkit-user-select:auto}"
-    # raised only while open (two rules: a browser without :has still reads the class NAV_SCRIPT sets)
+    # raised only while a menu is open (NAV_CORE sets the class)
     "#t4t-nav.t4t-nav-open{z-index:90}"
-    "#t4t-nav:has(details[open]){z-index:90}"
     "@media (prefers-color-scheme:dark){:root:not([data-theme=\"light\"]) #t4t-nav{--t4t-nav-bg:#121A23;--t4t-nav-panel:#18222D;"
     "--t4t-nav-ink:#E2E9F0;--t4t-nav-muted:#A3B1C0;--t4t-nav-line:#3A4B5D;--t4t-nav-link:#8CC4F2;--t4t-nav-hover:#202D3B;--t4t-nav-cur:#26384B;color-scheme:dark}}"
     ":root[data-theme=\"dark\"] #t4t-nav{--t4t-nav-bg:#121A23;--t4t-nav-panel:#18222D;--t4t-nav-ink:#E2E9F0;--t4t-nav-muted:#A3B1C0;"
     "--t4t-nav-line:#3A4B5D;--t4t-nav-link:#8CC4F2;--t4t-nav-hover:#202D3B;--t4t-nav-cur:#26384B;color-scheme:dark}"
-    "#t4t-nav .t4t-nav-in{display:flex;align-items:center;gap:12px;min-height:44px;padding:6px 16px}"
-    "#t4t-nav .t4t-nav-trail{display:block;flex:1 1 auto;min-width:0}"
-    "#t4t-nav .t4t-nav-trail ol{display:flex;align-items:center;min-width:0;margin:0;padding:0;list-style:none}"
-    "#t4t-nav .t4t-nav-trail li{display:flex;align-items:center;min-width:0;white-space:nowrap}"
-    "#t4t-nav .t4t-nav-trail li+li::before{content:\"\\203A\";content:\"\\203A\"/\"\";margin:0 8px;color:var(--t4t-nav-muted)}"
-    "#t4t-nav .t4t-nav-trail a{display:block;min-width:0;overflow:hidden;text-overflow:ellipsis;padding:5px 2px}"
+    "#t4t-nav .t4t-nav-in{display:flex;align-items:center;gap:4px;min-height:44px;margin:0;padding:6px 16px}"
     "#t4t-nav a{color:var(--t4t-nav-link);text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px;border-radius:3px}"
     "#t4t-nav a:hover{text-decoration-thickness:2px}"
-    "#t4t-nav a:focus-visible,#t4t-nav summary:focus-visible,#t4t-nav button:focus-visible,#t4t-nav textarea:focus-visible{outline:3px solid var(--t4t-nav-link);outline-offset:2px}"
-    "#t4t-nav details{display:block;flex:none;margin:0 0 0 auto}"
-    "#t4t-nav summary{display:flex;align-items:center;gap:6px;min-height:32px;padding:4px 12px;border:1px solid var(--t4t-nav-line);"
-    "border-radius:6px;background:var(--t4t-nav-panel);color:var(--t4t-nav-ink);font-weight:600;cursor:pointer;list-style:none}"
-    "#t4t-nav summary::-webkit-details-marker{display:none}"
-    "#t4t-nav summary::after{content:\"\\25BE\";content:\"\\25BE\"/\"\";font-size:.8em}"
-    "#t4t-nav details[open]>summary::after{content:\"\\25B4\";content:\"\\25B4\"/\"\"}"
-    "#t4t-nav .t4t-nav-panel{display:block;position:absolute;top:calc(100% - 2px);right:8px;width:max-content;min-width:14rem;"
+    "#t4t-nav a:focus-visible,#t4t-nav button:focus-visible,#t4t-nav textarea:focus-visible{outline:3px solid var(--t4t-nav-link);outline-offset:2px}"
+    "#t4t-nav .t4t-nav-top{display:block;flex:none;margin:0 8px 0 0;padding:5px 2px;font-weight:700}"
+    "#t4t-nav .t4t-nav-gs{display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin:0;padding:0;list-style:none}"
+    "#t4t-nav .t4t-nav-g{display:block;position:relative;margin:0;padding:0}"
+    # a menu's button (a link to its section's tab until NAV_CORE makes it a button), and the phone's one Menu button
+    "#t4t-nav .t4t-nav-t,#t4t-nav .t4t-nav-mb{display:flex;align-items:center;gap:6px;min-height:32px;margin:0;padding:4px 10px;"
+    "border:1px solid transparent;border-radius:6px;background:none;color:var(--t4t-nav-ink);font:inherit;font-weight:600;"
+    "text-decoration:none;cursor:pointer}"
+    "#t4t-nav .t4t-nav-t:hover{background:var(--t4t-nav-hover)}"
+    "#t4t-nav button.t4t-nav-t::after,#t4t-nav button.t4t-nav-mb::after{content:\"\\25BE\";content:\"\\25BE\"/\"\";font-size:.8em}"
+    "#t4t-nav button[aria-expanded=\"true\"]::after{content:\"\\25B4\";content:\"\\25B4\"/\"\"}"
+    "#t4t-nav .t4t-nav-t[aria-expanded=\"true\"]{background:var(--t4t-nav-panel);border-color:var(--t4t-nav-line)}"
+    # the menu that lists the current page: a line under its button
+    "#t4t-nav .t4t-nav-here>.t4t-nav-t{box-shadow:inset 0 -3px 0 var(--t4t-nav-link)}"
+    "#t4t-nav .t4t-nav-h,#t4t-nav .t4t-nav-mb{display:none}"
+    "#t4t-nav .t4t-nav-panel{display:none;position:absolute;top:calc(100% + 4px);left:0;width:max-content;min-width:13rem;"
     "max-width:min(22rem,calc(100vw - 16px));max-height:calc(100vh - 64px);max-height:calc(100dvh - 64px);overflow:auto;"
-    "overscroll-behavior:contain;margin:0;padding:6px;background:var(--t4t-nav-panel);color:var(--t4t-nav-ink);"
+    "overscroll-behavior:contain;margin:0;padding:6px;list-style:none;background:var(--t4t-nav-panel);color:var(--t4t-nav-ink);"
     "border:1px solid var(--t4t-nav-line);border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.2)}"
+    "#t4t-nav .t4t-nav-panel.t4t-nav-on{display:block}"
     "#t4t-nav .t4t-nav-panel ul{display:block;margin:0;padding:0;list-style:none}"
     "#t4t-nav .t4t-nav-panel li{display:block;margin:0;padding:0}"
     "#t4t-nav .t4t-nav-panel a,#t4t-nav .t4t-nav-panel button{display:block;width:100%;margin:0;padding:6px 10px;border:0;"
     "border-radius:5px;background:none;color:var(--t4t-nav-ink);font:inherit;text-align:left;text-decoration:none;cursor:pointer}"
     "#t4t-nav .t4t-nav-panel a:hover,#t4t-nav .t4t-nav-panel button:hover{background:var(--t4t-nav-hover);text-decoration:underline}"
     "#t4t-nav .t4t-nav-panel a[aria-current]{font-weight:700;background:var(--t4t-nav-cur);box-shadow:inset 3px 0 0 var(--t4t-nav-link)}"
-    "#t4t-nav .t4t-nav-panel .t4t-nav-all,#t4t-nav .t4t-nav-ser>a{font-weight:600}"
-    "#t4t-nav .t4t-nav-h{display:block;margin:10px 10px 2px;font-size:.8em;font-weight:700;color:var(--t4t-nav-muted)}"
-    "#t4t-nav .t4t-nav-ser ul a{padding-left:24px}"
     "#t4t-nav .t4t-nav-more{margin-top:6px;padding-top:6px;border-top:1px solid var(--t4t-nav-line)}"
     # the copy-code status line and code box fill the panel's width without widening it (width 0, min-width 100%)
     "#t4t-nav .t4t-nav-say:not(:empty){display:block;width:0;min-width:100%;padding:2px 10px 6px;font-size:.8125rem;"
@@ -292,58 +297,87 @@ NAV_CSS = (
     "border-radius:5px;background:var(--t4t-nav-bg);color:var(--t4t-nav-ink);font:400 .8125rem/1.5 ui-monospace,\"SF Mono\",Consolas,"
     "\"DejaVu Sans Mono\",monospace;white-space:pre-wrap;overflow-wrap:normal;word-break:normal;resize:none}"
     "#t4t-nav .t4t-nav-code[hidden]{display:none}"
-    "@media (max-width:480px){#t4t-nav .t4t-nav-trail li{display:none}#t4t-nav .t4t-nav-trail li:last-child{display:flex}"
-    "#t4t-nav .t4t-nav-trail li:last-child::before{content:\"\\2039\";content:\"\\2039\"/\"\";margin:0 6px 0 0;color:var(--t4t-nav-muted)}}"
+    # phones: one Menu button opens every section at once, each under its name
+    f"@media (max-width:{NAV_PHONE}px){{"
+    "#t4t-nav .t4t-nav-in{position:relative}"
+    "#t4t-nav .t4t-nav-mb{display:flex;margin:0 0 0 auto;border-color:var(--t4t-nav-line);background:var(--t4t-nav-panel)}"
+    "#t4t-nav .t4t-nav-t{display:none}"
+    "#t4t-nav .t4t-nav-gs{display:none;position:absolute;top:calc(100% - 2px);right:8px;width:max-content;min-width:14rem;"
+    "max-width:calc(100vw - 16px);max-height:calc(100vh - 64px);max-height:calc(100dvh - 64px);overflow:auto;overscroll-behavior:contain;"
+    "padding:6px;background:var(--t4t-nav-panel);border:1px solid var(--t4t-nav-line);border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.2)}"
+    "#t4t-nav.t4t-nav-mopen .t4t-nav-gs{display:block}"
+    "#t4t-nav .t4t-nav-h{display:block;margin:10px 10px 2px;font-size:.8em;font-weight:700;color:var(--t4t-nav-muted)}"
+    "#t4t-nav .t4t-nav-g:first-child .t4t-nav-h{margin-top:4px}"
+    "#t4t-nav .t4t-nav-panel{display:block;position:static;width:auto;min-width:0;max-width:none;max-height:none;overflow:visible;"
+    "padding:0;border:0;box-shadow:none}}"
     # Cyber PUG's own toolbar cancels the page's 20px/16px padding with a negative margin, so the bar does the same
     "body[data-doc=\"pug\"]>#t4t-nav{margin:-20px -16px 20px}"
     "@media print{#t4t-nav{display:none!important}}"
 )
-# Hub pages only (they run no script). On a device with a mouse or trackpad ((hover:hover)), the open panel shows only
-# while focus is inside the Menu. The hub wraps the <details> in <div class="t4t-nav-mw" tabindex="-1"> (HUB_MENU), so
-# a press on the button or anywhere in the panel puts focus inside the wrapper in every browser, including those that
-# never focus a button on a click (the tabindex sits on the wrapper because Chromium's Shift+Tab skips everything
-# inside a <details> that carries one). Once focus moves on (Tab past the last item, or a click elsewhere on the page)
-# the panel hides, so it never covers the focused element, and a click on blank page never brings it back. The
-# <details> stays open meanwhile (only a script could close it), so while the panel hides, the button reads as closed
-# (its arrow points down) and lets a press through to the <details> around it: the press puts focus in the wrapper,
-# which shows the panel again, so one press always opens the Menu (a press on the button itself would close the hidden
-# panel and need a second press). Keyboard focus that comes back to the button shows it too. On a touch screen
-# ((hover:none)) the panel simply shows while the Menu is open, as a plain <details>; so does a browser without these
-# selectors.
-HUB_MENU = '<div class="t4t-nav-mw" tabindex="-1">'
-NAV_CSS_HUB = (
-    "#t4t-nav .t4t-nav-mw{display:block;flex:none;margin:0 0 0 auto;outline:none}"
-    "@media (hover:hover){"
-    "#t4t-nav .t4t-nav-mw:not(:focus-within) details[open] .t4t-nav-panel{display:none}"
-    "#t4t-nav .t4t-nav-mw:not(:focus-within) details[open]>summary::after{content:\"\\25BE\";content:\"\\25BE\"/\"\"}"
-    "#t4t-nav .t4t-nav-mw:not(:focus-within) details[open]>summary{pointer-events:none}"
-    "#t4t-nav .t4t-nav-mw:not(:focus-within) details[open]{cursor:pointer}}"
+
+# NAV_CORE: the menus' behavior, the same text on tool pages (inside NAV_SCRIPT) and hub pages (NAV_HUB_SCRIPT). ES5.
+# It finds the bar, turns each menu's link and the phone's Menu link into buttons, and keeps one menu open at a time.
+# G holds each menu ({b: button, p: panel, g: its list item}); `after` holds functions run after every change (NAV_TOOL
+# adds one that clears the copy-code line once its button hides).
+NAV_CORE = (
+    "var w=document.getElementById('t4t-nav'),gs=w&&w.querySelector('.t4t-nav-gs');if(!gs)return;"
+    "var G=[],cur=null,mopen=false,mb=null,after=[],i,p,t,"
+    f"mq=window.matchMedia?window.matchMedia('(max-width:{NAV_PHONE}px)'):null;"
+    "function narrow(){return !!(mq&&mq.matches);}"
+    "function btn(a){var b=document.createElement('button');b.type='button';b.className=a.className;b.textContent=a.textContent;"
+    "a.parentNode.replaceChild(b,a);return b;}"
+    "t=gs.querySelectorAll('.t4t-nav-t');"
+    "for(i=0;i<t.length;i++){p=t[i].parentNode;if(p.querySelector('.t4t-nav-panel')){G.push({g:p,p:p.querySelector('.t4t-nav-panel'),b:btn(t[i])});"
+    "G[G.length-1].b.setAttribute('aria-controls',G[G.length-1].p.id);}}"
+    "t=w.querySelector('.t4t-nav-mb');if(t){mb=btn(t);mb.setAttribute('aria-controls',gs.id);}"
+    "function sync(){var i,on;for(i=0;i<G.length;i++){on=G[i]===cur;G[i].b.setAttribute('aria-expanded',on?'true':'false');"
+    "G[i].p.classList.toggle('t4t-nav-on',on);}"
+    "if(mb)mb.setAttribute('aria-expanded',mopen?'true':'false');w.classList.toggle('t4t-nav-mopen',mopen);"
+    "w.classList.toggle('t4t-nav-open',!!cur||mopen);for(i=0;i<after.length;i++)after[i]();}"
+    "function shut(f){var b=cur?cur.b:mb;if(!cur&&!mopen)return false;cur=null;mopen=false;sync();if(f&&b)b.focus();return true;}"
+    "function open(g){cur=g;mopen=false;sync();}"
+    "sync();"
+    "if(mq){t=function(){shut(false);};if(mq.addEventListener)mq.addEventListener('change',t);else if(mq.addListener)mq.addListener(t);}"
+    "function group(x){for(var i=0;i<G.length;i++)if(G[i].g.contains(x))return G[i];return null;}"
+    "function items(r){var l=r.querySelectorAll('a[href],button'),o=[],i;for(i=0;i<l.length;i++)if(l[i].getClientRects().length)o.push(l[i]);return o;}"
+    "w.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('button'),i;if(!b)return;"
+    "if(b===mb){cur=null;mopen=!mopen;sync();return;}"
+    "for(i=0;i<G.length;i++)if(G[i].b===b){if(cur===G[i])shut(false);else open(G[i]);return;}});"
+    "w.addEventListener('keydown',function(e){var k=e.key,x=e.target,g=group(x),r=null,first=false,l,n,i;"
+    "if(k==='Escape'){if(shut(true))e.preventDefault();}"
+    "else if(x.tagName!=='TEXTAREA'){"
+    "if(narrow()){if(x===mb&&(k==='ArrowDown'||k==='ArrowUp')){cur=null;mopen=true;sync();r=gs;first=true;}else if(mopen&&gs.contains(x))r=gs;}"
+    "else if(g){if(x===g.b&&(k==='ArrowDown'||k==='ArrowUp')){open(g);r=g.p;first=true;}else if(cur===g&&x!==g.b)r=g.p;"
+    "if(k==='ArrowRight'||k==='ArrowLeft'){n=G[(G.indexOf(g)+(k==='ArrowRight'?1:G.length-1))%G.length];if(cur)open(n);n.b.focus();e.preventDefault();}}"
+    "if(r&&(k==='ArrowDown'||k==='ArrowUp'||k==='Home'||k==='End')){l=items(r);if(l.length){i=l.indexOf(x);"
+    "i=first?(k==='ArrowUp'?l.length-1:0):k==='Home'?0:k==='End'?l.length-1:k==='ArrowDown'?(i+1)%l.length:(i<=0?l.length-1:i-1);"
+    "l[i].focus();e.preventDefault();}}}"
+    "e.stopPropagation();});"
+    "w.addEventListener('keyup',function(e){e.stopPropagation();});"
+    "function inside(x){return cur?cur.g.contains(x):mopen?gs.contains(x)||(mb&&mb.contains(x)):true;}"
+    "function away(e){if(!inside(e.target))shut(false);}"
+    "document.addEventListener('pointerdown',away,true);document.addEventListener('click',away,true);"
+    "w.addEventListener('focusout',function(e){if(e.relatedTarget&&!inside(e.relatedTarget))shut(false);});"
 )
+NAV_HUB_SCRIPT = "(function(){" + NAV_CORE + "})();"
 
 NAV_SCRIPT = (
-    "(function(){var w=document.getElementById('t4t-nav'),d=w&&w.querySelector('details'),s=d&&d.querySelector('summary');if(!s)return;"
+    "(function(){" + NAV_CORE +
     "var b=w.getAttribute('data-t4t-nav-base');"
     "function online(){var l=document.querySelectorAll('#t4t-nav a[href],a.t4t-nav-home'),i;"
     "for(i=0;i<l.length;i++)l[i].href=new URL(l[i].getAttribute('href'),b).href;}"
     "if(location.protocol==='file:'&&b){online();document.addEventListener('DOMContentLoaded',online);}"
-    "var say=w.querySelector('.t4t-nav-say'),box=w.querySelector('.t4t-nav-code');"
+    "var say=w.querySelector('.t4t-nav-say'),box=w.querySelector('.t4t-nav-code'),cbtn=w.querySelector('[data-t4t-nav-act=\"copy-code\"]');"
     "function tell(t){if(say)say.textContent=t;}"
-    "function sync(){s.setAttribute('aria-expanded',d.open?'true':'false');w.classList.toggle('t4t-nav-open',d.open);"
-    "if(!d.open){tell('');if(box){box.hidden=true;box.value='';}}}"
-    "function shut(f){if(d.open){d.open=false;sync();if(f)s.focus();}}"
-    "sync();d.addEventListener('toggle',sync);"
-    "w.addEventListener('keydown',function(e){if(e.key==='Escape'&&d.open){e.preventDefault();shut(true);}e.stopPropagation();});"
-    "w.addEventListener('keyup',function(e){e.stopPropagation();});"
-    "function away(e){if(d.open&&!d.contains(e.target))shut(false);}"
-    "document.addEventListener('pointerdown',away,true);document.addEventListener('click',away,true);"
-    "w.addEventListener('focusout',function(e){if(d.open&&e.relatedTarget&&!d.contains(e.relatedTarget))shut(false);});"
+    "function vis(){return !!(cbtn&&cbtn.getClientRects().length);}"
+    "after.push(function(){if(!vis()){tell('');if(box){box.hidden=true;box.value='';}}});"
     + CODE_ENC
     + "var GATHER=" + json.dumps(GATHER, separators=(",", ":")) + ";"
     "var ACT={};"
     # Copy my progress code: every valid t4t.done.* record (and t4t.done.held), with each tool's mastery record
-    # (t4t.mastery.<k>, and t4t.mastery.held) and Placement Check's results (t4t.place.<system>, in tag 2), as one
-    # grouped code on the clipboard, or, when the clipboard is unavailable, selected in the box for Ctrl+C; the status
-    # line says what it carries, measured items included, and closes with the placement sentence when results ride
+    # (t4t.mastery.<k>, and t4t.mastery.held) and Baseline's results (t4t.place.<system>, in tag 2), as one grouped
+    # code on the clipboard, or, when the clipboard is unavailable, selected in the box for Ctrl+C; the status line says
+    # what it carries, measured items included, and closes with the Baseline sentence when results ride along
     "ACT['copy-code']=function(){var ls=null,c,g,s,i,ok=0,mi=0,hm=0,n=0,gap=false,fix,tail,code,done,pn,cb=navigator.clipboard,"
     "own=Object.prototype.hasOwnProperty,off='This window keeps saved work switched off, so your code here starts empty. Open a regular window to copy your full code.';"
     "try{ls=window.localStorage;}catch(e){}"
@@ -354,19 +388,19 @@ NAV_SCRIPT = (
     "for(g in c.how)if(own.call(c.how,g)&&c.rec[g])for(i=0;i<c.how[g].length;i++)if(c.how[g][i]>0&&c.rec[g].charAt(i)>'0')hm++;"
     "code=T4T_CODE.group(T4T_CODE.encode(c.rec,c.how,c.place?{2:c.place}:undefined));"
     "fix=c.clash&&gap?'repair your saved results and gather your earlier work into the code':c.clash?'repair your saved results':gap?'gather your earlier work into the code':'';"
-    "tail=(fix?' Open My Cyber progress once to '+fix+'.':'')+(location.protocol==='file:'?' This copy keeps its own progress. "
-    "Paste the code into My Cyber progress (it opens online) to see it there.':'');"
+    "tail=(fix?' Open Record once to '+fix+'.':'')+(location.protocol==='file:'?' This copy keeps its own progress. "
+    "Paste the code into Record (it opens online) to see it there.':'');"
     "pn=c.placeN?' system'+(c.placeN===1?'':'s'):'';"
     "done=ok+mi?'Copied: '+(ok+mi)+' result'+(ok+mi===1?'':'s')+' from '+n+' tool'+(n===1?'':'s')+' ('+ok+' right, '+mi+' to retry; '+hm+' with mastery measured).'"
-    "+(pn?' Placement results for '+c.placeN+pn+' ride along.':'')"
-    ":pn?'Copied: placement results for '+c.placeN+pn+'. Your code fills in as you answer questions and pass checks.'"
+    "+(pn?' Baseline results for '+c.placeN+pn+' ride along.':'')"
+    ":pn?'Copied: Baseline results for '+c.placeN+pn+'. Your code fills in as you answer questions and pass checks.'"
     ":'Copied. Your code fills in as you answer questions and pass checks.';"
-    "function show(){if(!d.open||!box)return;tell('Selected. Press Ctrl+C (Command+C on a Mac) to copy; on a phone, tap and hold, then Copy.'+tail);"
+    "function show(){if(!vis()||!box)return;tell('Selected. Press Ctrl+C (Command+C on a Mac) to copy; on a phone, tap and hold, then Copy.'+tail);"
     "box.value=code;box.hidden=false;box.removeAttribute('readonly');box.focus();box.select();"
     "try{box.setSelectionRange(0,box.value.length);}catch(e){}box.scrollTop=0;box.setAttribute('readonly','');}"
     "tell('');if(box)box.hidden=true;"
     "if(!cb||!cb.writeText){show();return;}"
-    "try{cb.writeText(code).then(function(){if(d.open)tell(done+tail);},show);}catch(e){show();}};"
+    "try{cb.writeText(code).then(function(){if(vis())tell(done+tail);},show);}catch(e){show();}};"
     "w.addEventListener('click',function(e){var t=e.target.closest&&e.target.closest('[data-t4t-nav-act]'),f=t&&ACT[t.getAttribute('data-t4t-nav-act')];"
     "if(f){e.preventDefault();f(t);}});"
     "function place(){var r=document.body.firstElementChild;while(r&&r!==w&&r.matches('a.skip'))r=r.nextElementSibling;"
@@ -388,8 +422,8 @@ NAV_SCRIPT = (
 # card rules on the Cyber hub pages. nav_refresh rebuilds the block, so --refresh-nav carries a palette or mapping
 # change to every published page, and build_hub.py refuses to build until it has. The block is a style, so the
 # policy's script hashes stay as they are. Every token name starts --t4t- (the site bar's start --t4t-nav-).
-# Other files carry a copy of a tool's system or of the names and letters (the manifests, the Study Map's and My Cyber
-# progress's page data, and the scripts of the tools in SYS_LABEL_TOOLS): sys_problems, further down, compares each
+# Other files carry a copy of a tool's system or of the names and letters (the manifests, the Concept Codex's and Record's
+# page data, and the scripts of the tools in SYS_LABEL_TOOLS): sys_problems, further down, compares each
 # with this section and tools.json, and build_hub.py refuses to build while one differs.
 SYSTEMS = ("windows", "unix", "cisco", "all", "none")
 # key, the name on chips, the letter mark
@@ -510,25 +544,32 @@ def nav_category(cfg, cat):
     return c if c and c.get("nav_label") else None
 
 
-def nav_groups(cfg, cat, tools):
-    """The category's tools grouped as build_hub.py's category page groups them: [(section title or None,
-    [(series or None, [tools])])], sections in order (only those with tools), loose tools before series."""
+def nav_menus(cfg, cat, tools):
+    """The bar's menus: [(section slug, section title, [(kind, slug, name)])], sections in tools.json order (only those
+    with tools). Each lists its loose tools, then its series: ("series", slug, title), or, for a series with
+    "nav_tools", its tools. kind is "tool" or "series". A category without sections gets one menu of every tool."""
     series = [s for s in cfg.get("series", []) if s["category"] == cat]
     in_ser = lambda s: [t for t in tools if t.get("series") == s["slug"]]
-    secs = [x for x in cfg.get("sections", []) if x["category"] == cat]
-    def group(sec):
-        loose = [t for t in tools if not t.get("series") and (sec is None or t.get("section") == sec)]
-        return ([(None, loose)] if loose else []) + [(s, in_ser(s)) for s in series if (sec is None or s.get("section") == sec) and in_ser(s)]
-    if not secs:
-        return [(None, group(None))]
-    return [(x["title"], g) for x in secs for g in [group(x["slug"])] if g]
+    secs = [x for x in cfg.get("sections", []) if x["category"] == cat] or [{"slug": "all", "title": "Tools"}]
+    whole = len(secs) == 1 and secs[0]["slug"] == "all"
+    out = []
+    for sec in secs:
+        mine = lambda x: whole or x.get("section") == sec["slug"]
+        items = [("tool", t["slug"], t["name"]) for t in tools if not t.get("series") and mine(t)]
+        for s in series:
+            if mine(s) and in_ser(s):
+                items += [("tool", t["slug"], t["name"]) for t in in_ser(s)] if s.get("nav_tools") else [("series", s["slug"], s["title"])]
+        if items:
+            out.append((sec["slug"], sec["title"], items))
+    return out
 
 
 def nav_block(cfg, cat, here, current, tool_page=False, extra_tool=None):
     """The site bar for one page, as a <!-- tool4that:nav --> block.
     cat: the category slug; here: the site path of the page's folder ("lockdown-range/windows/", "cyber/");
-    current: ("tool", slug), ("series", slug), or ("category", slug); tool_page: add NAV_SCRIPT and the address a
-    downloaded copy points its links at; extra_tool: a tool tools.json doesn't list yet (from add_tools.py)."""
+    current: ("tool", slug), ("series", slug), or ("category", slug); tool_page: NAV_SCRIPT, the NAV_ACTS buttons,
+    and the address a downloaded copy points its links at (hub pages get NAV_HUB_SCRIPT); extra_tool: a tool
+    tools.json doesn't list yet (from add_tools.py)."""
     c = nav_category(cfg, cat)
     e = lambda s: html.escape(s, quote=True)
     label, up = c["nav_label"], "../" * here.count("/")
@@ -538,40 +579,30 @@ def nav_block(cfg, cat, here, current, tool_page=False, extra_tool=None):
     tools = [t for t in tools if t.get("category") == cat]
     cur = lambda kind, slug: ' aria-current="page"' if current == (kind, slug) else ""
     link = lambda path, text, attrs="": f'<a{attrs} href="{e(up + path)}">{e(text)}</a>'
-    trail = []
-    if current[0] != "category":
-        trail.append(link(cat + "/", label))
+    # the menu of the current page: its tool's entry, or, for a tool of a series listed as one link, its series
+    owner = current
     if current[0] == "tool":
-        t = next(t for t in tools if t["slug"] == current[1])
+        t = next((t for t in tools if t["slug"] == current[1]), {})
         s = next((s for s in cfg.get("series", []) if s["slug"] == t.get("series")), None)
-        if s:
-            trail.append(link(s["slug"] + "/", s["title"]))
-    out = ["<li>" + link(cat + "/", f"All {label} tools", ' class="t4t-nav-all"' + cur("category", cat)) + "</li>"]
-    # a tool that NAV_MORE links to appears there, in the closing group, in place of the tool list
-    more_links = {arg for kind, _, arg in NAV_MORE if kind == "link"}
-    listed = {t["slug"] + "/" for t in tools}
-    for title, groups in nav_groups(cfg, cat, [t for t in tools if t["slug"] + "/" not in more_links]):
-        items = []
-        for s, ts in groups:
-            lis = "".join(f'<li>{link(t["slug"] + "/", t["name"], cur("tool", t["slug"]))}</li>' for t in ts)
-            items.append(f'<li class="t4t-nav-ser">{link(s["slug"] + "/", s["title"], cur("series", s["slug"]))}<ul>{lis}</ul></li>' if s else lis)
-        body = "<ul>" + "".join(items) + "</ul>"
-        out.append(f'<li><span class="t4t-nav-h">{e(title)}</span>{body}</li>' if title else f"<li>{body}</li>")
-    more = []
-    for kind, text, arg in NAV_MORE:
-        if kind == "link" and arg in listed:
-            more.append(f"<li>{link(arg, text, cur('tool', arg.rstrip('/')))}</li>")
-        elif kind == "button" and tool_page:
-            more.append(f'<li><button type="button" data-t4t-nav-act="{e(arg)}">{e(text)}</button></li>' + (NAV_OUT if arg == "copy-code" else ""))
-    if more:
-        out.append('<li class="t4t-nav-more"><ul>' + "".join(more) + "</ul></li>")
+        if s and not s.get("nav_tools"):
+            owner = ("series", s["slug"])
+    groups = []
+    for slug, title, items in nav_menus(cfg, cat, tools):
+        lis = "".join(f'<li>{link(s + "/", name, cur(kind, s))}</li>' for kind, s, name in items)
+        if tool_page:
+            acts = [(text, act) for tool, text, act in NAV_ACTS if any(k == "tool" and s == tool for k, s, _ in items)]
+            if acts:
+                lis += '<li class="t4t-nav-more"><ul>' + "".join(f'<li><button type="button" data-t4t-nav-act="{e(act)}">{e(text)}</button></li>'
+                                                                 + (NAV_OUT if act == "copy-code" else "") for text, act in acts) + "</ul></li>"
+        here_cls = " t4t-nav-here" if any((k, s) == owner for k, s, _ in items) else ""
+        groups.append(f'<li class="t4t-nav-g{here_cls}"><a class="t4t-nav-t" href="{e(up + cat + "/#" + slug)}">{e(title)}</a>'
+                      f'<span class="t4t-nav-h">{e(title)}</span><ul class="t4t-nav-panel" id="t4t-nav-p-{e(slug)}">{lis}</ul></li>')
     base = f' data-t4t-nav-base="{e(SITE + "/" + here)}"' if tool_page else ""
-    bar = (f'<div class="t4t-nav" id="t4t-nav"{base}><style>{NAV_CSS}{"" if tool_page else NAV_CSS_HUB}</style><div class="t4t-nav-in">'
-           + (f'<nav class="t4t-nav-trail" aria-label="{e(label)}"><ol>' + "".join(f"<li>{x}</li>" for x in trail) + "</ol></nav>" if trail else "")
-           + ("" if tool_page else HUB_MENU) + f'<details class="t4t-nav-menu"><summary>{e(label)} tools</summary>'
-           + f'<nav class="t4t-nav-panel" aria-label="{e(label)} tools"><ul>' + "".join(out) + "</ul></nav></details>"
-           + ("" if tool_page else "</div>") + "</div>"
-           + (f"<script>{NAV_SCRIPT}</script>" if tool_page else "") + "</div>")
+    bar = (f'<div class="t4t-nav" id="t4t-nav"{base}><style>{NAV_CSS}</style><nav class="t4t-nav-in" aria-label="{e(label)}">'
+           + link(cat + "/", label, ' class="t4t-nav-top"' + cur("category", cat))
+           + f'<a class="t4t-nav-mb" href="{e(up + cat + "/")}">Menu</a>'
+           + '<ul class="t4t-nav-gs" id="t4t-nav-gs">' + "".join(groups) + "</ul></nav>"
+           + f"<script>{NAV_SCRIPT if tool_page else NAV_HUB_SCRIPT}</script></div>")
     return "<!-- tool4that:nav -->" + bar + "<!-- /tool4that:nav -->\n"
 
 
@@ -679,9 +710,9 @@ def refresh_nav(files):
     sys.exit(1 if failed else 0)
 
 
-# ---- The progress code and My Cyber progress ----------------------------------------------------------------------
+# ---- The progress code and Record ----------------------------------------------------------------------
 CODEC = ROOT / "design" / "progress-code.js"
-PROGRESS_SLUG = "my-cyber-progress"
+PROGRESS_SLUG = "record"
 DONE_BLOCK = re.compile(r"/\*@t4t-done\*/([\s\S]*?)/\*@/t4t-done\*/")
 MASTERY_BLOCK = re.compile(r"/\*@t4t-mastery\*/([\s\S]*?)/\*@/t4t-mastery\*/")
 PROGRESS_BLOCK = re.compile(r"/\*@progress-code\*/([\s\S]*?)/\*@/progress-code\*/")
@@ -756,7 +787,7 @@ def done_segment(block):
 
 
 def page_entries(data):
-    """{g: {"k", "href", "ids" (expanded)}} from My Cyber progress's page data: every object holding an integer "g" and
+    """{g: {"k", "href", "ids" (expanded)}} from Record's page data: every object holding an integer "g" and
     a list "ids" (or "slots"), first one per g, those in a top-level "segments" list first; "href" is the tool's site
     path ("lockdown-range/windows/")."""
     out = {}
@@ -794,12 +825,12 @@ def mastery_classes(block):
 
 
 def page_segments(data):
-    """{g: expanded slot ids} from My Cyber progress's page data (see page_entries)."""
+    """{g: expanded slot ids} from Record's page data (see page_entries)."""
     return {g: e["ids"] for g, e in page_entries(data).items()}
 
 
 def progress_problems(cfg):
-    """Why My Cyber progress and the Cyber tools are out of step (build_hub.py refuses to build while any holds), or []
+    """Why Record and the Cyber tools are out of step (build_hub.py refuses to build while any holds), or []
     while tools.json doesn't list the page yet:
       - design/progress-code.js's encode part must equal CODE_ENC (the encoder the site bar carries), and the page's
         /*@progress-code*/ block must hold CODE_ENC and design/progress-code.js's decode part, each between its
@@ -903,15 +934,15 @@ def progress_problems(cfg):
 # SYS_LABELS, SYS_PALETTE, and each tool's "system" in tools.json are the one source. Five kinds of file carry a copy
 # of a name, a letter, or a mapping, each written by a builder from that source or held in a tool's own script:
 #   - a manifest's "system" per tool (add_tools.py copies it into tools.json);
-#   - the Study Map's page data: each app's "sys", "sysNames", and "sysMarks" (build_study_map.py);
-#   - My Cyber progress's page data: each segment's "sys", "sysNames", "sysMarks", and each Defense Ladder group's "sys", which
+#   - the Concept Codex's page data: each app's "sys", "sysNames", and "sysMarks" (build_study_map.py);
+#   - Record's page data: each segment's "sys", "sysNames", "sysMarks", and each Defense Ladder group's "sys", which
 #     repeats its unit's sys: key in the published course page (build_progress_page.py);
 #   - the /*@t4t-sys-labels*/ block of a tool whose own script writes system chips and marks (SYS_LABEL_TOOLS).
 # sys_problems lists every copy that disagrees, and build_hub.py refuses to build while it lists any, so a change to
 # the source reaches every page or the build says which builder to run.
 SM_DATA = re.compile(r'<script type="application/json" id="sm-data">([\s\S]*?)</script\s*>', re.I)
 SYS_LABELS_BLOCK = re.compile(r"/\*@t4t-sys-labels\*/([\s\S]*?)/\*@/t4t-sys-labels\*/")
-STUDY_MAP_SLUG, COURSE_SLUG = "study-map", "defense-ladder"
+STUDY_MAP_SLUG, COURSE_SLUG = "concept-codex", "defense-ladder"
 # the tools whose own script writes system chips and marks: every page of theirs carries the names and letters as one
 # JSON object between /*@t4t-sys-labels*/ and /*@/t4t-sys-labels*/, equal to sys_labels()
 SYS_LABEL_TOOLS = ("defense-ladder", "net-drills/trouble-tickets")
@@ -962,9 +993,9 @@ def sys_problems(cfg):
             out.append(f'{t["file"]}: its {what} page data is unreadable')
             return t["file"], None
 
-    # the Study Map: each app's system, the names, and the letters
+    # the Concept Codex: each app's system, the names, and the letters
     f, data = page_json(STUDY_MAP_SLUG, SM_DATA, "sm-data")
-    way = "rebuild the Study Map (build_study_map.py, then add_tools.py manifests/learning.json)"
+    way = "rebuild the Concept Codex (build_study_map.py, then add_tools.py manifests/learning.json)"
     if f and data is None:
         out.append(f"{f}: its sm-data page data is missing; {way}")
     elif f:
@@ -975,9 +1006,9 @@ def sys_problems(cfg):
         if data.get("sysNames") != names or data.get("sysMarks") != marks:
             out.append(f"{f}: its system names or letters differ from SYS_LABELS; {way}")
 
-    # My Cyber progress: each segment's system, the names, and each course group's system against the course page
+    # Record: each segment's system, the names, and each course group's system against the course page
     f, data = page_json(PROGRESS_SLUG, CP_DATA, "cp-data")
-    way = "rebuild My Cyber progress (build_progress_items.py --write, build_progress_page.py, then add_tools.py manifests/learning.json)"
+    way = "rebuild Record (build_progress_items.py --write, build_progress_page.py, then add_tools.py manifests/learning.json)"
     if f and data is not None:
         course = by_slug.get(COURSE_SLUG)
         units = None

@@ -5,7 +5,7 @@
 // there (or the file named in T4T_WORD_CHECK); without it, that one check is skipped and says so. The registry beside
 // that file (progress_items.json), when present, is compared with the course model of the length proof (section 6).
 // The writer makes CY2; CY1 samples come from OLD below, a frozen copy of the CY1 writer. Section 5c reads the codec as
-// committed before Placement Check (git df9a393) from this checkout's history, and says SKIP where git or that commit is
+// committed before Baseline (git df9a393) from this checkout's history, and says SKIP where git or that commit is
 // absent.
 'use strict';
 const fs = require('fs'), path = require('path'), os = require('os'), cp = require('child_process');
@@ -72,7 +72,7 @@ const cy1Encode = OLD.encode, cy1Group = OLD.group;
   const odd = src.match(/[^\t\n\r\x20-\x7e]/);
   check(/^[\t\n\r\x20-\x7e]*$/.test(src), 'design/progress-code.js holds only ASCII, so the reader\'s character classes stay written as \\u escapes',
     odd ? 'U+' + odd[0].charCodeAt(0).toString(16).toUpperCase().padStart(4, '0') + ' at character ' + odd.index : '');
-  check(Buffer.byteLength(ENC) < 7300, 'the encode part the site bar carries stays near 7,200 bytes (6,407 before Placement Check)', Buffer.byteLength(ENC) + ' bytes');
+  check(Buffer.byteLength(ENC) < 7300, 'the encode part the site bar carries stays near 7,200 bytes (6,407 before Baseline)', Buffer.byteLength(ENC) + ' bytes');
   fs.rmSync(dir, { recursive: true, force: true });
 }
 
@@ -426,7 +426,7 @@ function pasted(name, enc, grp, rec, how) {
   check(JSON.stringify(h.how[12]) === '[37,0]' && JSON.stringify(h.how[3]) === '[]', 'collect: an entry shorter than its fields reads as not measured, and an unreadable record as none', JSON.stringify(h.how));
   const code = C.group(C.encode(c.rec, c.how)), back = C.read(code);
   check(back.kind === 'ok' && back.mastery[12].join() === '37,27,8,38' && back.mastery[40].join() === '0,40,0,5' && back.mastery[3].join() === '0,0', 'collect, encode, read: the code carries what the store holds', code);
-  // Placement Check's results ride beside the records: place and placeN, from t4t.place.<system> alone
+  // Baseline's results ride beside the records: place and placeN, from t4t.place.<system> alone
   const pr = (k, b, r, a, more) => JSON.stringify(Object.assign({ v: 1, k, b, r, a, n: 1, q: 0 }, more || {}));
   check(c.place === null && c.placeN === 0, 'collect: a store without placement results gives place null and placeN 0', JSON.stringify([c.place, c.placeN]));
   const pstore = { ['t4t.done.' + tt]: r(tt, 12, '2212'), 't4t.place.windows': pr('windows', 1, 2, [14, 25], { d: { pool: 'x', used: 900, items: [['f14q.4', 2]] } }), 't4t.place.cisco': pr('cisco', 2, 4, []),
@@ -544,7 +544,7 @@ const gam = v => { const s = v.toString(2); return Array(s.length - 1).fill(0).c
   check(ms2 < 1000 && kinds.damaged === 400 && walks === 0, 'CY2: read 400 more times as the class view joins a line at a time below it, it stays damaged, takes under a second in all, and never decodes the run that failed again', ms2 + ' ms, ' + JSON.stringify(kinds) + ', ' + walks + ' stream walks');
 }
 
-// 5b. Tag 2, Placement Check's results: place (the writer) and placeRead (the reader)
+// 5b. Tag 2, Baseline's results: place (the writer) and placeRead (the reader)
 const PK = ['windows', 'unix', 'cisco'];
 const pStore = o => ({ getItem: k => (Object.prototype.hasOwnProperty.call(o, k) ? o[k] : null) });
 const pRec = (k, b, r, a) => JSON.stringify({ v: 1, k, b, r, a, n: 1, q: 0 });
@@ -643,10 +643,10 @@ const pCode = b => { b = b.slice(); while (b.length % 5) b.push(0); let o = ''; 
   check(odd2 === 0, 'every bit of a full section flipped behind valid check characters still frames: placeRead gives null or results in range', flips + ' flips, ' + odd2 + ' otherwise');
 }
 
-// 5c. The codec as committed before Placement Check (git df9a393, Phase 6): every code it writes reads the same with
+// 5c. The codec as committed before Baseline (git df9a393, Phase 6): every code it writes reads the same with
 // this reader, this writer gives its codes byte for byte when no placement result is stored, and its reader takes a
 // code with placement results as it takes any section it does not know (ok, the records and mastery as written, the
-// bits in sections[2], and 2 listed in skipped, so its My Cyber progress says the code also carries a part that page
+// bits in sections[2], and 2 listed in skipped, so its Record says the code also carries a part that page
 // learns about in a later update)
 {
   const g = cp.spawnSync('git', ['-C', ROOT, 'show', 'df9a393:design/progress-code.js'], { encoding: 'utf8', maxBuffer: 1 << 24 });
@@ -929,7 +929,7 @@ const countsWith = extra => { const o = {}; for (const g in SEG) o[g] = SEG[g] +
   // CY2: a fully finished course stays under 2,000 characters as copied
   const ALLOW = 160, COURSE = course(0), FULL = course(ALLOW);
   // the reserve the proof carries for tag 2: format, then three entries of taken, strength, areas, and five area ids
-  // (Phase 4's sizing). Placement Check's writer needs 113 bits at most (four areas, then three reaches), inside it
+  // (Phase 4's sizing). Baseline's writer needs 113 bits at most (four areas, then three reaches), inside it
   const PLACE = 2 + 3 * (1 + 2 + 3 + 5 * 7);
   check(PLACE === 125, 'the length proof reserves 125 bits for the placement section');
   const FULLP = C.place(pStore({ 't4t.place.windows': pRec('windows', 2, 4, [127, 126, 125, 124]), 't4t.place.unix': pRec('unix', 2, 4, [1, 2, 3, 4]), 't4t.place.cisco': pRec('cisco', 2, 4, [5, 6, 7, 8]) }));
@@ -994,7 +994,7 @@ const countsWith = extra => { const o = {}; for (const g in SEG) o[g] = SEG[g] +
   let over = 0, seen = 0;
   for (const extra of [0, 62, ALLOW]) for (const L of adv[extra + 'any'].codes.concat(adv[extra].codes)) { seen++; if (lengthAt(L.rec, L.how, 4, PLACE) > pr[extra].copied) over++; }
   check(over === 0, 'proof: every adversary code built at level 4 measures at or under the bound', seen + ' codes, ' + over + ' over');
-  // the worst case with Placement Check's largest real section (113 bits): the proof's bound, and the writer's longest
+  // the worst case with Baseline's largest real section (113 bits): the proof's bound, and the writer's longest
   // adversary code carrying that section, at 1,783 slots (today) and 1,881 (the allowance)
   const worst = {};
   for (const [extra, slots] of [[62, '1,783'], [ALLOW, '1,881']]) {
