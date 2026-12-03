@@ -145,7 +145,9 @@ footer { border-top: 1px solid var(--rule); padding: 18px 0 30px; font-size: 13p
 # with data-t4t-sys takes its system's tint and 4px band (light) or 2px outline, glow, and band (dark), and opens its
 # badge list with a chip that names the system. A card of every system shows the three-stripe band and keeps its
 # neutral edge; a card of no system stays plain. Light muted text darkens so it holds 4.5:1 on the tints. Links and
-# buttons keep the site's blue. head() appends this after STYLE, so every other page keeps its bytes.
+# buttons keep the site's blue. head() appends this after STYLE, so every other page keeps its bytes. The second part
+# is the minimal layout of those pages: the bar's row in the page column, a short header with the tabs in it, compact
+# cards with a Details, system columns, and About these tools at the foot.
 HUB_SYS = prep.sys_css("none") + """
 body { background: var(--t4t-page, var(--paper)); }
 @media (prefers-color-scheme: light) { :root { --muted:#546575; } }
@@ -154,12 +156,74 @@ body { background: var(--t4t-page, var(--paper)); }
   background-size: 100% 4px, 100% 100%; background-repeat: no-repeat; }
 .badges li.sys { background: var(--t4t-sys-tint, transparent); color: var(--t4t-sys, var(--ink-2)); border-radius: 999px; font-size: 12.5px; }
 .syskey { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; margin: 0 0 14px; font-size: 14px; color: var(--ink-2); }
-.tabs ul { display: flex; flex-wrap: wrap; gap: 4px; margin: 6px 0 22px; padding: 0; list-style: none; border-bottom: 2px solid var(--rule); }
-.tabs a { display: block; margin-bottom: -2px; padding: 8px 14px; border-bottom: 3px solid transparent; border-radius: 6px 6px 0 0; font-weight: 700; color: var(--ink-2); text-decoration: none; }
-.tabs a:hover { color: var(--ink); background: var(--sheet); text-decoration: underline; }
-.tabs a[aria-current] { color: var(--ink); background: var(--sheet); border-bottom-color: var(--go); }
+""" + """
+/* the site bar's row lines up with the page's column, so bar and header read as one navy block */
+body #t4t-nav .t4t-nav-in { max-width: 1040px; margin: 0 auto; padding-left: 20px; padding-right: 20px; }
+.vh { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; border: 0; }
+.hero.small { padding: 16px 0 22px; }
+.hero-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 16px; margin: 0 0 14px; }
+.hero-top .logo { margin: 0; font-size: 20px; }
+.hero-top .logo a { gap: 10px; }
+.hero-top .crumb { margin: 0; }
+.hero .crumb a:focus-visible, .hero .logo a:focus-visible { outline: 3px solid #8CC4F2; outline-offset: 2px; }
+.hero .lede { margin-top: 6px; font-size: 17px; }
+/* the tabs: large buttons in the header, an icon over each label; the chosen one is filled white */
+.tabs ul { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 132px); gap: 10px; margin: 18px 0 0; padding: 0; list-style: none; }
+.tabs a { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; min-height: 64px; padding: 9px 4px 8px; border: 1.5px solid #5A7090; border-radius: 10px;
+  background: #1C2D48; color: #FFFFFF; font-weight: 700; font-size: 15px; line-height: 1.15; text-align: center; text-decoration: none; }
+.tabs a svg { flex: none; }
+.tabs a:hover { background: #26395A; border-color: #8FA3BF; }
+.tabs a:hover span { text-decoration: underline; }
+.tabs a:focus-visible { outline: 3px solid #8CC4F2; outline-offset: 2px; }
+.tabs a[aria-current] { background: #FFFFFF; border-color: #FFFFFF; color: #13223A; box-shadow: inset 0 -4px 0 #0A7552; }
+.tabs a[aria-current]:hover span { text-decoration: none; }
 .tabp { scroll-margin-top: 12px; }
+/* with the tabs on, a tab's own link opens the page at its top, header and tabs in view */
+html.tabs-on .tabp { scroll-margin-top: 100vh; }
 html:not(.tabs-on) .tabp + .tabp { margin-top: 40px; }
+html.tabs-on .tabp > .section-h { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; border: 0; }
+main { padding-top: 22px; }
+.section-intro { margin: 0 0 16px; font-size: 16px; }
+.series-h { margin: 26px 0 2px; }
+.series-line { margin: 0 0 4px; color: var(--ink-2); font-size: 15px; }
+/* compact cards: icon, name (the one link that opens the tool), tagline; Details holds the rest */
+.tools { grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr)); gap: 14px; margin-bottom: 26px; }
+.tool { padding: 16px 16px 6px; gap: 6px; }
+.tool-head { align-items: flex-start; }
+.tool .tool-name { font-size: 18px; }
+.tool .actions { gap: 8px; margin-top: auto; padding-top: 4px; }
+.tool .btn { padding: 7px 13px; font-size: 14.5px; }
+html.cards-on li.tool { cursor: pointer; }
+html.cards-on li.tool .more-body, html.cards-on li.tool .dlmenu ul { cursor: auto; }
+/* system columns: Cisco, Unix-like, Windows, left to right; rows line up across the columns (subgrid) */
+.syscols { margin: 0 0 26px; }
+.syscols .syscol { margin-bottom: 14px; }
+@media (min-width: 760px) {
+  .syscols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: 14px; row-gap: 14px; }
+  .syscols .syscol { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: subgrid; margin: 0; }
+  .syscol[data-col="cisco"] { grid-column: 1; } .syscol[data-col="unix"] { grid-column: 2; } .syscol[data-col="windows"] { grid-column: 3; }
+""" + "".join(f"  .rows-{n} .syscol {{ grid-row: 1 / span {n}; }}\n" for n in range(1, 9)) + """}
+.tool .tagline { color: var(--ink-2); font-weight: 400; font-size: 14.5px; line-height: 1.35; margin-top: 3px; }
+details.more > summary, details.about > summary { display: flex; align-items: center; min-height: 44px; cursor: pointer; list-style: none; font-weight: 700; color: var(--focus); width: max-content; }
+details.more > summary { font-size: 14.5px; }
+details.more > summary::-webkit-details-marker, details.about > summary::-webkit-details-marker { display: none; }
+details.more > summary::after, details.about > summary::after { content: "\\00a0\\25B8"; content: "\\00a0\\25B8" / ""; }
+details.more[open] > summary::after, details.about[open] > summary::after { content: "\\00a0\\25BE"; content: "\\00a0\\25BE" / ""; }
+details.more > summary:hover, details.about > summary:hover { text-decoration: underline; }
+.more-body { display: grid; gap: 12px; padding: 2px 0 12px; }
+.series-more { margin: 0 0 10px; }
+.series-more .cat-note { margin: 0 0 6px; }
+.about { margin: 12px 0 28px; padding-top: 4px; border-top: 1px solid var(--rule); }
+.about > summary { font-size: 16px; }
+.about .cat-note { margin: 4px 0 12px; }
+@media (prefers-color-scheme: dark) { .tabs a { background: #16243A; border-color: #4A5F7E; } .tabs a:hover { background: #1F3150; } }
+@media (max-width: 600px) {
+  .tabs ul { grid-auto-columns: minmax(0, 1fr); gap: 5px; margin-top: 14px; }
+  .tabs a { min-height: 60px; padding: 8px 2px 7px; font-size: 13px; border-radius: 8px; }
+  .hero h1 { font-size: 28px; }
+  .hero .lede { font-size: 16px; }
+}
+@media (max-width: 380px) { .hero .wrap { padding-left: 16px; padding-right: 16px; } .tabs ul { gap: 4px; } .tabs a { font-size: 12.5px; } }
 """
 # The category page's tabs (a category with the site bar): one tab per section, each a link to its section
 # (cyber/#my-stats). Without script every section shows and the tabs jump to them; TABS shows the section the address
@@ -175,6 +239,16 @@ TABS = ("(function(){var d=document,n=d.querySelector('.tabs'),P=d.querySelector
         "n.addEventListener('click',function(e){var a=e.target.closest&&e.target.closest('a[href^=\"#\"]');if(!a)return;e.preventDefault();"
         "if(location.hash!==a.getAttribute('href'))history.pushState(null,'',a.getAttribute('href'));pick();});"
         "window.addEventListener('hashchange',pick);window.addEventListener('popstate',pick);pick();})();")
+# CARDS (the hub pages with the site bar): a click on a card anywhere outside its links, buttons, summaries, and open
+# Details opens or closes its Details. A click that ends a text selection, or the second click of a double click,
+# changes nothing. The Details summary stays the keyboard's control, and without script the Details works alone.
+CARDS = ("(function(){var d=document;d.documentElement.classList.add('cards-on');"
+         "d.addEventListener('click',function(e){var t=e.target,c,m,s;if(e.defaultPrevented||e.button||e.detail>1||!t.closest)return;"
+         "c=t.closest('li.tool');if(!c||t.closest('a,button,summary,input,select,textarea,label,details.dlmenu,.more-body'))return;"
+         "s=window.getSelection&&window.getSelection();if(s&&!s.isCollapsed&&String(s).trim())return;"
+         "m=c.querySelector('details.more');if(m)m.open=!m.open;});})();")
+# System columns: a group whose cards each cover one system lays them out by system, left to right in this order.
+SYS_COLS = ("cisco", "unix", "windows")
 # The color key names each system's color in a word. The word is worked out from SYS_PALETTE (the hue of the light line
 # color and of the dark outline color), so a retuned palette changes the sentence with it, and a pair of values that
 # HUE_WORDS gives no single word stops the build.
@@ -239,10 +313,59 @@ def size(kb): return f"{kb} KB" if kb < 1024 else f"{kb / 1024:.1f} MB"
 # A card with a second .html download lists one meta line per file; SHA&#8209;256 uses a non-breaking hyphen, so the
 # label stays on one line next to its fingerprint.
 
+# The tabs' icons (a section's "icon" in tools.json): line drawings in the text color, 24 px, above each tab's label.
+TAB_ICONS = {
+    "chart": '<path d="M4 20h16"/><path d="M7 16v-4M12 16V7M17 16v-6"/>',
+    "book": '<path d="M12 6.5C10 5 7 4.6 4 5v13c3-.4 6 0 8 1.5 2-1.5 5-1.9 8-1.5V5c-3-.4-6 0-8 1.5z"/><path d="M12 6.5v13"/>',
+    "target": '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r=".9" fill="currentColor"/>',
+    "screen": '<rect x="3.5" y="4.5" width="17" height="11.5" rx="1.5"/><path d="M8.5 20h7M12 16v4"/>',
+    "team": '<circle cx="9" cy="8.5" r="3"/><path d="M3.5 19c.6-3.2 2.8-5 5.5-5s4.9 1.8 5.5 5"/><circle cx="16.5" cy="9.5" r="2.4"/><path d="M15.5 14.2c2.6-.3 4.5 1.3 5 4.3"/>',
+}
+def tab_icon(name):
+    return ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" '
+            f'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">{TAB_ICONS.get(name, TAB_ICONS["target"])}</svg>')
+
+def compact_card(t, base, lvl):
+    """One tool's card on the hub pages of a category with the site bar: the system band and tint (data-t4t-sys), the
+    icon, the name (a link to the tool), the tagline, and the action buttons (Open, the downloads, Defense Ladder's
+    grade menu, Cyber PUG's photo edition). A native Details (<details><summary>) holds the rest: the description, the
+    tags (opened by the system chip), the download note, and the Updated / size / SHA-256 lines. CARDS adds a click
+    anywhere else on the card to open or close it; without script the Details works alone."""
+    chip = prep.SYS_LABELS[t["system"]][0]
+    badges = (f'<li class="sys t4t-chip">{e(chip)}</li>' if chip else "") + "".join(f"<li>{e(b)}</li>" for b in t.get("badges", []) if not chip or b.lower() != chip.lower())
+    label = t.get("download_label", "Download .html")
+    opens = "".join(f'<a class="btn" href="{base}{e(x["file"])}">{e(x["open_label"])}</a>' for x in t.get("extras", []) if x.get("open_label"))
+    note = f'<p class="desc">{e(t["download_note"])}</p>' if t.get("download_note") else ""
+    if t.get("download_menu"):
+        items = [(t.get("download_label", "Everything"), t, t["file"], t["download_as"])] + [
+            (x["label"], x, x["file"], x.get("download_as") or Path(x["file"]).name) for x in html_extras(t)]
+        lis = "".join(f'<li><a href="{base}{e(f)}" download="{e(da)}">{e(lab)}</a><span class="dlm">{size(x["_kb"])} &middot; Updated {x["updated"]} &middot; SHA&#8209;256<code>{x["sha256"]}</code></span></li>'
+                      for lab, x, f, da in items)
+        actions = opens + f'<details class="dlmenu"><summary class="btn">{e(t.get("download_menu_label", "Download"))}</summary><ul>{lis}</ul></details>'
+        meta = ""
+    else:
+        extras = "".join(f'<a class="btn" href="{base}{e(x["file"])}" download="{e(x.get("download_as") or Path(x["file"]).name)}">{e(x["label"])}</a>' for x in t.get("extras", []))
+        actions = opens + f'<a class="btn" href="{base}{e(t["file"])}" download="{e(t["download_as"])}">{e(label)}</a>' + extras
+        if html_extras(t):
+            meta = "".join(f'<p class="meta">{e(lab)} &middot; Updated {x["updated"]} &middot; {size(x["_kb"])} &middot; SHA&#8209;256<code>{x["sha256"]}</code></p>'
+                           for lab, x in [(label, t)] + [(x["label"], x) for x in html_extras(t)])
+        else:
+            meta = f'<p class="meta">Updated {t["updated"]} &middot; {t["_kb"]} KB &middot; SHA&#8209;256<code>{t["sha256"]}</code></p>'
+    actions = f'<a class="btn primary" href="{base}{e(t["slug"])}/">Open</a>' + actions
+    return (f'      <li class="tool" data-t4t-sys="{e(t["system"])}">\n'
+            f'        <div class="tool-head">{mark(t.get("icon", "four"), 40)}<div><h{lvl} class="tool-name"><a href="{base}{e(t["slug"])}/">{e(t["name"])}</a></h{lvl}><p class="tagline">{e(t["tagline"])}</p></div></div>\n'
+            f'        <div class="actions">{actions}</div>\n'
+            f'        <details class="more"><summary>Details<span class="vh">: {e(t["name"])}</span></summary><div class="more-body">\n'
+            f'          <p class="desc">{e(t["description"])}</p>\n'
+            f'          <ul class="badges" aria-label="Tags">{badges}</ul>{note}{meta}\n'
+            '        </div></details>\n'
+            '      </li>\n')
+
 def tool_card(t, base, lvl=3, colored=False):
-    """One tool's card. colored (the hub pages of a category with the site bar): the card carries its tool's system
-    as data-t4t-sys, and its badge list opens with a chip that names the system; a badge with the same text is left
-    out, so the name shows once."""
+    """One tool's card. colored (the hub pages of a category with the site bar): the compact card (compact_card).
+    Otherwise the full card, as every page outside the site bar's category shows it."""
+    if colored:
+        return compact_card(t, base, lvl)
     chip = prep.SYS_LABELS[t["system"]][0] if colored else ""
     tool = f'<li class="tool" data-t4t-sys="{e(t["system"])}">' if colored else '<li class="tool">'
     badges = (f'<li class="sys t4t-chip">{e(chip)}</li>' if chip else "") + "".join(f"<li>{e(b)}</li>" for b in t.get("badges", []) if not chip or b.lower() != chip.lower())
@@ -406,28 +529,50 @@ home = head(title, desc, SITE + "/", SITE + "/og-image.png") + f"""<body>
 
 # ---- one page per category, plus an all-tools page
 def note(x): return f'    <p class="cat-note">{e(x["note"])}</p>\n' if x.get("note") else ""
-def cards(ts, base, lvl, colored=False): return '    <ul class="tools">\n' + "".join(tool_card(t, base, lvl, colored) for t in ts) + "    </ul>\n"
+def cards(ts, base, lvl, colored=False):
+    """A group's cards. On the hub pages of a category with the site bar, a group whose cards each cover one system
+    (Lockdown Drills, the Ranges) lays them out in system columns (SYS_COLS: Cisco, Unix-like, Windows, left to right,
+    and stacked in that order on phones), each column in tools.json order; any other group keeps the plain grid."""
+    if colored and len(ts) > 1 and all(t["system"] in SYS_COLS for t in ts) and len({t["system"] for t in ts}) > 1:
+        cols = [(s, [t for t in ts if t["system"] == s]) for s in SYS_COLS]
+        rows = max(len(c) for _, c in cols)
+        return (f'    <div class="syscols rows-{rows}">\n' + "".join(
+            f'    <ul class="tools syscol" data-col="{s}" aria-label="{e(prep.SYS_LABELS[s][0])}">\n' + "".join(tool_card(t, base, lvl, colored) for t in c) + "    </ul>\n"
+            for s, c in cols if c) + "    </div>\n")
+    return '    <ul class="tools">\n' + "".join(tool_card(t, base, lvl, colored) for t in ts) + "    </ul>\n"
 def series_block(s, base, lvl, colored=False):
     n = len(in_series(s["slug"]))
-    return (f'    <h{lvl} class="series-h" id="s-{e(s["slug"])}"><a href="{base}{e(s["slug"])}/">{e(s["title"])}</a><span class="count">{n} tool{"s" if n != 1 else ""}</span></h{lvl}>\n'
-            f'    <p class="cat-note">{e(s["description"])}</p>\n' + cards(in_series(s["slug"]), base, lvl + 1, colored))
+    head_ = f'    <h{lvl} class="series-h" id="s-{e(s["slug"])}"><a href="{base}{e(s["slug"])}/">{e(s["title"])}</a><span class="count">{n} tool{"s" if n != 1 else ""}</span></h{lvl}>\n'
+    if colored:
+        # one line under the name; the series' longer text sits in its Details
+        return (head_ + (f'    <p class="series-line">{e(s["line"])}</p>\n' if s.get("line") else "")
+                + f'    <details class="more series-more"><summary>Details<span class="vh">: {e(s["title"])}</span></summary><p class="cat-note">{e(s["description"])}</p></details>\n'
+                + cards(in_series(s["slug"]), base, lvl + 1, colored))
+    return head_ + f'    <p class="cat-note">{e(s["description"])}</p>\n' + cards(in_series(s["slug"]), base, lvl + 1, colored)
+def about(x, label, more=""):
+    """About these tools, at the foot of a hub page with the site bar: the page's longer text (more), its note (the
+    disclaimer), and the system color key, in a native Details."""
+    return (f'  <details class="about"><summary>About these tools</summary>\n{more}{note(x)}{sys_key(label)}  </details>\n')
+def tab_nav(c, secs):
+    """The Cyber page's tabs, in its header under the title: one link per section (#<slug>), an icon above each label."""
+    return ('    <nav class="tabs" aria-label="' + e(c["title"]) + ' groups"><ul>'
+            + "".join(f'<li><a href="#{e(sec["slug"])}">{tab_icon(sec.get("icon", ""))}<span>{e(sec["title"])}</span></a></li>' for sec in secs)
+            + "</ul></nav>\n")
 def listing(c, base, lvl=2, sectioned=False, colored=False, tabbed=False):
     """A category's tools: loose tools first (names at heading level lvl), then one group per series (heading lvl, names lvl+1).
     When sectioned, group everything under its section (heading lvl), with loose tools and series one level below.
-    colored (the category's own page, when it has the site bar): cards carry their system colors, and the color key
-    follows the category note. tabbed (the same page): each section sits in its own <section class="tabp" id="<slug>">
-    after a row of tabs that link to them, and TABS shows one at a time."""
-    key = sys_key(prep.nav_category(cfg, c["slug"])["nav_label"]) if colored else ""
+    colored (the category's own page, when it has the site bar): compact cards with their system colors; the note
+    and the color key go to About at the page's foot. tabbed (the same page): each section sits in its own
+    <section class="tabp" id="<slug>"> (its heading visually hidden while the tabs run, its intro one line), and the
+    tabs (tab_nav) sit in the header; TABS shows one section at a time."""
     secs = sections_in(c["slug"]) if sectioned else []
     if not secs:
         loose = loose_in(c["slug"])
-        out = note(c) + key + (cards(loose, base, lvl, colored) if loose else "")
+        out = ("" if colored else note(c)) + (cards(loose, base, lvl, colored) if loose else "")
         for s in series_in(c["slug"]):
             out += series_block(s, base, lvl, colored)
         return out
-    out = note(c) + key
-    if tabbed:
-        out += '    <nav class="tabs" aria-label="' + e(c["title"]) + ' groups"><ul>' + "".join(f'<li><a href="#{e(sec["slug"])}">{e(sec["title"])}</a></li>' for sec in secs) + "</ul></nav>\n"
+    out = "" if colored else note(c)
     for sec in secs:
         if tabbed: out += f'    <section class="tabp" id="{e(sec["slug"])}" aria-labelledby="sec-{e(sec["slug"])}">\n'
         out += f'    <h{lvl} class="section-h" id="sec-{e(sec["slug"])}">{e(sec["title"])}</h{lvl}>\n'
@@ -438,12 +583,22 @@ def listing(c, base, lvl=2, sectioned=False, colored=False, tabbed=False):
             out += series_block(s, base, lvl + 1, colored)
         if tabbed: out += "    </section>\n"
     return out
+# The hero of a hub page with the site bar: the logo (and, on the category page, "All categories") in one row, the
+# title, one short line, and on the category page the tabs.
+def hub_hero(title, line, crumb="", tabs=""):
+    return f"""<header class="hero small">
+  <div class="wrap">
+    <div class="hero-top">{LOGO("../")}{crumb}</div>
+    <h1>{e(title)}</h1>
+    <p class="lede">{e(line)}</p>
+{tabs}  </div>
+</header>
+"""
 for c in CATS:
-    colored = bool(prep.nav_category(cfg, c["slug"]))   # system colors, the bar's menus, and the tabs go with the site bar
+    colored = bool(prep.nav_category(cfg, c["slug"]))   # system colors, the bar's menus, the tabs, and the cards' clicks go with the site bar
     tabbed = colored and bool(sections_in(c["slug"]))
-    page = head(f"{c['title']} | {cfg['name']}", c["description"], f"{SITE}/{c['slug']}/", SITE + "/og-image.png", HUB_SYS if colored else "",
-                csp_for(*([prep.NAV_HUB_SCRIPT] if colored else []), *([TABS] if tabbed else []))) + f"""<body>{hub_nav(c["slug"], c["slug"] + "/", ("category", c["slug"]))}
-<header class="hero small">
+    secs = sections_in(c["slug"]) if tabbed else []
+    hero = (hub_hero(c["title"], c["tagline"], '<p class="crumb"><a href="../">&larr; All categories</a></p>', tab_nav(c, secs) if tabbed else "") if colored else f"""<header class="hero small">
   <div class="wrap">
     {LOGO("../")}
     <p class="crumb"><a href="../">&larr; All categories</a></p>
@@ -451,11 +606,14 @@ for c in CATS:
     <p class="lede">{e(c['description'])}</p>
   </div>
 </header>
-<main class="wrap">
+""")
+    page = head(f"{c['title']} | {cfg['name']}", c["description"], f"{SITE}/{c['slug']}/", SITE + "/og-image.png", HUB_SYS if colored else "",
+                csp_for(*([prep.NAV_HUB_SCRIPT] if colored else []), *([TABS] if tabbed else []), *([CARDS] if colored else []))) + f"""<body>{hub_nav(c["slug"], c["slug"] + "/", ("category", c["slug"]))}
+{hero}<main class="wrap">
   <section aria-label="{e(c['title'])} tools">
 {listing(c, "../", 2, sectioned=True, colored=colored, tabbed=tabbed)}  </section>
-</main>
-""" + (f"<script>{TABS}</script>\n" if tabbed else "") + FOOT
+{about(c, prep.nav_category(cfg, c["slug"])["nav_label"]) if colored else ""}</main>
+""" + (f"<script>{TABS}</script>\n" if tabbed else "") + (f"<script>{CARDS}</script>\n" if colored else "") + FOOT
     (ROOT / c["slug"]).mkdir(exist_ok=True)
     (ROOT / c["slug"] / "index.html").write_text(page, encoding="utf-8", newline="\n")
 for s in SERIES:
@@ -464,9 +622,18 @@ for s in SERIES:
     c = next(c for c in CATS if c["slug"] == s["category"])
     # the site bar's trail already links up to the category page, so a series page with the bar skips the back link
     colored = bool(prep.nav_category(cfg, c["slug"]))
-    crumb = "" if colored else f'\n    <p class="crumb"><a href="../{e(c["slug"])}/">&larr; {e(c["title"])}</a></p>'
-    page = head(f"{s['title']} | {cfg['name']}", s["description"], f"{SITE}/{s['slug']}/", SITE + "/og-image.png", HUB_SYS if colored else "",
-                csp_for(prep.NAV_HUB_SCRIPT) if colored else None) + f"""<body>{hub_nav(c["slug"], s["slug"] + "/", ("series", s["slug"]))}
+    if colored:
+        page = head(f"{s['title']} | {cfg['name']}", s["description"], f"{SITE}/{s['slug']}/", SITE + "/og-image.png", HUB_SYS,
+                    csp_for(prep.NAV_HUB_SCRIPT, CARDS)) + f"""<body>{hub_nav(c["slug"], s["slug"] + "/", ("series", s["slug"]))}
+{hub_hero(s["title"], s.get("line") or s["description"])}<main class="wrap">
+  <section aria-label="{e(s['title'])} tools">
+{cards(in_series(s["slug"]), "../", 2, colored)}  </section>
+{about(s, prep.nav_category(cfg, c["slug"])["nav_label"], f'    <p class="cat-note">{e(s["description"])}</p>' + chr(10))}</main>
+<script>{CARDS}</script>
+""" + FOOT
+    else:
+        crumb = f'\n    <p class="crumb"><a href="../{e(c["slug"])}/">&larr; {e(c["title"])}</a></p>'
+        page = head(f"{s['title']} | {cfg['name']}", s["description"], f"{SITE}/{s['slug']}/", SITE + "/og-image.png", "", None) + f"""<body>{hub_nav(c["slug"], s["slug"] + "/", ("series", s["slug"]))}
 <header class="hero small">
   <div class="wrap">
     {LOGO("../")}{crumb}
