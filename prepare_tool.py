@@ -713,6 +713,8 @@ def refresh_nav(files):
 # ---- The progress code and Record ----------------------------------------------------------------------
 CODEC = ROOT / "design" / "progress-code.js"
 PROGRESS_SLUG = "record"
+# Instructor Roster: built from Record's template with the same page data and codec block (build_progress_page.py)
+ROSTER_SLUG = "instructor-roster"
 DONE_BLOCK = re.compile(r"/\*@t4t-done\*/([\s\S]*?)/\*@/t4t-done\*/")
 MASTERY_BLOCK = re.compile(r"/\*@t4t-mastery\*/([\s\S]*?)/\*@/t4t-mastery\*/")
 PROGRESS_BLOCK = re.compile(r"/\*@progress-code\*/([\s\S]*?)/\*@/progress-code\*/")
@@ -840,7 +842,9 @@ def progress_problems(cfg):
         carry one /*@t4t-done*/ block with the same g, the same k, and the same slot list, and one /*@t4t-mastery*/
         block whose mastery data (the JSON object after "(T4T_DONE,") reads and lists one expected-time class per slot
         in its "t" (the helper's text is checked for identity in the kit, by test_mastery.js);
-      - no other page of the category may carry a /*@t4t-done*/ or a /*@t4t-mastery*/ block."""
+      - no other page of the category may carry a /*@t4t-done*/ or a /*@t4t-mastery*/ block;
+      - Instructor Roster, once tools.json lists it, carries the same /*@progress-code*/ block and the same page data
+        as Record, byte for byte and value for value (both come from one build of one template)."""
     t = next((t for t in cfg["tools"] if t["slug"] == PROGRESS_SLUG), None)
     if not t:
         return []
@@ -915,6 +919,19 @@ def progress_problems(cfg):
                            f"segment {g}{tag}")
             elif r["ids"] != s["ids"]:
                 out.append(f"{name}: its slot list for segment {g} ({len(r['ids'])} slots) differs from {f}'s ({len(s['ids'])} slots)")
+    ro = next((x for x in cfg["tools"] if x["slug"] == ROSTER_SLUG), None)
+    if ro and (ROOT / ro["file"]).is_file():
+        rp = (ROOT / ro["file"]).read_bytes().decode("utf-8")
+        way = "rebuild both (build_progress_page.py, then add_tools.py manifests/learning.json)"
+        if PROGRESS_BLOCK.findall(rp) != blocks[:1] or len(blocks) != 1:
+            out.append(f"{ro['file']}: its /*@progress-code*/ block differs from {f}'s; {way}")
+        rm = CP_DATA.search(rp)
+        try:
+            same = bool(m and rm) and json.loads(rm.group(1)) == json.loads(m.group(1))
+        except ValueError:
+            same = False
+        if not same:
+            out.append(f"{ro['file']}: its cp-data page data differs from {f}'s; {way}")
     for name, tool in files.items():
         if name in claimed or name == f or tool.get("category") != t.get("category") or not (ROOT / name).is_file():
             continue

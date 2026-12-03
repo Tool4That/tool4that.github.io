@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Record</title>
+<!--@record--><title>Record</title><!--@/record--><!--@roster--><title>Instructor Roster</title><!--@/roster-->
 <style>
 :root{
   box-sizing:border-box;
@@ -118,7 +118,9 @@ summary:hover{text-decoration:underline;text-underline-offset:3px}
 .vh{position:absolute;width:1px;height:1px;margin:-1px;padding:0;border:0;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap}
 /* words for paper only (the legend's line on the dash that stands for "not measured" there) */
 .cv-ppr{display:none}
-#cv-body[hidden],#cv-out[hidden],#cv-notes-box[hidden]{display:none}
+#cv-body[hidden],#cv-out[hidden],#cv-notes-box[hidden],#cmp-out[hidden],#cmp-notes-box[hidden]{display:none}
+#cmp-box{min-height:6rem;white-space:pre;overflow-x:auto}
+.cmp-lines li{overflow-wrap:anywhere}
 #cv-box{min-height:9rem;white-space:pre;overflow-x:auto}
 .cv-notes{margin:.2rem 0 0;padding-left:1.2rem}
 .cv-notes li{margin:.25rem 0;overflow-wrap:anywhere}
@@ -309,14 +311,21 @@ footer.foot{margin-top:1.6rem;padding-top:.8rem;border-top:1px solid var(--rule)
 </style>
 </head>
 <body>
-<a class="skip" href="#main">Skip to your progress</a>
+<!--@record--><a class="skip" href="#main">Skip to your progress</a><!--@/record--><!--@roster--><a class="skip" href="#main">Skip to the roster</a><!--@/roster-->
 <main id="main" class="wrap" tabindex="-1">
 <header class="top" data-t4t-band>
+<!--@record-->
   <h1>Record</h1>
   <p class="lede">Every question you check, every Range check you pass, and every task, finding, and ticket you solve shows up here.</p>
+<!--@/record--><!--@roster-->
+  <h1>Instructor Roster</h1>
+  <p class="lede">Read your learners’ progress codes, one or a whole class, see where class time pays off next, and compare today’s codes with an earlier roster.</p>
+<!--@/roster-->
 </header>
-<p class="nojs">This page reads your saved results with JavaScript. Switch JavaScript on to see them here, or open each Cyber tool to see its own progress.</p>
+<!--@record--><p class="nojs">This page reads your saved results with JavaScript. Switch JavaScript on to see them here, or open each Cyber tool to see its own progress.</p><!--@/record-->
+<!--@roster--><p class="nojs">This page reads progress codes with JavaScript. Switch JavaScript on to read them here.</p><!--@/roster-->
 <div id="app">
+<!--@record-->
   <section class="banner" id="banner" aria-labelledby="banner-t" hidden>
     <p id="banner-t">Results from an earlier visit are on this browser. Are they yours?</p>
     <div class="row"><button class="btn" type="button" id="keep">Keep my progress</button><button class="btn sec" type="button" id="to-finish">Finish on this computer</button></div>
@@ -324,12 +333,12 @@ footer.foot{margin-top:1.6rem;padding-top:.8rem;border-top:1px solid var(--rule)
 
   <section class="card" id="code-card" aria-labelledby="h-code">
     <h2 id="h-code">Your progress code</h2>
-    <p>Your progress code is your own record: keep it, move it to another device, or share it with a teacher, who can look at it on Record without saving it.</p>
+    <p>Your progress code is your own record: keep it, move it to another device, or share it with a teacher, who reads it in Instructor Roster without saving it.</p>
     <textarea id="code" readonly rows="4" spellcheck="false" aria-label="Your progress code" aria-describedby="code-len"></textarea>
     <p class="print-code" id="code-print"></p>
     <div class="row"><button class="btn" type="button" id="copy">Copy code</button><button class="btn sec" type="button" id="save-file">Download my progress file</button><span class="meta" id="code-len"></span><span class="say" id="copy-say" role="status"></span><span class="say" id="file-say" role="status"></span></div>
     <div class="msg bad" id="code-warn" role="status"></div>
-    <p class="note">A progress file holds the same code and the detail behind each rating: attempts, hints, shown answers, clean repeats, and active seconds. It is free of names, dates, and device details. Before you send it to a teacher, rename it with your name: a class view reads Koa.json as Koa.</p>
+    <p class="note">A progress file holds the same code and the detail behind each rating: attempts, hints, shown answers, clean repeats, and active seconds. It is free of names, dates, and device details. Before you send it to a teacher, rename it with your name: Instructor Roster reads Koa.json as Koa.</p>
     <p class="note">Copy and paste is the way to move a code. Typing works for short codes.</p>
     <p class="note">The code carries right and to-retry results and a mastery rating for each measured item. Your machines, notes, and reflections stay in each tool on this browser.</p>
     <p class="note" id="reads"></p>
@@ -353,10 +362,70 @@ footer.foot{margin-top:1.6rem;padding-top:.8rem;border-top:1px solid var(--rule)
     <div id="pl-body"></div>
     <p class="note">Baseline results stay apart from your practice results, so every count on this page stays as it is. <a id="pl-open" href="../baseline/">Open Baseline</a></p>
   </section>
+<!--@/record--><!--@roster-->
+  <section class="card" id="class" aria-labelledby="h-class">
+    <h2 id="h-class">Class view</h2>
+    <p>Paste each learner’s progress code to see the whole class in one table, with the items the most learners have to retry. One code works too.</p>
+    <p class="msg" id="cv-keep"><strong>Saves nothing in this browser.</strong> Names and codes stay on this computer: in this tab while it is open, and in the roster file you save.</p>
+    <div id="cv-body">
+      <label for="cv-box">Class roster, one learner per line</label>
+      <p class="note" id="cv-hint">Write a name, a colon or a comma, and the code, such as “Koa: CY2-A1NRR9WDPF JFMR3H”. A line that holds only a code shows as Learner 1, Learner 2, and so on. A comma after a code ends it, so more columns can follow.</p>
+      <textarea id="cv-box" rows="8" wrap="off" spellcheck="false" autocomplete="off" autocapitalize="off" aria-describedby="cv-hint"></textarea>
+      <div class="row"><button class="btn" type="button" id="cv-show">Show class</button><button class="btn sec" type="button" id="cv-load" aria-describedby="cv-load-n">Load roster</button><span class="meta" id="cv-load-n">A .txt or .csv roster, or learners’ progress files (.json), up to 2 MB and 200 learners in all.</span></div>
+      <input class="vh" type="file" id="cv-file" multiple accept=".txt,.csv,.json,text/plain,text/csv,application/json" tabindex="-1" aria-hidden="true">
+      <div class="msg" id="cv-say" role="status" tabindex="-1"></div>
+      <div class="msg bad" id="cv-notes-box" hidden>
+        <h3 id="h-cv-notes">Lines to check</h3>
+        <ul class="cv-notes" id="cv-notes" aria-labelledby="h-cv-notes"></ul>
+      </div>
+      <div id="cv-out" hidden>
+        <div class="row"><button class="btn sec" type="button" id="cv-export">Export roster</button><button class="btn sec" type="button" id="cv-print">Print class view</button><button class="btn sec" type="button" id="cv-clear">Clear roster</button><span class="say" id="cv-acts-say" role="status"></span></div>
+        <p class="note cv-how">Export roster saves the names and codes as a text file on this computer, dated in its name; Load roster opens it again, and also reads learners’ progress files, each named for its learner. Keep each export to compare with a later class under Gains since an earlier roster. While a class shows, printing gives the class view alone; a wide table asks for landscape paper.</p>
+        <div id="cv-grid"></div>
+        <h3 id="h-cv-table">Learners</h3>
+        <p class="note" id="cv-key"><span id="cv-count"></span> <span class="cv-ok" aria-hidden="true">✓</span> right, <span class="cv-re" aria-hidden="true">↻</span> to retry, and <span class="cv-un" aria-hidden="true">○</span> untouched. Mastery is the mean rating, out of 100, of a learner’s right, measured items, with their count in brackets.<span class="cv-plk" hidden> Baseline shows the grade each system’s solid work reaches: Fr, So, Jr, or Sr; →Fr means the Freshman units come next, and – means that check is still to take. Open a learner’s code under One learner for strength, focus units, and a Cyber PUG position.</span><span class="cv-how"> Press a column heading to sort by it: once for the most first, twice for the least first, and a third time for roster order.</span><span id="cv-coarse" hidden> An asterisk marks a code that carries less detail to stay short, so its mean can read higher than its owner’s own page.</span><span class="cv-ppr"> In Mastery, a dash reads not measured.</span></p>
+        <div class="cv-scroll" id="cv-scroll" role="region" aria-labelledby="h-cv-table" tabindex="0"></div>
+        <p class="note" id="cv-sorted" role="status"></p>
+        <div id="cv-foot"></div>
+        <h3 id="h-cv-sum">Class summary</h3>
+        <p class="note">Where class time pays off next. Each count is out of the learners in this table; ties keep course order.</p>
+        <h4 id="h-cv-retry">To retry by the most learners</h4>
+        <div id="cv-retry"></div>
+        <h4 id="h-cv-todo">Untouched by the most learners</h4>
+        <div id="cv-todo"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="card" id="cmp" aria-labelledby="h-cmp">
+    <h2 id="h-cmp">Gains since an earlier roster</h2>
+    <p>Load a roster you exported earlier, or paste it, to see each learner’s gains since then in one line, with totals for the class. It reads the class that shows in Class view above.</p>
+    <label for="cmp-box">Earlier roster</label>
+    <p class="note" id="cmp-hint">Learners match by name, in any letter case and spacing, with or without ʻokina and kahakō; a line without a name matches by its place (Learner 3 with Learner 3). Earlier exports, earlier progress files, and earlier codes (CY1- and CY2-) all read.</p>
+    <textarea id="cmp-box" rows="5" wrap="off" spellcheck="false" autocomplete="off" autocapitalize="off" aria-describedby="cmp-hint"></textarea>
+    <div class="row"><button class="btn" type="button" id="cmp-go">Compare</button><button class="btn sec" type="button" id="cmp-load">Load earlier roster</button><button class="btn sec" type="button" id="cmp-clear">Clear comparison</button></div>
+    <input class="vh" type="file" id="cmp-file" multiple accept=".txt,.csv,.json,text/plain,text/csv,application/json" tabindex="-1" aria-hidden="true">
+    <div class="msg" id="cmp-say" role="status" tabindex="-1"></div>
+    <div class="msg bad" id="cmp-notes-box" hidden>
+      <h3 id="h-cmp-notes">Earlier lines to check</h3>
+      <ul class="cv-notes" id="cmp-notes" aria-labelledby="h-cmp-notes"></ul>
+    </div>
+    <div id="cmp-out" hidden>
+      <h3 id="h-cmp-class">Class totals</h3>
+      <p id="cmp-total"></p>
+      <h3 id="h-cmp-each">Each learner</h3>
+      <ul class="lines cmp-lines" id="cmp-lines" aria-labelledby="h-cmp-each"></ul>
+      <p class="note" id="cmp-coarse" hidden>An asterisk marks a code that carries less detail to stay short: its line and the class mastery count its right answers and set its mastery change aside.</p>
+      <div id="cmp-un"></div>
+      <p class="note">Each line counts the tools’ items as the class table does: right, to retry, the mean mastery of the items rated in both codes, and each Baseline system’s reach. A drop is a growth diagnostic: a place to review together.</p>
+    </div>
+  </section>
+<!--@/roster-->
 
   <section class="card" id="mastery" aria-labelledby="h-mastery">
     <h2 id="h-mastery">How mastery is measured</h2>
-    <p>Each measured item you get right earns a rating out of 100. Four parts add up to it:</p>
+<!--@record-->    <p>Each measured item you get right earns a rating out of 100. Four parts add up to it:</p><!--@/record-->
+<!--@roster-->    <p>Each measured item a learner gets right earns a rating out of 100. Four parts add up to it:</p><!--@/roster-->
     <ul class="lines">
       <li><b>Accuracy, up to 50.</b> Right on your first attempt earns 50. Right on a later attempt earns 25.</li>
       <li><b>Hints, up to 20.</b> Zero hints earns 20, one earns 13, two earn 7, and three or more earn 0. A shown answer earns 0 here and counts as one try, so the item then reads right on a later attempt. An item that comes without hints earns 20.</li>
@@ -371,8 +440,15 @@ footer.foot{margin-top:1.6rem;padding-top:.8rem;border-top:1px solid var(--rule)
   </section>
 
   <section class="card" id="open" aria-labelledby="h-open">
-    <h2 id="h-open">Open a code</h2>
+<!--@record-->
+    <h2 id="h-open">Add a code</h2>
+    <p>Moving from another device? Paste the progress code from there, look at what it carries, then add it to this browser.</p>
+    <label for="paste">Paste your progress code</label>
+<!--@/record--><!--@roster-->
+    <h2 id="h-open">One learner</h2>
+    <p>Paste one learner’s progress code, or load their progress file, to see their results by tool, their Baseline, and the items worth another look.</p>
     <label for="paste">Paste a progress code</label>
+<!--@/roster-->
     <textarea id="paste" rows="3" spellcheck="false" autocomplete="off" autocapitalize="characters" aria-describedby="paste-say"></textarea>
     <div class="row"><button class="btn" type="button" id="look">Look at this code</button><button class="btn sec" type="button" id="load-file">Load a progress file</button></div>
     <p class="note">A progress file opens the same way as its code.</p>
@@ -380,48 +456,19 @@ footer.foot{margin-top:1.6rem;padding-top:.8rem;border-top:1px solid var(--rule)
     <div class="look" id="look-out" hidden>
       <h3 id="h-look">This code shows</h3>
       <div id="look-body"></div>
+<!--@record-->
       <div class="row"><button class="btn sec" type="button" id="add">Add these results to this browser</button></div>
       <div class="msg" id="preview" role="status"></div>
       <div class="row" id="preview-act" hidden><button class="btn" type="button" id="add-go">Add them</button><button class="btn sec" type="button" id="add-no">Cancel</button></div>
+<!--@/record-->
     </div>
+<!--@record-->
     <div class="msg" id="added" role="status" tabindex="-1"></div>
     <div class="row"><button class="btn sec" type="button" id="undo" hidden>Undo</button></div>
+    <p class="note" id="to-roster">Instructors: <a id="roster-open" href="../instructor-roster/">Instructor Roster</a> reads learners’ codes, one or a whole class, and saves nothing.</p>
+<!--@/record-->
   </section>
-
-  <section class="card" id="class" aria-labelledby="h-class">
-    <h2 id="h-class">Class view</h2>
-    <p>For teachers: paste each learner’s progress code to see the whole class in one table, with the items the most learners have to retry.</p>
-    <p class="msg" id="cv-keep"><strong>Saves nothing in this browser.</strong> Names and codes stay on this computer: in this tab while it is open, and in the roster file you save.</p>
-    <div class="row"><button class="btn sec" type="button" id="cv-open" aria-expanded="false" aria-controls="cv-body">Open class view</button></div>
-    <div id="cv-body" hidden>
-      <label for="cv-box">Class roster, one learner per line</label>
-      <p class="note" id="cv-hint">Write a name, a colon or a comma, and the code, such as “Koa: CY2-A1NRR9WDPF JFMR3H”. A line that holds only a code shows as Learner 1, Learner 2, and so on. A comma after a code ends it, so more columns can follow.</p>
-      <textarea id="cv-box" rows="8" wrap="off" spellcheck="false" autocomplete="off" autocapitalize="off" aria-describedby="cv-hint"></textarea>
-      <div class="row"><button class="btn" type="button" id="cv-show">Show class</button><button class="btn sec" type="button" id="cv-load" aria-describedby="cv-load-n">Load roster</button><span class="meta" id="cv-load-n">A .txt or .csv roster, or learners’ progress files (.json), up to 2 MB and 200 learners in all.</span></div>
-      <input class="vh" type="file" id="cv-file" multiple accept=".txt,.csv,.json,text/plain,text/csv,application/json" tabindex="-1" aria-hidden="true">
-      <div class="msg" id="cv-say" role="status" tabindex="-1"></div>
-      <div class="msg bad" id="cv-notes-box" hidden>
-        <h3 id="h-cv-notes">Lines to check</h3>
-        <ul class="cv-notes" id="cv-notes" aria-labelledby="h-cv-notes"></ul>
-      </div>
-      <div id="cv-out" hidden>
-        <div class="row"><button class="btn sec" type="button" id="cv-export">Export roster</button><button class="btn sec" type="button" id="cv-print">Print class view</button><button class="btn sec" type="button" id="cv-clear">Clear roster</button><span class="say" id="cv-acts-say" role="status"></span></div>
-        <p class="note cv-how">Export roster saves the names and codes as a text file on this computer; Load roster opens it again, and also reads learners’ progress files, each named for its learner. While a class shows, printing gives the class view alone; a wide table asks for landscape paper.</p>
-        <div id="cv-grid"></div>
-        <h3 id="h-cv-table">Learners</h3>
-        <p class="note" id="cv-key"><span id="cv-count"></span> <span class="cv-ok" aria-hidden="true">✓</span> right, <span class="cv-re" aria-hidden="true">↻</span> to retry, and <span class="cv-un" aria-hidden="true">○</span> untouched. Mastery is the mean rating, out of 100, of a learner’s right, measured items, with their count in brackets.<span class="cv-plk" hidden> Baseline shows the grade each system’s solid work reaches: Fr, So, Jr, or Sr; →Fr means the Freshman units come next, and – means that check is still to take. Open a learner’s code under Open a code for strength, focus units, and a Cyber PUG position.</span><span class="cv-how"> Press a column heading to sort by it: once for the most first, twice for the least first, and a third time for roster order.</span><span id="cv-coarse" hidden> An asterisk marks a code that carries less detail to stay short, so its mean can read higher than its owner’s own page.</span><span class="cv-ppr"> In Mastery, a dash reads not measured.</span></p>
-        <div class="cv-scroll" id="cv-scroll" role="region" aria-labelledby="h-cv-table" tabindex="0"></div>
-        <p class="note" id="cv-sorted" role="status"></p>
-        <div id="cv-foot"></div>
-        <h3 id="h-cv-sum">Class summary</h3>
-        <p class="note">Where class time pays off next. Each count is out of the learners in this table; ties keep course order.</p>
-        <h4 id="h-cv-retry">To retry by the most learners</h4>
-        <div id="cv-retry"></div>
-        <h4 id="h-cv-todo">Untouched by the most learners</h4>
-        <div id="cv-todo"></div>
-      </div>
-    </div>
-  </section>
+<!--@record-->
   <section class="card" id="finish" aria-labelledby="h-finish" tabindex="-1">
     <h2 id="h-finish">Finish on this computer</h2>
     <p>Done on a shared computer? Take your code with you, then clear this browser for the next learner.</p>
@@ -433,9 +480,11 @@ footer.foot{margin-top:1.6rem;padding-top:.8rem;border-top:1px solid var(--rule)
         <div class="msg bad" id="fin-say" role="status"></div></li>
     </ol>
   </section>
+<!--@/record-->
 </div>
 <footer class="foot">
-  <p>Subnet Sprint makes new problems every time you play, so it keeps its best results on its own page. Concept Codex, CLI Codex, and Cyber PUG keep your ratings, settings, and team notes on this browser.</p>
+<!--@record-->  <p>Subnet Sprint makes new problems every time you play, so it keeps its best results on its own page. Concept Codex, CLI Codex, and Cyber PUG keep your ratings, settings, and team notes on this browser.</p><!--@/record-->
+<!--@roster-->  <p>Instructor Roster keeps names and codes in this tab alone: closing it or reloading it leaves this browser as it was. Learners keep their own records in Record.</p><!--@/roster-->
   <p>Unofficial training, independent of and unendorsed by the makers of the systems it names.</p>
 </footer>
 </main>
@@ -528,20 +577,25 @@ function pcSay(s, PUG, NAMES) {
     /* ---- where links go: beside this page online; at the site from a copy opened from a file ---- */
     var FILE = location.protocol === 'file:';
     var SITE = root.getAttribute('data-cp-site') || D.site;
-    function href(rel) { return FILE ? new URL(rel, SITE + 'record/').href : rel; }
+    /*@record*/var HOME = 'record/';/*@/record*//*@roster*/var HOME = 'instructor-roster/';/*@/roster*/
+    function href(rel) { return FILE ? new URL(rel, SITE + HOME).href : rel; }
     function link(rel, text, cls) { var a = el('a', cls || null, text); a.href = href(rel); return a; }
     function item(id) { return encodeURIComponent(id).replace(/%2F/g, '/').replace(/%3A/g, ':'); }
 
-    /* ---- storage: every read and write in try/catch; a blocked store leaves the page in look-only mode ---- */
+    /* ---- storage: every read and write in try/catch; a blocked store leaves the page in look-only mode. Instructor
+       Roster keeps every name and code in this tab alone: its LS stays null, so every helper below reads nothing and
+       writes nothing there ---- */
     var LS = null;
-    try { LS = window.localStorage || null; if (LS) LS.getItem('t4t.progress.seen'); } catch (e) { LS = null; }
+    /*@record*/try { LS = window.localStorage || null; if (LS) LS.getItem('t4t.progress.seen'); } catch (e) { LS = null; }/*@/record*/
     function get(k) { if (!LS) return null; try { return LS.getItem(k); } catch (e) { return null; } }
     function put(k, v) { if (!LS) return false; try { LS.setItem(k, v); return LS.getItem(k) === v; } catch (e) { return false; } }
     function del(k) { if (!LS) return; try { LS.removeItem(k); } catch (e) { /* stays */ } }
     function json(k) { var v = get(k); if (v == null) return null; try { return JSON.parse(v); } catch (e) { return null; } }
     function keys() { var out = [], i, n, k; if (!LS) return out; try { n = LS.length; for (i = 0; i < n; i++) { k = LS.key(i); if (k != null) out.push(k); } } catch (e) { /* none */ } return out; }
+    /*@record*/
     function sget(k) { try { return sessionStorage.getItem(k); } catch (e) { return null; } }
     function sset(k, v) { try { sessionStorage.setItem(k, v); } catch (e) { /* this visit only */ } }
+    /*@/record*/
 
     var HELD = 't4t.done.held', REC_KEY = /^t4t\.done\.[a-z0-9.-]+$/, SEEN = 't4t.progress.seen', KEEP = 't4t.progress.keep';
     /* mastery: each tool's record (t4t.mastery.<k>) and the step values of tools this page learns about later */
@@ -1079,6 +1133,7 @@ function pcSay(s, PUG, NAMES) {
     /* section 2 of this browser's code: {2: bits}, or nothing when no system has a result */
     function placeExtra() { var b = C.place({getItem: get}); return b ? {2: b} : undefined; }
 
+    /*@record*/
     /* ---- the code card ---- */
     function code() { return C.group(C.encode(records({M: M, O: OTHER}), hows({M: W, O: WO}), placeExtra())); }
     function drawCode() {
@@ -1182,6 +1237,7 @@ function pcSay(s, PUG, NAMES) {
       [].forEach.call(doc.querySelectorAll('details[data-keep]'), function (d) { if (open[d.getAttribute('data-keep')]) d.open = true; });
       if (fk && !doc.contains(f)) { var again = doc.querySelector('#tools-body [data-g="' + fk.getAttribute('data-g') + '"] summary'); if (again) again.focus(); }
     }
+    /*@/record*/
     /* ---- How mastery is measured: what counts (one sentence per term, the same terms in every tool) and the expected
        times from the one table of expected times (D.expect), by name, so each tool's kinds of items sit together ---- */
     var TERMS = [
@@ -1201,10 +1257,13 @@ function pcSay(s, PUG, NAMES) {
         add($('mastery-expect'), el('li', null, x.name + ': ' + (n % 60 ? plural(n, 'second', 'seconds') : plural(n / 60, 'minute', 'minutes')) + (x.per ? ' a ' + x.per : '')));
       });
     })();
+    /*@record*/
     $('reads').textContent = FILE
       ? 'Opened from a file, this page shows the progress this browser shares between files you opened from your computer. Its tool links open the site.'
       : 'This page reads the results this browser keeps for ' + location.hostname + '.';
     $('pl-open').href = href('../baseline/');
+    $('roster-open').href = href('../instructor-roster/');
+    /*@/record*/
 
     /* ---- Open a code: look first (nothing saved), then add with a preview, then Undo ---- */
     /* Defense Ladder's own DL1- code (owner choice: retired from Defense Ladder's screens; a pasted DL1- code still loads
@@ -1212,13 +1271,13 @@ function pcSay(s, PUG, NAMES) {
     var DL_CODE = {text: 'This is an earlier Defense Ladder code. Paste it in Defense Ladder: My progress, Move your progress, then Paste an earlier Defense Ladder code.', link: 'Open Defense Ladder', href: '../defense-ladder/'};
     var MSG = {
       damaged: 'This code has a typo or a missing piece. Copy the whole code again, from CY to its last character, and paste it here.',
-      other: 'A progress code starts with CY2- (an earlier one starts with CY1-). Copy it from Copy my progress code in the Cyber tools menu, or from this page.',
-      newer: 'This code comes from a newer version of the course. Load it on freeapp4that.store, or download a fresh copy of Record.',
+      other: 'A progress code starts with CY2- (an earlier one starts with CY1-). ' + /*@record*/'Copy it from Copy my progress code in the Cyber tools menu, or from this page.'/*@/record*//*@roster*/'A learner copies it from Copy my progress code in the Cyber tools menu, or from Record.'/*@/roster*/,
+      newer: 'This code comes from a newer version of the course. Load it on freeapp4that.store, or download a fresh copy of ' + /*@record*/'Record'/*@/record*//*@roster*/'Instructor Roster'/*@/roster*/ + '.',
       blocked: 'This window is set to forget saved work (a private window can do that). Your code still holds every result: open a regular window and add it there.',
       same: 'This browser already holds every result in this code.',
       fileBig: 'This file is larger than a progress file. Choose cyber-record.json, or paste the code.',
       fileNone: 'This file comes without a progress code. Choose cyber-record.json, or paste the code.',
-      fileBroken: 'This progress file is damaged, so its code stays unread. Save a fresh copy with Download my progress file, or paste the code.'
+      fileBroken: 'This progress file is damaged, so its code stays unread. ' + /*@record*/'Save a fresh copy with Download my progress file, or paste the code.'/*@/record*//*@roster*/'Ask for a fresh copy, saved with Download my progress file, or paste the code.'/*@/roster*/
     };
     /* LOOKED: the looked-at code's records; LOOKED_W: its step values; LOOKED_R: the whole read (version, detail, skipped);
        LOOKED_PL: its placement results, read from tag 2 ({windows, unix, cisco}), or null */
@@ -1230,7 +1289,7 @@ function pcSay(s, PUG, NAMES) {
       if (text) add(box, add(el('p'), text, extra ? ' ' : null, extra || null));
     }
     function invalid(on) { if (on) paste.setAttribute('aria-invalid', 'true'); else paste.removeAttribute('aria-invalid'); }
-    function hidePreview() { $('preview').textContent = ''; $('preview-act').hidden = true; }
+    function hidePreview() { var p = $('preview'); if (!p) return; p.textContent = ''; $('preview-act').hidden = true; }
     function look() {
       var t = paste.value, r = C.read(t, KNOWN), lines;
       if (r.kind === 'long') r = {kind: /CY\s*[12]/i.test(t) ? 'damaged' : 'other'};
@@ -1270,10 +1329,11 @@ function pcSay(s, PUG, NAMES) {
       add(body, el('h4', null, 'Worth another look'));
       drawAgain(add(body, el('div')).lastChild, dg, false, 5);
       $('look-out').hidden = false;
-      $('add').hidden = !(t2.ok + t2.mi) && !pn;
+      /*@record*/$('add').hidden = !(t2.ok + t2.mi) && !pn;/*@/record*/
       return r.kind;
     }
     function heldOf(rec) { var n = 0, g, i; for (g in rec) if (has.call(rec, g) && !has.call(BY_G, g)) for (i = 0; i < rec[g].length; i++) if (rec[g].charAt(i) !== '0') n++; return n; }
+    /*@record*/
     function plan() {
       var out = {segs: [], held: null, total: 0, madd: 0}, g, s, cur, n, k, H = C.held(get(HELD)), HW = C.heldHow(get(MHELD)), hn = 0, ht = 0, hm = {}, hmn = 0;
       for (g in LOOKED) if (has.call(LOOKED, g)) {
@@ -1463,9 +1523,11 @@ function pcSay(s, PUG, NAMES) {
       tell($('added'), 'Undone. This browser holds the results it held before you added the code.');
       try { $('added').focus(); } catch (e) { /* stays */ }
     }
+    /*@/record*/
     $('look').addEventListener('click', look);
     paste.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); look(); } });
     paste.addEventListener('input', function () { if (paste.hasAttribute('aria-invalid')) invalid(false); });
+    /*@record*/
     $('add').addEventListener('click', preview);
     $('add-go').addEventListener('click', apply);
     $('add-no').addEventListener('click', function () { hidePreview(); $('add').focus(); });
@@ -1473,6 +1535,32 @@ function pcSay(s, PUG, NAMES) {
     $('copy').addEventListener('click', function () { copy($('copy-say')); });
     $('fin-copy').addEventListener('click', function () { copy($('fin-copy-say')); });
     $('save-file').addEventListener('click', saveFile);
+    /*@/record*/
+    /* a file as text (a roster or a progress file): UTF-8, UTF-16 with its mark, or, when the bytes are no UTF-8,
+       Windows-1252 (a spreadsheet's plain CSV); up to CV_BYTES */
+    var CV_BYTES = 2097152;
+    function cvFile(f, done) {
+      var fr;
+      function bytes(buf) {
+        var b = new Uint8Array(buf), enc = b[0] === 0xFF && b[1] === 0xFE ? 'utf-16le' : b[0] === 0xFE && b[1] === 0xFF ? 'utf-16be' : 'utf-8', t = null, i, c0 = 0;
+        if (enc === 'utf-8') for (i = 0; i < b.length; i++) if (b[i] < 32 && b[i] !== 9 && b[i] !== 10 && b[i] !== 13 && b[i] !== 12 && (b[i] === 0 || ++c0 * 100 > b.length)) { done(null); return; }
+        try { t = new TextDecoder(enc, {fatal: true}).decode(b); } catch (e) { try { t = new TextDecoder('windows-1252').decode(b); } catch (e2) { t = null; } }
+        done(t);
+      }
+      try {
+        if (f.arrayBuffer) { f.arrayBuffer().then(bytes, function () { done(null); }); return; }
+        fr = new FileReader();
+        fr.addEventListener('load', function () { bytes(fr.result); });
+        fr.addEventListener('error', function () { done(null); });
+        fr.readAsArrayBuffer(f);
+      } catch (e) { done(null); }
+    }
+    /* the tools in the page's order: its sections, then each series */
+    function cvPage() {
+      var order = [];
+      (D.layout || []).forEach(function (sec) { sec.series.forEach(function (grp) { grp.gs.forEach(function (g) { order.push(BY_G[g]); }); }); });
+      return order;
+    }
     /* Load a progress file: a hidden file input opened from its button. The file's code goes into the paste box and
        through look(), the one checked path; text without a progress file's shape goes there as it is */
     var pfPick = el('input', 'vh');
@@ -1513,10 +1601,15 @@ function pcSay(s, PUG, NAMES) {
       });
     });
 
+    /*@roster*/
     /* ---- Class view: many codes at once, for a teacher. The roster and everything worked out from it live in CV, in
        memory only: this block never touches localStorage, sessionStorage, IndexedDB, a cookie, or the address. The
        roster leaves the page two ways, both started by the teacher: Export roster (a text file) and printing. ---- */
-    var CV_MAX = 200, CV_JOIN = 2400, CV_BYTES = 2097152, CV_WRAP = 400, CV_LINE = 20000, CV_SLICE = 12, CV_ROWS = 10, CV_TOP = 10, CV_NOTES = 50, CV_COL = 2.75, CV_FILE = 'cyber-class-roster.txt';
+    var CV_MAX = 200, CV_JOIN = 2400, CV_WRAP = 400, CV_LINE = 20000, CV_SLICE = 12, CV_ROWS = 10, CV_TOP = 10, CV_NOTES = 50, CV_COL = 2.75;
+    /* the export's name carries the day it was saved, in this computer's own calendar (instructor-roster-2026-12-03.txt),
+       so the exports of one class sort in order and each comparison names its earlier day. Earlier exports
+       (cyber-class-roster.txt) hold the same lines and load the same way */
+    function cvFileName() { var d = new Date(), z = function (n) { return (n < 10 ? '0' : '') + n; }; return 'instructor-roster-' + d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' + z(d.getDate()) + '.txt'; }
     /* where a code starts on a line: the reader's own rule for "CY", a version number, and a hyphen, in any letter case */
     var CV_PRE = /(^|[^0-9A-Z.])CY[ \t]*[0-9OIL]+[ \t]*[-\u2010-\u2015\u2212]/i;
     /* a line that can carry on a code from the line above: code characters alone, then at most a closing quote and more columns */
@@ -1642,13 +1735,15 @@ function pcSay(s, PUG, NAMES) {
         code: ct.replace(/\s+/g, ' ').replace(/^(CY[ \t]*[0-9OIL]+[ \t]*.[0-9A-Z -]*)[\s\S]*$/i, '$1').trim(), read: r, rec: r.records}};
     }
     /* a learner's counts per tool, by the rules of a looked-at code (count, used, core), and the class tallies per item */
-    function cvCount(p) {
+    /* apart: a learner of an earlier roster (Gains since an earlier roster), counted alone, outside the class tallies */
+    function cvCount(p, apart) {
       p.by = {}; p.all = {right: 0, retry: 0, todo: 0}; p.later = heldOf(p.rec); p.m = {n: 0, sum: 0, re: 0};
       SEGS.forEach(function (s) {
-        var dg = p.rec[s.g] || '', use = used(s, dg, false), T = CV.items[s.g], c, i, r, v, x;
+        var dg = p.rec[s.g] || '', use = used(s, dg, false), T = apart ? null : CV.items[s.g], c, i, r, v, x;
         c = p.by[s.g] = count(s, dg, use, function (r) { return core(s, r); });
         x = mastery(s, dg, (p.read.mastery || {})[s.g] || [], use, function (r) { return core(s, r); }); p.m.n += x.n; p.m.sum += x.sum; p.m.re += x.re;
         p.all.right += c.right; p.all.retry += c.retry; p.all.todo += c.todo;
+        if (!T) return;
         if (/[12]/.test(dg)) CV.any[s.g] = 1;
         for (i = 0; i < s.slots.length; i++) {
           r = s.slots[i];
@@ -1807,22 +1902,21 @@ function pcSay(s, PUG, NAMES) {
       });
       add(host, ol);
     }
-    function cvPage() {
-      var order = [];
-      (D.layout || []).forEach(function (sec) { sec.series.forEach(function (grp) { grp.gs.forEach(function (g) { order.push(BY_G[g]); }); }); });
-      return order;
-    }
     function cvNotes() {
       var box = $('cv-notes-box'), ul = $('cv-notes'), n = CV.notes.length;
       ul.textContent = '';
-      CV.notes.slice(0, CV_NOTES).forEach(function (x) {
+      cvNoteList(ul, CV.notes);
+      box.hidden = !n;
+    }
+    /* a roster's lines to check, each with its reason (the class view's, and the earlier roster's under Gains) */
+    function cvNoteList(ul, notes) {
+      notes.slice(0, CV_NOTES).forEach(function (x) {
         var text = x.kind === 'twin' ? 'The name ' + x.name + ' is also on line ' + x.first + '. Each line keeps its own row; this one reads ' + x.label + '.' : CV_MSG[x.kind];
         var li = el('li', null, 'Line ' + x.line + (x.label ? ', ' + x.label : '') + ': ' + text);
         if (x.kind === 'dl') add(li, ' ', link(DL_CODE.href, DL_CODE.link));
         add(ul, li);
       });
-      if (n > CV_NOTES) add(ul, el('li', null, plural(n - CV_NOTES, 'more line', 'more lines') + ' to check after these.'));
-      box.hidden = !n;
+      if (notes.length > CV_NOTES) add(ul, el('li', null, plural(notes.length - CV_NOTES, 'more line', 'more lines') + ' to check after these.'));
     }
     /* the class on the page: the lines to check, the table's headings, the notes under it, the summary, and the status
        line; then, in tasks of their own, focus on the status line and the rows */
@@ -1896,30 +1990,7 @@ function pcSay(s, PUG, NAMES) {
       cvExtra.forEach(function (fn) { fn(CV); });
       if (!quiet) cvBox.focus();
     }
-    /* a roster file: UTF-8, UTF-16 with its mark, or, when the bytes are no UTF-8, Windows-1252 (a spreadsheet's plain CSV) */
-    function cvFile(f, done) {
-      var fr;
-      function bytes(buf) {
-        var b = new Uint8Array(buf), enc = b[0] === 0xFF && b[1] === 0xFE ? 'utf-16le' : b[0] === 0xFE && b[1] === 0xFF ? 'utf-16be' : 'utf-8', t = null, i, c0 = 0;
-        if (enc === 'utf-8') for (i = 0; i < b.length; i++) if (b[i] < 32 && b[i] !== 9 && b[i] !== 10 && b[i] !== 13 && b[i] !== 12 && (b[i] === 0 || ++c0 * 100 > b.length)) { done(null); return; }
-        try { t = new TextDecoder(enc, {fatal: true}).decode(b); } catch (e) { try { t = new TextDecoder('windows-1252').decode(b); } catch (e2) { t = null; } }
-        done(t);
-      }
-      try {
-        if (f.arrayBuffer) { f.arrayBuffer().then(bytes, function () { done(null); }); return; }
-        fr = new FileReader();
-        fr.addEventListener('load', function () { bytes(fr.result); });
-        fr.addEventListener('error', function () { done(null); });
-        fr.readAsArrayBuffer(f);
-      } catch (e) { done(null); }
-    }
     function cvOn() { return !$('cv-body').hidden && !cvOut.hidden && CV.learners.length > 0; }
-    $('cv-open').addEventListener('click', function () {
-      var body = $('cv-body'), on = body.hidden;
-      body.hidden = !on;
-      this.setAttribute('aria-expanded', on ? 'true' : 'false');
-      this.textContent = on ? 'Close class view' : 'Open class view';
-    });
     $('cv-show').addEventListener('click', function () { cvShow(cvBox.value); });
     $('cv-load').addEventListener('click', function () { var f = $('cv-file'); f.value = ''; f.click(); });
     /* a pick or a paste the class view refuses: the earlier class goes, so its table never reads as the new one's */
@@ -1971,14 +2042,14 @@ function pcSay(s, PUG, NAMES) {
     });
     $('cv-export').addEventListener('click', function () {
       var say = $('cv-acts-say'), n = CV.learners.length, k = CV.notes.filter(function (x) { return x.kind !== 'twin' && x.kind !== 'two'; }).length, a, u;
-      var two = CV.notes.filter(function (x) { return x.kind === 'two'; }).length;
+      var two = CV.notes.filter(function (x) { return x.kind === 'two'; }).length, name = cvFileName();
       var text = CV.learners.map(function (p) { var t = (p.name || p.label).replace(/^([=+\-@])/, "'$1"); return (/;/.test(t) ? '"' + t + '"' : t) + ': ' + p.code; }).join('\n') + '\n';
       try {
         u = URL.createObjectURL(new Blob([text], {type: 'text/plain;charset=utf-8'}));
-        a = el('a', 'vh'); a.href = u; a.download = CV_FILE; a.setAttribute('aria-hidden', 'true'); a.tabIndex = -1;
+        a = el('a', 'vh'); a.href = u; a.download = name; a.setAttribute('aria-hidden', 'true'); a.tabIndex = -1;
         doc.body.appendChild(a); a.click();
         setTimeout(function () { URL.revokeObjectURL(u); a.remove(); }, 500);
-        say.textContent = 'Exported ' + plural(n, 'learner', 'learners') + ' to ' + CV_FILE + ' in your downloads.' + (k ? ' ' + plural(k, 'line', 'lines') + ' to check stayed out of the file.' : '')
+        say.textContent = 'Exported ' + plural(n, 'learner', 'learners') + ' to ' + name + ' in your downloads.' + (k ? ' ' + plural(k, 'line', 'lines') + ' to check stayed out of the file.' : '')
           + (two ? ' The second code on ' + plural(two, 'line', 'lines') + ' stayed out too: give each of those learners a line of their own.' : '');
       } catch (e) {
         cvBox.value = text;
@@ -2015,6 +2086,245 @@ function pcSay(s, PUG, NAMES) {
           text: function (p) { var e = of(p); return e ? REACH[e.r] : '–'; }});
       });
     });
+    /* ---- Gains since an earlier roster: an earlier export (or any roster, progress files included) read by the class
+       view's own rules, matched to the class on show, and one line of gains per learner with totals for the class. Like
+       the class view, it lives in memory only and writes nothing to any browser storage or the address. Learners match
+       by name (cmpKey: one letter case, single spaces, one ʻokina, kahakō and other marks folded away), or, for a line
+       without a name, by its place (Learner N), as the class view labels them and as Export roster writes them. A name
+       that shows more than once in either roster stays unmatched and is listed, so no learner drops out of sight ---- */
+    var CMP = {run: 0, text: null, name: '', note: ''}, cmpBox = $('cmp-box'), cmpSay = $('cmp-say'), cmpOut = $('cmp-out');
+    var CMP_MSG = {
+      none: 'Show the current class in Class view first, then compare it with an earlier roster.',
+      empty: 'Paste an earlier roster in the box, or load a roster you exported earlier.',
+      zero: 'This earlier roster holds zero learners with a code that reads. Check that it is a roster from Export roster, or learners’ progress files.',
+      file: 'An earlier roster loads from .txt and .csv rosters and .json progress files. Choose files of those kinds.',
+      stale: 'The class on show changed, and the earlier roster box holds new text since the last comparison: press Compare to compare them.'
+    };
+    /* the ʻokina's look-alikes (U+02BB, the curly quotes, the straight apostrophe, the grave accent) read as one, and
+       kahakō and other marks fold away (NFD, then the combining marks out); the line keeps the name as typed */
+    var CMP_OKINA = /[ʻ‘’'`]/g;
+    var CMP_MARK = (function () { try { return new RegExp('\\p{M}', 'gu'); } catch (e) { return /[̀-ͯ]/g; } })();
+    function cmpFold(s) {
+      s = String(s);
+      if (s.normalize) s = s.normalize('NFC').replace(CMP_OKINA, 'ʻ').normalize('NFD').replace(CMP_MARK, '');
+      else s = s.replace(CMP_OKINA, 'ʻ');
+      return s.toLowerCase().replace(/\s+/g, ' ').trim();
+    }
+    /* the match key: the name (so a repeated name, "Koa" and "Koa (2)", shares one key), or Learner N for a line without one */
+    function cmpKey(p) { return cmpFold(p.name || p.label); }
+    function cmpMean(p) { return p.m.n ? Math.floor(p.m.sum / p.m.n + 0.5) : null; }
+    function cmpNum(o, k) { return has.call(o, k) ? o[k] : 0; }
+    /* a Baseline reach in words: the grade its solid work reaches, or pre-Freshman while the Freshman units come next */
+    function cmpReach(r) { return r ? PL_GRADES[r - 1] : 'pre-Freshman'; }
+    /* a learner's items, over the same slots as cvCount: st, each touched item's digit; rt, each right, measured item's
+       rating. Kept on the learner, so a redraw reuses it */
+    function cmpItems(p) {
+      var st = {}, rt = {};
+      if (p.ci) return p.ci;
+      SEGS.forEach(function (s) {
+        var dg = p.rec[s.g] || '', use = used(s, dg, false), hw = (p.read.mastery || {})[s.g] || [], i, r, d, x;
+        for (i = 0; i < s.slots.length; i++) {
+          r = s.slots[i];
+          if (retired(r) || !core(s, r) || (use && r[4] && r[4].only && !use[r[4].only])) continue;
+          d = at(dg, i);
+          if (d === '0') continue;
+          st[s.g + '.' + i] = d;
+          x = d === '2' ? rate(d, hw[i] || 0) : null;
+          if (x != null) rt[s.g + '.' + i] = x;
+        }
+      });
+      return (p.ci = {st: st, rt: rt});
+    }
+    /* an earlier roster's learners, read in slices of CV_SLICE ms as cvShow reads a class, each counted apart; its
+       lines to check keep their reasons */
+    function cmpRead(text, done) {
+      var run = ++CMP.run, L = cvLines(text), st = {n: 0, seen: false, names: {}}, i = 0, out = {learners: [], notes: [], more: 0};
+      (function read() {
+        var t0 = Date.now(), x;
+        if (run !== CMP.run) return;
+        while (i < L.length && Date.now() - t0 < CV_SLICE) {
+          if (out.learners.length >= CV_MAX) { if (CV_PRE.test(L[i])) out.more++; i++; continue; }
+          x = cvStep(L, i, st);
+          if (x.learner) { cvCount(x.learner, true); out.learners.push(x.learner); } else if (x.note) out.notes.push(x.note);
+          i = x.next;
+        }
+        if (i < L.length) { setTimeout(read, 0); return; }
+        done(out);
+      })();
+    }
+    /* one learner's line: what grew first, then what dropped, each in plain words, then what changed in other ways.
+       Mastery compares the items rated in both codes alone, so a newly rated item never pulls it down; a code with less
+       detail (an asterisk) sets the mastery change aside. "Worth a review" closes a line with fewer right, a lower
+       mastery on the items rated both times, or a lower Baseline reach */
+    function cmpLine(a, b, pos) {
+      var up = [], down = [], other = [], d = b.all.right - a.all.right, r = b.all.retry - a.all.retry, A = cmpItems(a), B = cmpItems(b);
+      var rough = !!(a.read.coarse || b.read.coarse), sh = {n: 0, a: 0, b: 0}, moved = 0, k, ma, mb, main, text;
+      for (k in A.st) if (has.call(A.st, k) && A.st[k] !== cmpNum(B.st, k)) moved++;
+      for (k in B.st) if (has.call(B.st, k) && !has.call(A.st, k)) moved++;
+      if (!rough) for (k in A.rt) if (has.call(A.rt, k) && has.call(B.rt, k)) { sh.n++; sh.a += A.rt[k]; sh.b += B.rt[k]; }
+      ma = sh.n ? Math.floor(sh.a / sh.n + 0.5) : null; mb = sh.n ? Math.floor(sh.b / sh.n + 0.5) : null;
+      if (d > 0) up.push(d + ' more right');
+      if (!d && !r && moved) up.push('same count, ' + plural(moved, 'item', 'items') + ' changed');
+      if (r < 0) up.push(-r + ' fewer to retry');
+      if (r > 0) up.push(r + ' more to retry');
+      if (!rough && !a.m.n && b.m.n) up.push('a first mastery rating of ' + cmpMean(b));
+      if (sh.n && mb > ma) up.push('mastery up from ' + ma + ' to ' + mb + ' on ' + plural(sh.n, 'item', 'items') + ' rated both times');
+      PL_SYS.forEach(function (k) {
+        var x = a.pl && a.pl[k], y = b.pl && b.pl[k];
+        if (y && !x) up.push('a first ' + PL_NAMES[k] + ' Baseline at ' + cmpReach(y.r));
+        else if (x && y && y.r > x.r) up.push(PL_NAMES[k] + ' Baseline up from ' + cmpReach(x.r) + ' to ' + cmpReach(y.r));
+        else if (x && y && y.r < x.r) down.push(PL_NAMES[k] + ' Baseline at ' + cmpReach(y.r) + ', down from ' + cmpReach(x.r));
+        else if (x && !y) other.push('the ' + PL_NAMES[k] + ' Baseline result');
+      });
+      if (d < 0) down.push(-d + ' fewer marked right than last time');
+      if (sh.n && mb < ma) down.push('mastery at ' + mb + ', down from ' + ma + ' on ' + plural(sh.n, 'item', 'items') + ' rated both times');
+      if (!rough && a.m.n && !b.m.n) other.push('the mastery ratings');
+      main = up.concat(down);
+      text = b.label + (rough ? '*' : '') + (pos ? ' (matched by position)' : '') + ': ';
+      if (main.length) text += and(main) + (down.length ? '; worth a review.' : '.');
+      if (other.length) text += (main.length ? ' Changed in other ways: ' : 'changed in other ways: ') + 'the earlier code carries ' + and(other) + '.';
+      if (!main.length && !other.length) text += 'the same results as last time.';
+      return {d: d, r: r, sh: sh, rough: rough, first: !rough && !a.m.n && b.m.n ? b.m : null, had: !rough && a.m.n > 0,
+        look: down.length > 0, same: !main.length && !other.length, text: text};
+    }
+    function cmpDraw(E, quiet) {
+      var now = CV.learners, by = {}, nA = {}, nB = {}, lines = $('cmp-lines'), un = $('cmp-un'), rows = [], onlyNow = [], onlyThen = [], twNow = [], twThen = [];
+      var sum = {d: 0, r: 0, gain: 0, same: 0, look: 0, rough: 0, sh: {n: 0, a: 0, b: 0}, had: 0, first: {n: 0, sum: 0}}, parts = [], t, src, m;
+      E.learners.forEach(function (p) { var k = cmpKey(p); nA[k] = cmpNum(nA, k) + 1; by[k] = p; });
+      now.forEach(function (p) { var k = cmpKey(p); nB[k] = cmpNum(nB, k) + 1; });
+      /* a key held by more than one learner on either side is ambiguous: those learners stay unmatched, all listed */
+      now.forEach(function (p) {
+        var k = cmpKey(p), a, x;
+        if (nB[k] > 1 || cmpNum(nA, k) > 1) { twNow.push(p.label); return; }
+        a = has.call(by, k) ? by[k] : null;
+        if (!a) { onlyNow.push(p.label); return; }
+        x = cmpLine(a, p, !a.name || !p.name);
+        rows.push(x);
+        sum.d += x.d; sum.r += x.r;
+        if (x.look) sum.look++; else if (x.d > 0) sum.gain++; else if (x.same) sum.same++;
+        if (x.rough) sum.rough++;
+        sum.sh.n += x.sh.n; sum.sh.a += x.sh.a; sum.sh.b += x.sh.b;
+        if (x.had) sum.had++;
+        if (x.first) { sum.first.n += x.first.n; sum.first.sum += x.first.sum; }
+      });
+      E.learners.forEach(function (p) { var k = cmpKey(p); if (nA[k] > 1 || cmpNum(nB, k) > 1) twThen.push(p.label); else if (!has.call(nB, k)) onlyThen.push(p.label); });
+      lines.textContent = ''; un.textContent = '';
+      rows.forEach(function (x) { add(lines, el('li', null, x.text)); });
+      if (!rows.length) add(lines, el('li', null, 'Zero learners share a name with the earlier roster.'));
+      $('cmp-coarse').hidden = !sum.rough;
+      /* the class: matched learners alone; its mastery covers the items rated in both codes, asterisk codes aside */
+      if (rows.length) {
+        t = plural(rows.length, 'learner', 'learners') + ' matched: ';
+        parts.push(sum.d < 0 ? -sum.d + ' fewer marked right in all' : sum.d ? sum.d + ' more right in all' : 'the same number right in all');
+        parts.push(sum.r < 0 ? -sum.r + ' fewer to retry' : sum.r ? sum.r + ' more to retry' : 'the same number to retry');
+        if (sum.sh.n) {
+          var ma = Math.floor(sum.sh.a / sum.sh.n + 0.5), mb = Math.floor(sum.sh.b / sum.sh.n + 0.5);
+          m = ' on ' + plural(sum.sh.n, 'item', 'items') + ' rated both times';
+          parts.push(mb === ma ? 'class mastery steady at ' + mb + m : 'class mastery ' + (mb > ma ? 'up' : 'down') + ' from ' + ma + ' to ' + mb + m);
+        } else if (!sum.had && sum.first.n) parts.push('a first class mastery rating of ' + Math.floor(sum.first.sum / sum.first.n + 0.5));
+        t += and(parts) + '.';
+        parts = [];
+        if (sum.gain) parts.push(plural(sum.gain, 'learner', 'learners') + ' gained right answers');
+        if (sum.same) parts.push(sum.same + ' held steady');
+        if (rows.length - sum.gain - sum.same - sum.look) parts.push((rows.length - sum.gain - sum.same - sum.look) + ' changed in other ways');
+        if (sum.look) parts.push(sum.look + (sum.look === 1 ? ' has a line' : ' have a line') + ' worth a review');
+        if (parts.length) t += ' ' + and(parts).replace(/^./, function (c) { return c.toUpperCase(); }) + '.';
+      } else t = 'The class totals count matched learners, and this comparison holds zero.';
+      $('cmp-total').textContent = t;
+      if (onlyNow.length || onlyThen.length || twNow.length || twThen.length) add(un, el('h3', null, 'Learners without a match'));
+      if (onlyNow.length) add(un, el('p', null, 'Only in this roster: ' + and(onlyNow) + '. Their results show in Class view, ready for the next comparison.'));
+      if (onlyThen.length) add(un, el('p', null, 'Only in the earlier roster: ' + and(onlyThen) + '.'));
+      if (onlyNow.length && onlyThen.length) add(un, el('p', 'note', 'A learner whose name changed between the two rosters shows in both lists: give the name one spelling in both to match it.'));
+      if (twNow.length || twThen.length) {
+        add(un, el('h4', null, 'Same name more than once'));
+        if (twNow.length) add(un, el('p', null, 'In this roster: ' + and(twNow) + '.'));
+        if (twThen.length) add(un, el('p', null, 'In the earlier roster: ' + and(twThen) + '.'));
+        add(un, el('p', 'note', 'A name held by two learners could match either one, so these stay apart. Give each learner a name of their own in both rosters to compare them.'));
+      }
+      cmpNotes(E);
+      src = CMP.name ? CMP.name : 'the earlier roster';
+      parts = ['Compared ' + plural(now.length, 'learner', 'learners') + ' with ' + src + ' (' + plural(E.learners.length, 'learner', 'learners') + '): ' + rows.length + ' matched'];
+      if (onlyNow.length) parts.push(onlyNow.length + ' only in this roster');
+      if (onlyThen.length) parts.push(onlyThen.length + ' only in the earlier roster');
+      if (twNow.length + twThen.length) parts.push((twNow.length + twThen.length) + ' with the same name more than once');
+      t = parts.length > 1 ? and(parts) + '.' : parts[0] + '.';
+      if (E.notes.length) t += ' ' + plural(E.notes.length, 'line', 'lines') + ' of the earlier roster ' + (E.notes.length === 1 ? 'needs' : 'need') + ' a look: see Earlier lines to check.';
+      if (E.more) t += ' The earlier roster holds more than ' + CV_MAX + ' learners, so its first ' + CV_MAX + ' count.';
+      if (CMP.note) t += ' ' + CMP.note;
+      cmpOut.hidden = false;
+      tell(cmpSay, t);
+      if (!quiet) try { cmpSay.focus(); } catch (e) { /* stays */ }
+    }
+    /* the earlier roster's lines to check, each with its reason, as the class view lists its own */
+    function cmpNotes(E) {
+      var ul = $('cmp-notes');
+      ul.textContent = '';
+      if (E) cvNoteList(ul, E.notes);
+      $('cmp-notes-box').hidden = !(E && E.notes.length);
+    }
+    function cmpStop(text, quiet) {
+      CMP.run++;
+      cmpOut.hidden = true;
+      cmpNotes(null);
+      tell(cmpSay, text, !!text);
+      if (text && !quiet) try { cmpSay.focus(); } catch (e) { /* stays */ }
+    }
+    /* compare the box's text with the class on show; quiet: a redraw of the class, which keeps focus where it is */
+    function cmpGo(quiet) {
+      var text = cmpBox.value;
+      if (!CV.learners.length) { cmpStop(quiet ? '' : CMP_MSG.none, quiet); return; }
+      if (!CV_WORD.test(text)) { CMP.text = null; cmpStop(CMP_MSG.empty, quiet); return; }
+      if (text.length > CV_BYTES) { CMP.text = null; cmpStop(CV_MSG.big, quiet); return; }
+      if (text !== CMP.text) { CMP.name = ''; CMP.note = ''; CMP.text = text; }
+      if (!quiet) tell(cmpSay, 'Reading the earlier roster…');
+      cmpRead(text, function (E) {
+        if (!E.learners.length) { cmpStop(CMP_MSG.zero + (CMP.note ? ' ' + CMP.note : ''), quiet); cmpNotes(E); return; }
+        cmpDraw(E, quiet);
+      });
+    }
+    $('cmp-go').addEventListener('click', function () { cmpGo(false); });
+    $('cmp-clear').addEventListener('click', function () {
+      CMP.text = null; CMP.name = ''; CMP.note = ''; cmpBox.value = ''; $('cmp-file').value = '';
+      cmpStop('', true); tell(cmpSay, 'Cleared. The comparison is empty.');
+      cmpBox.focus();
+    });
+    $('cmp-load').addEventListener('click', function () { var f = $('cmp-file'); f.value = ''; f.click(); });
+    /* an earlier roster from files: an exported roster, or learners' progress files, read as Load roster reads them;
+       each damaged progress file is named in the status line */
+    $('cmp-file').addEventListener('change', function () {
+      var files = [].slice.call(this.files || []), out = [], i = 0, total = 0, bad = [], left = 0;
+      if (!files.length) return;
+      files.forEach(function (f) { total += f.size; });
+      if (total > CV_BYTES) { cmpStop(CV_MSG.big); return; }
+      (function next() {
+        var f = files[i++], note = [];
+        if (f) {
+          cvFile(f, function (t) {
+            var x = t == null ? {skip: true} : cvFileText(f.name, t);
+            if (x.skip) left++; else if (x.broken) bad.push(cut(String(f.name), 60)); else out.push(x.text);
+            next();
+          });
+          return;
+        }
+        if (bad.length) note.push((bad.length === 1 ? 'One earlier progress file is damaged and stayed out: ' : bad.length + ' earlier progress files are damaged and stayed out: ') + and(bad) + '. Ask for a fresh copy, saved with Download my progress file.');
+        if (left && out.length) note.push(plural(left, 'file', 'files') + ' of another kind stayed out.');
+        if (!out.length) { cmpStop(bad.length ? note[0] : CMP_MSG.file); return; }
+        cmpBox.value = out.join('\n');
+        CMP.text = cmpBox.value;
+        CMP.name = files.length === 1 ? cut(String(files[0].name), 80) : plural(files.length, 'earlier file', 'earlier files');
+        CMP.note = note.join(' ');
+        cmpGo(false);
+      })();
+    });
+    /* the class on show changed (Show class, Load roster, Clear roster): the comparison follows it. With the earlier
+       roster as last compared, it reruns; with new text in the box since then, it steps aside until Compare */
+    cvExtra.push(function () {
+      if (!CV.learners.length) { cmpStop('', true); return; }
+      if (CMP.text == null) return;
+      if (cmpBox.value === CMP.text) cmpGo(true);
+      else { cmpStop('', true); tell(cmpSay, CMP_MSG.stale); }
+    });
+    /*@/roster*/
     /* ---- Progress grid (Phase 5): learners down the side, the three stages of learning across the top. Each cell is a
        bar whose length is the share of items right and whose shade is the mean mastery of the right, measured items; its
        text states both. The grid reads marks and mastery values, keeps its state in memory, and writes nothing to storage ---- */
@@ -2394,6 +2704,7 @@ function pcSay(s, PUG, NAMES) {
     }
 
     /* ---- the three places the grid shows ---- */
+    /*@roster*/
     /* the class view: one row per learner, mounted in Phase 3's #cv-grid; an empty class empties it */
     cvExtra.push(function (CV) {
       var host = $('cv-grid'), G = PG_G['pg-class'];
@@ -2403,6 +2714,8 @@ function pcSay(s, PUG, NAMES) {
         rows: CV.learners.map(function (p) { var m = (p.read && p.read.mastery) || {}; return {label: p.label, who: p.label, live: false, detail: (p.read && p.read.detail) || 1, dg: function (g) { return p.rec[g] || ''; }, hw: function (g) { return m[g] || []; }}; })});
       setTimeout(function () { pgFill(G); }, 0);
     });
+    /*@/roster*/
+    /*@record*/
     /* this browser's own results: one row in the By tool card, kept across redraws with its filter and open panel */
     function pgOwn() {
       var G = PG_G['pg-own'], row = {label: 'You', who: '', live: true, detail: 1, dg: function (g) { return M[g] || ''; }, hw: function (g) { return W[g] || []; }};
@@ -2410,11 +2723,13 @@ function pcSay(s, PUG, NAMES) {
       row.T = pgTally(row); row.tr = G.rows[0].tr; G.rows[0] = row;
       pgPaint(G);
     }
+    /*@/record*/
     /* a looked-at code: one row inside "This code shows" */
     function pgLook(host) {
       var R = LOOKED_R, row = {label: 'This code', who: 'this code', live: false, detail: (R && R.detail) || 1, dg: function (g) { return LOOKED[g] || ''; }, hw: function (g) { return LOOKED_W[g] || []; }};
       pgFill(pgGrid(host, 'pg-look', {lvl: 4, one: true, name: 'Progress grid: this code', intro: 'This code’s share of items right in the three stages of learning, with its mean mastery as the shade. Select a cell for its weakest items in that stage.', rows: [row]}));
     }
+    /*@record*/
     /* ---- Finish on this computer: a second tap within 5 seconds clears every Cyber tool's progress save ---- */
     var F = D.finish || {prefixes: ['t4t.done.', 't4t.mastery.', 't4t.place.'], clear: [], set: {}}, armed = null, clr = $('fin-clear'), fsay = $('fin-say');
     function disarm() { armed = null; clr.textContent = 'Clear Cyber progress on this browser'; clr.classList.remove('armed'); }
@@ -2423,7 +2738,7 @@ function pcSay(s, PUG, NAMES) {
       if (!armed) {
         armed = setTimeout(function () { disarm(); tell(fsay, ''); }, 5000);
         clr.textContent = 'Tap again to clear'; clr.classList.add('armed');
-        tell(fsay, 'This clears your Cyber results, mastery ratings, Baseline results, saved Range machines, Defense Ladder reflections, and Concept Codex ratings on this browser. Close other Cyber tool tabs first: an open tool saves its work again when it closes. It keeps your theme, text size, and width settings, CLI Codex and Concept Codex view settings, and Cyber PUG’s team checklists (Cyber PUG has its own controls for those).' + (CV.learners.length ? ' It also empties the class view in this tab: export its roster first to keep it.' : ''), true);
+        tell(fsay, 'This clears your Cyber results, mastery ratings, Baseline results, saved Range machines, Defense Ladder reflections, and Concept Codex ratings on this browser. Close other Cyber tool tabs first: an open tool saves its work again when it closes. It keeps your theme, text size, and width settings, CLI Codex and Concept Codex view settings, and Cyber PUG’s team checklists (Cyber PUG has its own controls for those).', true);
         return;
       }
       clearTimeout(armed); disarm();
@@ -2431,7 +2746,6 @@ function pcSay(s, PUG, NAMES) {
       F.clear.forEach(del);
       Object.keys(F.set || {}).forEach(function (k) { put(k, F.set[k]); });
       finished = true;
-      cvClear(true);
       UNDO = null; $('undo').hidden = true; tell($('added'), '');
       loadAll(); rangesLoad(); draw();
       $('banner').hidden = true;
@@ -2476,10 +2790,11 @@ function pcSay(s, PUG, NAMES) {
     addEventListener('focus', ranges);
     doc.addEventListener('visibilitychange', function () { if (doc.visibilityState === 'visible') ranges(); else seen(); });
     addEventListener('pagehide', seen);
+    /*@/record*/
     var printOpened = [];
     addEventListener('beforeprint', function () {
       /* a class shows: print it alone, and in landscape when a later view has mounted in #cv-grid */
-      if (cvOn()) { cvCard.classList.toggle('cv-grid-on', $('cv-grid').children.length > 0); root.setAttribute('data-print', 'class'); return; }
+      /*@roster*/if (cvOn()) { cvCard.classList.toggle('cv-grid-on', $('cv-grid').children.length > 0); root.setAttribute('data-print', 'class'); return; }/*@/roster*/
       /* every list opens for print, Mastery by item apart (a whole course's items): it prints when the learner opened it */
       printOpened = [].filter.call(doc.querySelectorAll('details:not([open])'), function (d) { if (d._build) return false; d.open = true; return true; });
       [].forEach.call(doc.querySelectorAll('details[open]'), function (d) { if (d._build) d._build(); });
@@ -2488,6 +2803,7 @@ function pcSay(s, PUG, NAMES) {
 
     /* ---- boot, in short tasks so a slow device keeps responding: the records and lists first, then the Range saves
        (up to a few MB each), which add best points and the scenarios to open ---- */
+    /*@record*/
     setTimeout(function () {
       loadAll();
       draw();
@@ -2502,6 +2818,11 @@ function pcSay(s, PUG, NAMES) {
         root.setAttribute('data-cp-ready', '1');
       }, 0);
     }, 0);
+    /*@/record*/
+    /*@roster*/
+    /* Instructor Roster reads nothing at load: the page is ready once its first task has run */
+    setTimeout(function () { root.setAttribute('data-cp-ready', '1'); }, 0);
+    /*@/roster*/
   }
 })();
 </script>
