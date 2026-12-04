@@ -19,12 +19,16 @@ patterns against file names first, then page titles), it:
   4. adds or updates its tools.json entry (build_hub.py then fills in size, SHA-256, and date);
   5. prepares each of the tool's "variants" (a second download built from its own source page, e.g. an offline
      edition) into SLUG/<out> with the variant's prep options, and records it in the entry's "extras".
+Names: a source page, its reference .txt, and the manifest's card text may write a names-ledger key in place of a
+tool's, series', or section's name ({{name:<slug>}}, {{section:<slug>}}); each is swapped for the name tools.json holds
+(see prepare_tool.py), and an unknown key stops the run. A tool tools.json already lists may leave "name" out of its
+manifest entry and takes the name tools.json holds, so a rename is one line in tools.json.
 Tools with no source page are skipped and left as they are. A tool of a category with the site bar (Cyber) names its
 "system" in the manifest (windows, unix, cisco, all, or none), which picks its page's system colors; the run stops
 before anything is prepared when one is missing, or when it differs from the "system" tools.json already holds for
 that tool (the two files keep one value). Next: build_hub.py. Standard library only.
 """
-import argparse, json, os, re, subprocess, sys, tempfile
+import argparse, importlib.util, json, os, re, subprocess, sys, tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
@@ -40,11 +44,20 @@ try:
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 except Exception:
     pass
+# the names ledger lives in prepare_tool.py (resolve_names), loaded by path so this runs the same with python -I
+_spec = importlib.util.spec_from_file_location("prepare_tool_for_add_tools", ROOT / "prepare_tool.py")
+_prep = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(_prep)
+LEDGER = None   # set in main(): tools.json's names, plus the names of manifest tools it lacks yet
+
+
+def names(text, where):
+    return _prep.resolve_names(text, where=where, ledger=LEDGER)
 
 
 def hay(path):
     """(file name, page title or first lines), lower-cased: what "match" patterns are tested against."""
-    text = path.read_text(encoding="utf-8", errors="replace")
+    text = names(path.read_text(encoding="utf-8", errors="replace"), path.name)
     m = re.search(r"<title[^>]*>([\s\S]*?)</title>", text, re.I) if path.suffix.lower() in (".html", ".htm") else None
     return path.name.lower(), " ".join((m.group(1) if m else text[:300]).split()).lower()
 
@@ -83,6 +96,7 @@ def prep_cmd(staged, s, prep, out=None):
 
 def clean(text, s, specs, live):
     notes, errs, p = [], [], s["prep"]
+    text = names(text, s["slug"])   # names first, so the series strip and the replacements see the names
     if p.get("strip_google_fonts", True):
         text, n1 = GFONT_LINK.subn("", text)
         text, n2 = GFONT_IMPORT.subn("", text)
@@ -144,6 +158,12 @@ def main():
     specs = []
     for t in man["tools"]:
         s = {**d, **t, "prep": {**d.get("prep", {}), **t.get("prep", {})}}
+        # the name: the manifest's, else the one tools.json holds (the names ledger's one line for a listed tool)
+        listed = next((x for x in cfg["tools"] if x["slug"] == s["slug"]), None)
+        if not s.get("name"):
+            if listed is None:
+                sys.exit(f'{s["slug"]}: a tool new to tools.json needs "name" in its manifest entry.')
+            s["name"] = listed["name"]
         s["reference"] = None if t.get("reference") is False else ({**d.get("reference", {}), **t.get("reference", {})} or None)
         s.setdefault("category", man.get("category")); s.setdefault("series", man.get("series"))
         s.setdefault("section", man.get("section"))
@@ -161,7 +181,6 @@ def main():
             sys.exit(f'{s["slug"]}: "system" belongs to {" and ".join(with_bar.values()) or "site bar"} tools alone; take it out of this manifest entry.')
         # one mapping: a tool that tools.json already lists keeps one "system" in both files, so a change made in one
         # of them alone stops here instead of being carried over, or undone, without a word
-        listed = next((t for t in cfg["tools"] if t["slug"] == s["slug"]), None)
         if listed is not None and listed.get("system") is not None and listed["system"] != s.get("system"):
             sys.exit(f'{s["slug"]}: its manifest entry has "system": "{s.get("system")}" and tools.json has "{listed["system"]}". '
                      'Give both the same value, then follow "After changing the palette or a tool\'s system" in CLAUDE.md.')
@@ -176,6 +195,18 @@ def main():
             variants.append(v)
         s["variants"] = variants
         specs.append(s)
+    # the names ledger: tools.json's, plus each manifest tool it lacks yet; then the card text's keys become names
+    global LEDGER
+    LEDGER = _prep.name_ledger(cfg)
+    LEDGER["name"].update({s["slug"]: s["name"] for s in specs if s["slug"] not in LEDGER["name"]})
+    for s in specs:
+        for k in ("name", "tagline", "description", "page_description", "download_label", "download_note"):
+            if isinstance(s.get(k), str):
+                s[k] = names(s[k], f'{Path(a.manifest).name}: {s["slug"]} {k}')
+        if isinstance(s.get("badges"), list):
+            s["badges"] = [names(b, f'{Path(a.manifest).name}: {s["slug"]} badges') for b in s["badges"]]
+        for v in s["variants"]:
+            v["label"] = names(v["label"], f'{Path(a.manifest).name}: {s["slug"]} variant label')
     unknown = set(a.only) - {s["slug"] for s in specs}
     if unknown:
         sys.exit("--only: not in this manifest: " + ", ".join(sorted(unknown)))
@@ -258,7 +289,8 @@ def main():
             before = list(entry.get("extras", []))
             if ref:
                 dest = f'{s["slug"]}/{s["reference"].get("file", "reference.txt")}'
-                (ROOT / dest).write_bytes(ref.read_bytes())
+                raw = ref.read_bytes()   # byte for byte, apart from the names-ledger keys a reference may hold
+                (ROOT / dest).write_bytes(names(raw.decode("utf-8"), ref.name).encode("utf-8") if b"{{" in raw else raw)
                 entry["extras"] = [{"label": s["reference"].get("label", "Reference .txt"), "file": dest,
                                     "download_as": s["reference"].get("download_as") or s["download_as"].rsplit(".", 1)[0] + "-reference.txt"}]
                 notes.append(f"copied {ref.name}")

@@ -27,8 +27,12 @@ Usage:
   py prepare_tool.py --sys-palette
       print the system colors as one JSON object (systems, labels, palette, and each system's block CSS), so tests
       read their expected values from here
+  py prepare_tool.py --names
+      print the names ledger as one JSON object ("name": each tool and series slug with its name, "section": each
+      section slug with its title), the names that {{name:<slug>}} and {{section:<slug>}} keys in a source become
 
-It refuses pages that aren't self-contained or safe. With --allow-script-blob it also reads every element the way a
+It swaps every names-ledger key in the page (and in --name and --description) for its name from tools.json first, and
+stops on a key tools.json cannot fill. It refuses pages that aren't self-contained or safe. With --allow-script-blob it also reads every element the way a
 browser does, decodes every data block (exactly <script type="application/octet-stream" id="vendor-NAME">), and accepts
 the page only when each block is one of the --pin-block files, each pinned file and each vendor-* id is present exactly
 once, every other element keeps clear of vendor-* ids and octet-stream, and every other non-running script block is JSON-LD.
@@ -50,6 +54,40 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 CFG = json.loads((ROOT / "tools.json").read_text(encoding="utf-8"))
 SITE = CFG["site"].rstrip("/")
+
+# The names ledger: tools.json holds every visible tool, series, and section name once. Sources write a key in place of
+# a name, {{name:<tool or series slug>}} or {{section:<section slug>}}, and preparing a page swaps each key for the
+# name before anything else runs, so the policy's hashes cover the names. Slugs are permanent addresses: a rename
+# changes the name in tools.json alone, never a slug. An unknown key, or one left in a page, stops the run.
+NAME_KEY = re.compile(r"\{\{(name|section):([a-z0-9][a-z0-9/-]*)\}\}")
+NAME_LEFT = re.compile(r"\{\{\s*(?:name|section)\s*:")
+
+
+def name_ledger(cfg=None):
+    """{"name": {tool or series slug: name}, "section": {section slug: title}} from tools.json."""
+    cfg = cfg or CFG
+    names = {t["slug"]: t["name"] for t in cfg.get("tools", [])}
+    names.update({s["slug"]: s["title"] for s in cfg.get("series", [])})
+    return {"name": names, "section": {s["slug"]: s["title"] for s in cfg.get("sections", [])}}
+
+
+def name_problems(text, ledger):
+    """The keys of text that the ledger lacks, then any key-like text a swap would leave behind."""
+    bad = sorted({m.group(0) for m in NAME_KEY.finditer(text) if m.group(2) not in ledger[m.group(1)]})
+    rest = NAME_KEY.sub("", text)
+    return bad + [rest[m.start():m.start() + 40].split("\n")[0] for m in NAME_LEFT.finditer(rest)][:5]
+
+
+def resolve_names(text, cfg=None, where="the page", ledger=None):
+    """text with every names-ledger key swapped for its name; stops on an unknown key or a malformed one."""
+    if "{{" not in text:
+        return text
+    ledger = ledger or name_ledger(cfg)
+    bad = name_problems(text, ledger)
+    if bad:
+        sys.exit(f"Not written: {where} holds names-ledger keys that tools.json cannot fill: " + ", ".join(bad)
+                 + ". Use {{name:<tool or series slug>}} or {{section:<section slug>}} with a slug tools.json lists.")
+    return NAME_KEY.sub(lambda m: ledger[m.group(1)][m.group(2)], text)
 
 BLOCKERS = [
     (r'<script\b[^>]*\bsrc\s*=\s*["\']?(?:https?:)?//', "loads a script from another site"),
@@ -398,12 +436,12 @@ NAV_SCRIPT = (
     "for(g in c.how)if(own.call(c.how,g)&&c.rec[g])for(i=0;i<c.how[g].length;i++)if(c.how[g][i]>0&&c.rec[g].charAt(i)>'0')hm++;"
     "code=T4T_CODE.group(T4T_CODE.encode(c.rec,c.how,c.place?{2:c.place}:undefined));"
     "fix=c.clash&&gap?'repair your saved results and gather your earlier work into the code':c.clash?'repair your saved results':gap?'gather your earlier work into the code':'';"
-    "tail=(fix?' Open Record once to '+fix+'.':'')+(location.protocol==='file:'?' This copy keeps its own progress. "
-    "Paste the code into Record (it opens online) to see it there.':'');"
+    "tail=(fix?' Open {{name:record}} once to '+fix+'.':'')+(location.protocol==='file:'?' This copy keeps its own progress. "
+    "Paste the code into {{name:record}} (it opens online) to see it there.':'');"
     "pn=c.placeN?' system'+(c.placeN===1?'':'s'):'';"
     "done=ok+mi?'Copied: '+(ok+mi)+' result'+(ok+mi===1?'':'s')+' from '+n+' tool'+(n===1?'':'s')+' ('+ok+' right, '+mi+' to retry; '+hm+' with mastery measured).'"
-    "+(pn?' Baseline results for '+c.placeN+pn+' ride along.':'')"
-    ":pn?'Copied: Baseline results for '+c.placeN+pn+'. Your code fills in as you answer questions and pass checks.'"
+    "+(pn?' {{name:baseline}} results for '+c.placeN+pn+' ride along.':'')"
+    ":pn?'Copied: {{name:baseline}} results for '+c.placeN+pn+'. Your code fills in as you answer questions and pass checks.'"
     ":'Copied. Your code fills in as you answer questions and pass checks.';"
     "function show(){if(!vis()||!box)return;tell('Selected. Press Ctrl+C (Command+C on a Mac) to copy; on a phone, tap and hold, then Copy.'+tail);"
     "box.value=code;box.hidden=false;box.removeAttribute('readonly');box.focus();box.select();"
@@ -417,6 +455,7 @@ NAV_SCRIPT = (
     "if(r!==w)document.body.insertBefore(w,r);}"
     "place();new MutationObserver(place).observe(document.body,{childList:true});})();"
 )
+NAV_SCRIPT = resolve_names(NAV_SCRIPT, where="NAV_SCRIPT")   # the bar's sentences name Record and Baseline from the ledger
 
 # ---- System colors -------------------------------------------------------------------------------------------------
 # Every Cyber page shows which system it covers: blue for Windows, purple for Unix-like systems (Linux and FreeBSD),
@@ -1228,7 +1267,9 @@ def main():
     if not re.fullmatch(r"[\w.-]+\.html", a.out) or a.out.startswith("."):
         sys.exit(f"--out must be a plain .html file name: {a.out}")
 
-    page = MARK.sub("", Path(a.source).read_text(encoding="utf-8"))
+    a.name = resolve_names(a.name, where="--name")
+    a.description = resolve_names(a.description, where="--description")
+    page = MARK.sub("", resolve_names(Path(a.source).read_text(encoding="utf-8"), where=a.source))
     page = re.sub(r'<meta\s+http-equiv\s*=\s*["\']Content-Security-Policy["\'][^>]*>\s*', "", page, flags=re.I)
     problems = [why for rx, why in BLOCKERS if re.search(rx, page, re.I)]
     if a.accept_runtime_fallback:
@@ -1323,5 +1364,7 @@ if __name__ == "__main__":
         check_codec()
     elif sys.argv[1:] == ["--sys-palette"]:
         sys_palette()
+    elif sys.argv[1:] == ["--names"]:
+        print(json.dumps(name_ledger(), indent=1))
     else:
         main()

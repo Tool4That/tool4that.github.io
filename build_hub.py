@@ -425,6 +425,8 @@ for t in cfg["tools"]:
         if not t.get("section"): problems.append(f'tool "{t["slug"]}": category "{t.get("category")}" uses sections, so this loose tool needs a "section"')
     for f in [t["file"]] + [x["file"] for x in t.get("extras", [])]:
         if not (ROOT / f).is_file(): problems.append(f'tool "{t["slug"]}": file not found: {f}')
+        # the names ledger: preparing swaps every {{name:…}} and {{section:…}} key for its name, so a published file holds none
+        elif prep.NAME_LEFT.search((ROOT / f).read_bytes().decode("utf-8", "replace")): problems.append(f'tool "{t["slug"]}": {f} holds a names-ledger key ({{{{name:…}}}} or {{{{section:…}}}}); prepare it again from its source')
     # system colors: every tool of a category with the site bar names its system, and a tool of any other category names none
     if prep.nav_category(cfg, t.get("category")):
         if t.get("system") not in prep.SYSTEMS: problems.append(f'tool "{t["slug"]}": needs a "system" (' + ", ".join(prep.SYSTEMS[:-1]) + f', or {prep.SYSTEMS[-1]}) for its system colors')
