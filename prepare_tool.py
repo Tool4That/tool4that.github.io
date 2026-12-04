@@ -723,8 +723,8 @@ def refresh_nav(files):
 # ---- The progress code and Record ----------------------------------------------------------------------
 CODEC = ROOT / "design" / "progress-code.js"
 PROGRESS_SLUG = "record"
-# Instructor Roster: built from Record's template with the same page data and codec block (build_progress_page.py)
-ROSTER_SLUG = "instructor-roster"
+# Team Roster: built from Record's template with the same page data and codec block (build_progress_page.py)
+ROSTER_SLUG = "team-roster"
 DONE_BLOCK = re.compile(r"/\*@t4t-done\*/([\s\S]*?)/\*@/t4t-done\*/")
 MASTERY_BLOCK = re.compile(r"/\*@t4t-mastery\*/([\s\S]*?)/\*@/t4t-mastery\*/")
 PROGRESS_BLOCK = re.compile(r"/\*@progress-code\*/([\s\S]*?)/\*@/progress-code\*/")
@@ -853,7 +853,7 @@ def progress_problems(cfg):
         block whose mastery data (the JSON object after "(T4T_DONE,") reads and lists one expected-time class per slot
         in its "t" (the helper's text is checked for identity in the kit, by test_mastery.js);
       - no other page of the category may carry a /*@t4t-done*/ or a /*@t4t-mastery*/ block;
-      - Instructor Roster, once tools.json lists it, carries the same /*@progress-code*/ block and the same page data
+      - Team Roster, once tools.json lists it, carries the same /*@progress-code*/ block and the same page data
         as Record, byte for byte and value for value (both come from one build of one template)."""
     t = next((t for t in cfg["tools"] if t["slug"] == PROGRESS_SLUG), None)
     if not t:
