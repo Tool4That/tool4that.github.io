@@ -14,7 +14,7 @@ Live at https://freeapp4that.store/ (primary) and https://tool4that.github.io/ (
 | [Concept Codex](https://freeapp4that.store/concept-codex/) | Cybersecurity &rsaquo; Learning: every concept in the course in one place. Search as you type or browse by topic, track, grade, network layer, or app; see the Defense Ladder unit that teaches each concept, the drills and labs that practice it, and the commands on each system; rate what you know to get your own path. Printable. |
 | [Record](https://freeapp4that.store/record/) | Cybersecurity &rsaquo; My Stats: your results from every Cyber tool and the progress code that carries them, with a mastery rating for each measured item, a progress grid of your share right and mean mastery by stage and system, your Baseline results, a progress file to download, Add a code for moving between devices, and Finish on this computer for a shared one. |
 | [Baseline](https://freeapp4that.store/baseline/) | Cybersecurity &rsaquo; My Stats: a timed check each for Windows, Unix-like systems, and Cisco, with a result that names strength, reach, where to invest next, and a Cyber PUG position to try. |
-| [Instructor Roster](https://freeapp4that.store/instructor-roster/) | Cybersecurity &rsaquo; Team: for instructors, learners' progress codes, one or a whole class, pasted or loaded from files: one sortable table, a progress grid, Baseline columns, the items the most learners have to retry, one learner's code in detail, and Gains since an earlier roster (one line per learner and class totals). Names and codes live in the open tab alone and in the dated roster file the instructor exports. |
+| [Team Roster](https://freeapp4that.store/team-roster/) | Cybersecurity &rsaquo; Team: for coaches, learners' progress codes, one or a whole class, pasted or loaded from files: one sortable table, a progress grid, Baseline columns, the items the most learners have to retry, one learner's code in detail, and Gains since an earlier roster (one line per learner and class totals). Names and codes live in the open tab alone and in the roster file the coach exports, named with the date and time. |
 | [Subnet Sprint](https://freeapp4that.store/net-drills/subnet-sprint/) | Net Drills: subnet sandbox; network, broadcast, and host ranges; VLSM planning; IPv6. |
 | [IOS CLI Lab](https://freeapp4that.store/net-drills/ios-cli-lab/) | Net Drills: configure a simulated router and switch, then prove it from two PCs. |
 | [Config Audit](https://freeapp4that.store/net-drills/config-audit/) | Net Drills: find risky config lines, choose fixes, name what's missing. |
@@ -32,6 +32,17 @@ Live at https://freeapp4that.store/ (primary) and https://tool4that.github.io/ (
 Defense Ladder, Net Drills, Lockdown Drills, and Lockdown Range are unofficial, general cybersecurity study and practice, not affiliated with or endorsed by Microsoft, Canonical, Linux Mint, the FreeBSD Project, or Cisco. They teach defensive skills only. Lockdown Range machines are simulations that run entirely in the page. Try hardening commands on a practice VM, not a computer you depend on.
 
 **Color key for the Cybersecurity pages:** each system keeps one color on every page: blue for Windows, purple for Unix-like systems (Linux and FreeBSD), and orange for Cisco. A three-color band marks a tool that covers every system. Every color comes with the system's name on a chip or a letter mark, so the pages read the same with or without color. The palette lives in one place, `SYS_PALETTE` in `prepare_tool.py`, and each cybersecurity tool names its system in `tools.json`, and in its manifest where it has one (`"system"`: `windows`, `unix`, `cisco`, `all`, or `none`; Defense Ladder and Cyber PUG have no manifest). The two files keep one value: `add_tools.py` and `build_hub.py` stop when they differ, and `build_hub.py` also stops while the Concept Codex, Record, or a tool's own chip names are out of step with them.
+
+## Cyber Start briefs
+
+Two follow-along presentations for starting a class or club on the Cybersecurity tools. Each runs about 12 to 14 minutes with screenshots, speaker notes, and timing, while the audience follows along on their own device. The sample class in the screenshots is fictional.
+
+| Brief | For | Files |
+|---|---|---|
+| Cyber Start: Learners | Learners, following on a phone | [PDF](cyber/briefs/cyber-start-learners.pdf) |
+| Cyber Start: Coaches | Coaches, following on a computer | [PDF](cyber/briefs/cyber-start-coaches.pdf), [PowerPoint](cyber/briefs/cyber-start-coaches.pptx) |
+
+The same files open online at https://freeapp4that.store/cyber/briefs/.
 
 ## Add or update tools
 
