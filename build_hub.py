@@ -551,6 +551,14 @@ def series_block(s, base, lvl, colored=False):
                 + f'    <details class="more series-more"><summary>Details<span class="vh">: {e(s["title"])}</span></summary><p class="cat-note">{e(s["description"])}</p></details>\n'
                 + cards(in_series(s["slug"]), base, lvl + 1, colored))
     return head_ + f'    <p class="cat-note">{e(s["description"])}</p>\n' + cards(in_series(s["slug"]), base, lvl + 1, colored)
+# the Cyber Start briefs (cyber/briefs/, see the README), linked from the Cyber page's About; each link shows once its file is in that folder
+BRIEFS = (("cyber-start-learners.pdf", "Cyber Start for learners", "PDF"), ("cyber-start-coaches.pdf", "Cyber Start for coaches", "PDF"),
+          ("cyber-start-coaches.pptx", "the coach slides to present", "PowerPoint"))
+def briefs(c):
+    have = [(f, t, k) for f, t, k in BRIEFS if (ROOT / c["slug"] / "briefs" / f).is_file()] if c["slug"] == "cyber" else []
+    if not have: return ""
+    links = [f'<a href="briefs/{e(f)}">{e(t)}</a> ({k})' for f, t, k in have]
+    return '    <p class="cat-note">Getting started: ' + (", ".join(links[:-1]) + ", and " + links[-1] if len(links) > 2 else " and ".join(links)) + ".</p>\n"
 def about(x, label, more=""):
     """About these tools, at the foot of a hub page with the site bar: the page's longer text (more), its note (the
     disclaimer), and the system color key, in a native Details."""
@@ -614,7 +622,7 @@ for c in CATS:
 {hero}<main class="wrap">
   <section aria-label="{e(c['title'])} tools">
 {listing(c, "../", 2, sectioned=True, colored=colored, tabbed=tabbed)}  </section>
-{about(c, prep.nav_category(cfg, c["slug"])["nav_label"]) if colored else ""}</main>
+{about(c, prep.nav_category(cfg, c["slug"])["nav_label"], briefs(c)) if colored else ""}</main>
 """ + (f"<script>{TABS}</script>\n" if tabbed else "") + (f"<script>{CARDS}</script>\n" if colored else "") + FOOT
     (ROOT / c["slug"]).mkdir(exist_ok=True)
     (ROOT / c["slug"] / "index.html").write_text(page, encoding="utf-8", newline="\n")
