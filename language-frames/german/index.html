@@ -3,14 +3,14 @@
 <head>
 <meta charset="utf-8">
 <!-- tool4that:head -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-1WNwBIIA55r+HAdjvhTyBQa8jtXQpddEnEX95VitgMQ='; style-src 'unsafe-inline'; img-src data:; font-src data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-RmdgJsmxupKvgfQMJG/ZV/joLT8UwyF5FfFzONzHydE='; style-src 'unsafe-inline'; img-src data:; font-src data:; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <link rel="canonical" href="https://freeapp4that.store/language-frames/german/">
 <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%20100%20100%27%3E%3Ctext%20y%3D%27.9em%27%20font-size%3D%2790%27%3E%F0%9F%A7%A9%3C%2Ftext%3E%3C%2Fsvg%3E">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Tool4That">
 <meta property="og:title" content="Language Frames: German">
-<meta property="og:description" content="German verbs laid out as a frame: ich, du, er/sie/es beside wir, ihr, sie/Sie, in Präsens, Präteritum, Perfekt, and Futur I, with every ending marked and the rule behind each change explained. Seventy verbs, from regular to strong, mixed, and modal, with separable and inseparable prefixes. Practice climbs Bloom&#x27;s six levels, from filling in endings to building your own sentences, and a map shows which levels are Strong and which to revisit.">
+<meta property="og:description" content="German verbs laid out as a frame: ich, du, er/sie/es beside wir, ihr, sie/Sie, in Präsens, Präteritum, Perfekt, and Futur I, with every ending marked and the rule behind each change explained. Seventy verbs, from regular to strong, mixed, and modal. Word families show how a prefix changes a verb: stehen, aufstehen, verstehen, and when a prefix splits off to the end of the sentence. Practice climbs Bloom&#x27;s six levels, from filling in endings to building your own sentences, and a map shows which levels are Strong and which to revisit.">
 <meta property="og:url" content="https://freeapp4that.store/language-frames/german/">
 <meta property="og:image" content="https://freeapp4that.store/og-image.png">
 <meta name="twitter:card" content="summary_large_image">
@@ -305,6 +305,48 @@ td.soon { color: var(--soon); font-style: italic; background: var(--surface2); }
   .card { padding: 12px 10px; }
   .keys { gap: 4px; }
 }
+
+/* Matrix view (word families) */
+.seg-insep { font-weight: 700; text-decoration: underline double; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+.framebtn { margin-top: 6px; font-size: 0.9rem; font-weight: 600; }
+.rules { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 10px; margin: 10px 0; }
+.rule h3 { margin-top: 0; }
+.rule ul { padding-left: 1.1em; margin: 0; }
+.rule li { margin: 4px 0; }
+.mxlayout { display: block; }
+.mxwrap { min-width: 0; }
+.matrix { width: 100%; background: var(--surface); }
+.matrix th, .matrix td { border: 1px solid var(--line); padding: 6px; vertical-align: top; text-align: left; }
+.matrix thead th { background: var(--surface2); font-size: 0.92rem; }
+.matrix th[scope="row"] { min-width: 7em; }
+.mxlist { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.mxchip { min-width: 9em; }
+.mxchip .form { font-size: 1.02rem; }
+.mxdetail { margin: 14px 0; }
+.mxdetail h3 { margin-top: 0; }
+.mxd { width: 100%; }
+.mxd th { white-space: nowrap; font-weight: 600; width: 1%; }
+.mxnotes { padding-left: 1.1em; }
+.mxnotes li { margin: 4px 0; }
+@media (min-width: 1000px) {
+  .mxlayout { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 16px; align-items: start; }
+  .mxdetail { position: sticky; top: 12px; margin: 6px 0; max-height: calc(100vh - 24px); overflow-y: auto; }
+}
+@media (max-width: 700px) {
+  .matrix thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .matrix, .matrix tbody, .matrix tr, .matrix td, .matrix th[scope="row"] { display: block; }
+  .matrix caption { display: block; }
+  .matrix tr { border: 1px solid var(--line); border-radius: var(--radius); margin-bottom: 12px; padding: 6px; }
+  .matrix th, .matrix td { border: 0; padding: 4px 0; }
+  .matrix td::before { content: attr(data-label); display: block; font-size: 0.85rem; font-weight: 600; color: var(--muted); }
+  .matrix td.mxempty { display: none; }
+  .mxchip { min-width: 0; }
+  .mxd th { white-space: normal; }
+  .mxd, .mxd tbody, .mxd tr, .mxd th, .mxd td { display: block; width: auto; }
+  .mxd tr { border-bottom: 1px solid var(--line); padding: 4px 0; }
+  .mxd th, .mxd td { border: 0; padding: 2px 0; }
+}
+.tile[aria-pressed="true"] .seg-sep, .tile[aria-pressed="true"] .seg-insep, .tile[aria-pressed="true"] .seg-ge { color: var(--accent-text); }
 </style>
 </head>
 <body>
@@ -762,7 +804,8 @@ const LF = {};
         const ok = res.every(r => r.status === 'correct');
         fields.forEach(x => { x.input.readOnly = true; });
         S.record(item.id, ok);
-        const expected = fields.map(x => (x.fd.before ? x.fd.before + ' ' : '') + x.fd.accept[0] + (x.fd.after ? ' ' + x.fd.after : '')).join(' / ');
+        // item.answer: an optional whole-sentence rendering of the expected answer
+        const expected = item.answer || fields.map(x => (x.fd.before ? x.fd.before + ' ' : '') + x.fd.accept[0] + (x.fd.after ? ' ' + x.fd.after : '')).join(' / ');
         finish(f, ok, ok ? 'Correct.' : 'Not quite.', [ok ? null : 'Answer: [[' + expected + ']]', item.why]);
       }
       checkBtn(f, go);
@@ -890,21 +933,25 @@ const LF = {};
       if (firstCard) firstCard.focus();
     };
 
-    /* tiles + typed verb parts; the language's check decides */
+    /* tiles + typed slots; the language's check decides.
+       item.slotList: [{ id, label, empty }] (any number of typed slots), or the older
+       item.slots { finite, end } = slots V and E. item.lead: fixed text before the
+       built clause in the preview (e.g. a main clause before a subordinate one). */
     R.build = function (item) {
       const f = frameFor(item);
       const line = []; let done = false;
-      const fin = LF.keys.field({ label: item.slots.finite, chars: pack.chars, lang, size: 14 });
-      const end = LF.keys.field({ label: item.slots.end, chars: pack.chars, lang, size: 14 });
-      const special = [{ id: 'V', role: 'slot', label: () => fin.input.value.trim() || '[' + U.plain(item.slots.finite).toLowerCase() + ']' },
-        { id: 'E', role: 'slot', label: () => end.input.value.trim() || '[sentence end]' }];
+      const defs = item.slotList || [{ id: 'V', label: item.slots.finite, empty: '[' + U.plain(item.slots.finite).toLowerCase() + ']' }, { id: 'E', label: item.slots.end, empty: '[sentence end]' }];
+      const slotFields = defs.map(d => ({ d, k: LF.keys.field({ label: d.label, chars: pack.chars, lang, size: 14 }) }));
+      const val = id => { const s = slotFields.filter(x => x.d.id === id)[0]; return s ? s.k.input.value : ''; };
+      const special = slotFields.map(s => ({ id: s.d.id, role: 'slot', label: () => s.k.input.value.trim() || s.d.empty || '[' + U.plain(s.d.label).toLowerCase() + ']' }));
+      const fin = slotFields[0].k;
       const tiles = item.tiles.map(t => ({ id: t.id, role: t.role, label: () => t.text })).concat(special);
       const T = id => tiles.filter(t => t.id === id)[0];
       const bank = U.el('div', { class: 'bank', role: 'group', 'aria-label': 'Tiles: choose to add to the sentence' });
       const sent = U.el('ol', { class: 'sentence', 'aria-label': 'Your sentence, in order' });
       const preview = U.el('p', { class: 'preview', lang });
       const live = U.el('p', { class: 'sr', 'aria-live': 'polite' });
-      f.card.appendChild(U.el('div', { class: 'two' }, [fin.wrap, end.wrap]));
+      f.card.appendChild(U.el('div', { class: 'two' }, slotFields.map(s => s.k.wrap)));
       f.card.appendChild(U.el('h3', { class: 'small-h' }, 'Tiles'));
       f.card.appendChild(bank);
       f.card.appendChild(U.el('h3', { class: 'small-h' }, 'Your sentence'));
@@ -930,7 +977,7 @@ const LF = {};
           sent.appendChild(U.el('li', { class: 'slotli' }, [left, main, right2]));
         });
         const words = line.map(id => T(id).label());
-        preview.textContent = words.length ? U.cap(words.join(' ')) + '.' : '';
+        preview.textContent = words.length ? (item.lead ? item.lead + words.join(' ') : U.cap(words.join(' '))) + '.' : '';
         if (focusId) {
           const scope = where === 'bank' ? bank : sent;
           let target = scope.querySelector('[data-id="' + focusId + '"]');
@@ -939,19 +986,21 @@ const LF = {};
           if (target) target.focus();
         }
       }
-      [fin.input, end.input].forEach(i => i.addEventListener('input', () => draw()));
+      slotFields.forEach(s => s.k.input.addEventListener('input', () => draw()));
       draw();
       const b = checkBtn(f, () => {
         if (done) return;
-        const r = item.check({ line: line.slice(), finite: fin.input.value, end: end.input.value });
+        const values = {};
+        slotFields.forEach(s => { values[s.d.id] = s.k.input.value; });
+        const r = item.check({ line: line.slice(), values, finite: val('V'), end: val('E') });
         if (r.status === 'near') { feedback(f.fb, 'info', 'Almost: check the special letters.', [nearMsg(r.suggestion)]); return; }
         done = true; b.disabled = true;
-        fin.input.readOnly = true; end.input.readOnly = true;
+        slotFields.forEach(s => { s.k.input.readOnly = true; });
         const ok = r.status === 'correct';
         S.record(item.id, ok);
         draw();
         const probs = r.problems.length ? U.el('ul', { class: 'whylist' }, r.problems.map(p => U.el('li', { class: 'bad' }, U.rich(p, lang)))) : null;
-        finish(f, ok, ok ? 'Structure correct.' : 'Not quite.', [probs, 'Model sentence: ' + r.model, r.why, 'Checked for structure (verb position, agreement, auxiliary, sentence end), not style.']);
+        finish(f, ok, ok ? 'Structure correct.' : 'Not quite.', [probs, 'Model sentence: ' + r.model, r.why, item.checkedFor || 'Checked for structure (verb position, agreement, auxiliary, sentence end), not style.']);
       });
       fin.input.focus();
     };
@@ -990,10 +1039,16 @@ const LF = {};
   LF.map = {};
   const WORD = { explore: 'Explore', revisit: 'Revisit', strong: 'Strong' };
 
-  LF.map.render = function (host, pack, onOpen) {
+  /* onFrame(id): optional; a module with m.frame gets a button that opens that frame view */
+  LF.map.render = function (host, pack, onOpen, onFrame) {
     const head = U.el('tr', null, [U.el('th', { scope: 'col' }, 'Module')].concat(LF.LEVELS.map((l, k) => U.el('th', { scope: 'col' }, (k + 1) + ' ' + l))));
     const rows = pack.modules.map(m => {
-      const th = U.el('th', { scope: 'row' }, [U.el('span', { class: 'mtitle' }, m.title), m.blurb ? U.el('span', { class: 'mblurb' }, U.rich(m.blurb, pack.code)) : null]);
+      let fb = null;
+      if (m.frame && onFrame && !m.soon) {
+        fb = U.el('button', { type: 'button', class: 'btn framebtn', 'data-frame': m.frame }, m.frameLabel || 'Open the frame');
+        fb.addEventListener('click', () => onFrame(m.frame));
+      }
+      const th = U.el('th', { scope: 'row' }, [U.el('span', { class: 'mtitle' }, m.title), m.blurb ? U.el('span', { class: 'mblurb' }, U.rich(m.blurb, pack.code)) : null, fb]);
       if (m.soon) return U.el('tr', { class: 'soonrow' }, [th, U.el('td', { colspan: 6, class: 'soon' }, 'Coming soon')]);
       let suggested = false;
       const cells = LF.LEVELS.map((l, k) => {
@@ -1018,6 +1073,96 @@ const LF = {};
       U.el('caption', null, 'Bloom map: each module at six thinking levels, from remembering forms to creating sentences'),
       U.el('thead', null, head), U.el('tbody', null, rows)])));
     host.appendChild(U.el('p', { class: 'muted small' }, 'Explore = not tried yet. Revisit = tried, not yet secure. Strong = 80% or better over at least 8 results, including a correct answer on a later day than your first try. Every level is open; missed items come back first.'));
+  };
+})(LF);
+
+/* js/shell/matrix.js */
+/* Matrix view: a second kind of frame, rows × columns with a list of entries in each
+   cell and a detail panel for the selected entry. Language-neutral: the pack declares
+   everything (pack.matrices[k]):
+     { id, nav, title, intro: [rich], rules: [{ title, items: [rich] }], legend: [{ r, sample, label }],
+       rowHeader, rows: [{ id, label, gloss }], columns: [{ id, label, hint }],
+       cell(rowId, colId) -> [{ id, segs, gloss, tag }], detail(id) -> { title, gloss, rows: [{ label, segs }], notes: [rich] },
+       defaultEntry }
+   segs use the same roles as the verb grid ({ t, r }). */
+(function (LF) {
+  'use strict';
+  const U = LF.util;
+  LF.matrix = {};
+
+  function segs(list, lang) {
+    const span = U.el('span', { class: 'form', lang });
+    list.forEach(s => {
+      if (typeof s === 'string') { span.appendChild(document.createTextNode(s)); return; }
+      if (!s.t) return;
+      if (!s.r) { span.appendChild(document.createTextNode(s.t)); return; }
+      span.appendChild(U.el('span', { class: 'seg seg-' + s.r }, s.t));
+    });
+    return span;
+  }
+  LF.matrix.segs = segs;
+
+  const narrow = () => !!window.matchMedia && !window.matchMedia('(min-width: 1000px)').matches;
+
+  function detailPanel(box, def, id, lang, back) {
+    U.clear(box);
+    const d = id ? def.detail(id) : null;
+    if (!d) { box.appendChild(U.el('p', { class: 'muted' }, 'Choose a verb in the table to see how it behaves.')); return; }
+    box.appendChild(U.el('h3', { tabindex: '-1' }, [U.el('span', { lang }, d.title), d.gloss ? ' (' + d.gloss + ')' : '']));
+    box.appendChild(U.el('table', { class: 'plain mxd' }, [
+      U.el('caption', { class: 'sr' }, d.title + ': forms and example sentences'),
+      U.el('tbody', null, d.rows.map(r => U.el('tr', null, [U.el('th', { scope: 'row' }, U.rich(r.label, lang)), U.el('td', null, segs(r.segs, lang))])))]));
+    if (d.notes && d.notes.length) box.appendChild(U.el('ul', { class: 'mxnotes' }, d.notes.map(n => U.el('li', null, U.rich(n, lang)))));
+    if (back) {
+      const b = U.el('button', { type: 'button', class: 'btn' }, 'Back to the table');
+      b.addEventListener('click', back);
+      box.appendChild(b);
+    }
+  }
+
+  LF.matrix.view = function (host, pack, def, st) {
+    const lang = pack.code;
+    if (st.entry === undefined) st.entry = def.defaultEntry || null;
+    U.clear(host);
+    host.appendChild(U.el('h2', { tabindex: '-1' }, def.title));
+    (def.intro || []).forEach(p => host.appendChild(U.el('p', { class: 'intro' }, U.rich(p, lang))));
+    if (def.rules && def.rules.length) {
+      host.appendChild(U.el('div', { class: 'rules' }, def.rules.map(r => U.el('section', { class: 'rule card' }, [
+        U.el('h3', null, U.rich(r.title, lang)), U.el('ul', null, r.items.map(i => U.el('li', null, U.rich(i, lang))))]))));
+    }
+    if (def.legend) {
+      host.appendChild(U.el('ul', { class: 'legend', 'aria-label': 'Legend' }, def.legend.map(l =>
+        U.el('li', null, [U.el('span', { class: 'form', lang }, U.el('span', { class: 'seg seg-' + l.r }, l.sample)), ' ' + l.label]))));
+    }
+
+    const box = U.el('section', { class: 'card mxdetail', 'aria-live': 'polite', 'aria-label': 'Selected verb' });
+    const buttons = [];
+    const head = U.el('tr', null, [U.el('th', { scope: 'col' }, def.rowHeader)].concat(def.columns.map(c =>
+      U.el('th', { scope: 'col' }, [U.el('span', { class: 'mtitle' }, c.label), c.hint ? U.el('span', { class: 'mblurb' }, U.rich(c.hint, lang)) : null]))));
+    const body = def.rows.map(r => U.el('tr', null, [U.el('th', { scope: 'row' }, [U.el('span', { class: 'mtitle', lang }, r.label), r.gloss ? U.el('span', { class: 'mblurb' }, r.gloss) : null])]
+      .concat(def.columns.map(c => {
+        const list = def.cell(r.id, c.id);
+        const td = U.el('td', { 'data-label': c.label });
+        if (!list.length) { td.appendChild(U.el('span', { class: 'muted', 'aria-label': 'none' }, '–')); td.classList.add('mxempty'); return td; }
+        td.appendChild(U.el('ul', { class: 'mxlist' }, list.map(x => {
+          const b = U.el('button', { type: 'button', class: 'tile mxchip', 'aria-pressed': String(st.entry === x.id), 'data-entry': x.id },
+            [segs(x.segs, lang), x.gloss ? U.el('span', { class: 'detail' }, x.gloss) : null, x.tag ? U.el('span', { class: 'detail' }, x.tag) : null]);
+          b.addEventListener('click', () => {
+            st.entry = x.id;
+            buttons.forEach(o => o.setAttribute('aria-pressed', String(o === b)));
+            // wide screens: the panel sits beside the table; narrow: move to it, with a way back
+            const small = narrow();
+            detailPanel(box, def, st.entry, lang, small ? () => b.focus() : null);
+            if (small) box.querySelector('h3').focus();
+          });
+          buttons.push(b);
+          return U.el('li', null, b);
+        })));
+        return td;
+      }))));
+    host.appendChild(U.el('div', { class: 'mxlayout' }, [U.el('div', { class: 'mxwrap' }, U.el('table', { class: 'matrix' }, [
+      U.el('caption', null, def.caption || def.title), U.el('thead', null, head), U.el('tbody', null, body)])), box]));
+    detailPanel(box, def, st.entry, lang);
   };
 })(LF);
 
@@ -1887,6 +2032,642 @@ const LF = {};
   DE._create = { C6, checkBuild, model, buildTiles, finiteOf, endOf };
 })(LF);
 
+/* js/lang/de/prefixes.js */
+/* M2 "Prefixes & word families": the 53 prefixed verbs, derived from their base verbs.
+   Each entry names its base verb and prefix; Präsens, Präteritum and Partizip II are
+   derived from the base verb's principal parts (verbs.js, or BASES below for bases that
+   are not in the M1 list), so the prefix rules are applied by code, not typed by hand.
+   Entry fields:
+     key   the list key ("übersetzen#sep" for one reading of a dual verb)
+     p     prefix          t   'sep' | 'insep'
+     en    English gloss   aux 'sein' (default 'haben'); aux2 = also right in another use
+     s, m  3rd-person subject and the rest of an example clause (Er | steht | um sieben | auf)
+     w     natural weil-clause order when it differs from "s m" (weil mir der Film gefällt)
+     mod   modal for the example (default: muss for people, soll for things); nm = no modal example
+     pat   meaning tendency (flagged as a tendency, never a rule); note = other note */
+(function (LF) {
+  'use strict';
+  const DE = LF.de;
+  const M = DE.m2 = {};
+
+  M.SEP = ['an', 'auf', 'aus', 'ein', 'mit', 'ab', 'vor', 'zu', 'zurück', 'weg', 'her', 'teil'];
+  M.INSEP = ['be', 'emp', 'ent', 'er', 'ge', 'miss', 'ver', 'zer'];
+  M.DUAL = ['über', 'unter', 'um', 'wieder', 'durch', 'wider'];
+
+  /* base verbs that are not in the M1 lexicon (kept out of DE.verbs: the M1 answer key covers exactly 70) */
+  const BASES = {
+    suchen: { inf: 'suchen', en: 'to look for', cls: 'weak' },
+    stellen: { inf: 'stellen', en: 'to put, to place (upright)', cls: 'weak' },
+    hören: { inf: 'hören', en: 'to hear', cls: 'weak' },
+    trauen: { inf: 'trauen', en: 'to trust', cls: 'weak' },
+    setzen: { inf: 'setzen', en: 'to set, to put', cls: 'weak' },
+    holen: { inf: 'holen', en: 'to fetch', cls: 'weak' },
+    ziehen: { inf: 'ziehen', en: 'to pull', cls: 'strong', prt: 'zog', pp: 'gezogen' },
+    brechen: { inf: 'brechen', en: 'to break', cls: 'strong', du: 'brich', prt: 'brach', pp: 'gebrochen' },
+    fangen: { inf: 'fangen', en: 'to catch', cls: 'strong', du: 'fäng', prt: 'fing', pp: 'gefangen' }
+  };
+  M.base = inf => DE.verb(inf) || BASES[inf];
+
+  const E = [
+    // kommen
+    { key: 'ankommen', p: 'an', t: 'sep', en: 'to arrive', aux: 'sein', s: 'der Zug', m: 'um acht', mod: 'soll' },
+    { key: 'mitkommen', p: 'mit', t: 'sep', en: 'to come along', aux: 'sein', s: 'sie', m: 'heute Abend', mod: 'will' },
+    { key: 'zurückkommen', p: 'zurück', t: 'sep', en: 'to come back', aux: 'sein', s: 'er', m: 'morgen' },
+    { key: 'bekommen', p: 'be', t: 'insep', en: 'to get, to receive', s: 'sie', m: 'einen Brief', mod: 'soll', note: '[[bekommen]] means "to get", not "to become" (that is [[werden]]): [[Ich bekomme einen Brief]] = I get a letter.' },
+    // fahren
+    { key: 'abfahren', p: 'ab', t: 'sep', en: 'to depart, to leave (by vehicle)', aux: 'sein', s: 'der Bus', m: 'um neun', mod: 'soll' },
+    { key: 'mitfahren', p: 'mit', t: 'sep', en: 'to ride along, to come along (by vehicle)', aux: 'sein', s: 'er', m: 'heute', mod: 'will' },
+    { key: 'erfahren', p: 'er', t: 'insep', en: 'to find out, to learn (news)', s: 'sie', m: 'die Wahrheit', mod: 'soll', pat: 'er- often marks reaching a result: [[fahren]] (travel) → [[erfahren]] (find out, "get to" a piece of news). A tendency, not a rule.' },
+    // stehen
+    { key: 'aufstehen', p: 'auf', t: 'sep', en: 'to get up', aux: 'sein', s: 'er', m: 'um sieben' },
+    { key: 'verstehen', p: 'ver', t: 'insep', en: 'to understand', s: 'er', m: 'die Frage' },
+    { key: 'bestehen', p: 'be', t: 'insep', en: 'to pass (an exam)', s: 'sie', m: 'die Prüfung' },
+    { key: 'entstehen', p: 'ent', t: 'insep', en: 'to come into being, to arise', aux: 'sein', s: 'die Idee', m: 'im Gespräch', nm: true, pat: 'ent- often means "out of, away from": [[entstehen]] = to come out of nothing, arise; compare [[entkommen]] (to escape). A tendency, not a rule.' },
+    // gehen
+    { key: 'ausgehen', p: 'aus', t: 'sep', en: 'to go out (in the evening)', aux: 'sein', s: 'sie', m: 'am Samstag', mod: 'will' },
+    { key: 'weggehen', p: 'weg', t: 'sep', en: 'to go away, to leave', aux: 'sein', s: 'er', m: 'früh' },
+    { key: 'vergehen', p: 'ver', t: 'insep', en: 'to pass (time)', aux: 'sein', s: 'die Zeit', m: 'schnell', nm: true, pat: 'ver- often means "away" or a change: the time goes away, [[die Zeit vergeht]]. A tendency, not a rule.' },
+    // nehmen
+    { key: 'annehmen', p: 'an', t: 'sep', en: 'to accept', s: 'sie', m: 'das Angebot' },
+    { key: 'mitnehmen', p: 'mit', t: 'sep', en: 'to take along', s: 'er', m: 'den Schirm' },
+    { key: 'teilnehmen', p: 'teil', t: 'sep', en: 'to take part', s: 'sie', m: 'am Kurs', mod: 'will' },
+    { key: 'abnehmen', p: 'ab', t: 'sep', en: 'to lose weight', s: 'er', m: 'fünf Kilo', mod: 'will' },
+    { key: 'unternehmen', p: 'unter', t: 'insep', en: 'to do (an activity), to undertake', s: 'sie', m: 'viel', mod: 'will', note: 'unter- is a dual prefix; in [[unternehmen]] it is inseparable: stress on -nehm-, no ge-: [[sie hat viel unternommen]].' },
+    // sprechen
+    { key: 'aussprechen', p: 'aus', t: 'sep', en: 'to pronounce', s: 'er', m: 'das Wort' },
+    { key: 'versprechen', p: 'ver', t: 'insep', en: 'to promise', s: 'sie', m: 'ihm Hilfe' },
+    { key: 'besprechen', p: 'be', t: 'insep', en: 'to discuss', s: 'sie', m: 'das Problem', pat: 'be- often makes a verb take a direct object: [[über das Problem sprechen]] → [[das Problem besprechen]]. A tendency, not a rule.' },
+    { key: 'widersprechen', p: 'wider', t: 'insep', en: 'to contradict', s: 'er', m: 'dem Chef', note: 'wider- means "against"; in [[widersprechen]] it is inseparable: [[er widerspricht dem Chef]], [[er hat widersprochen]].' },
+    // suchen
+    { key: 'besuchen', p: 'be', t: 'insep', en: 'to visit', s: 'sie', m: 'ihre Oma', mod: 'will' },
+    { key: 'versuchen', p: 'ver', t: 'insep', en: 'to try', s: 'er', m: 'es noch einmal' },
+    { key: 'aussuchen', p: 'aus', t: 'sep', en: 'to choose, to pick out', s: 'sie', m: 'ein Geschenk' },
+    // kaufen
+    { key: 'einkaufen', p: 'ein', t: 'sep', en: 'to shop', s: 'er', m: 'am Montag' },
+    { key: 'verkaufen', p: 'ver', t: 'insep', en: 'to sell', s: 'sie', m: 'ihr Auto', mod: 'will', pat: 'ver- often means "away" or a change: [[kaufen]] (buy) → [[verkaufen]] (sell: the thing goes away); compare [[sich verlaufen]] (to get lost). A tendency, not a rule.' },
+    // schreiben
+    { key: 'aufschreiben', p: 'auf', t: 'sep', en: 'to write down', s: 'er', m: 'die Nummer' },
+    { key: 'beschreiben', p: 'be', t: 'insep', en: 'to describe', s: 'sie', m: 'den Weg', pat: 'be- often makes a verb take a direct object: [[über den Weg schreiben]] → [[den Weg beschreiben]]. A tendency, not a rule.' },
+    { key: 'unterschreiben', p: 'unter', t: 'insep', en: 'to sign', s: 'er', m: 'den Vertrag', note: 'unter- is a dual prefix; [[unterschreiben]] is inseparable even though you write "under" the text: [[er unterschreibt]], [[er hat unterschrieben]].' },
+    // fallen
+    { key: 'gefallen', p: 'ge', t: 'insep', en: 'to please (to be liked)', s: 'der Film', m: 'mir', w: 'mir der Film', nm: true, note: '[[gefallen]] turns English around: [[Der Film gefällt mir]] = I like the film. Its Partizip II looks like the infinitive: [[hat gefallen]].' },
+    { key: 'auffallen', p: 'auf', t: 'sep', en: 'to be noticeable, to stand out', aux: 'sein', s: 'der Fehler', m: 'sofort', nm: true },
+    { key: 'einfallen', p: 'ein', t: 'sep', en: 'to occur to (an idea, a name)', aux: 'sein', s: 'der Name', m: 'mir nicht', w: 'mir der Name nicht', nm: true },
+    // ziehen
+    { key: 'anziehen', p: 'an', t: 'sep', en: 'to put on (clothes)', s: 'sie', m: 'den Mantel' },
+    { key: 'umziehen', p: 'um', t: 'sep', en: 'to move (house)', aux: 'sein', s: 'er', m: 'nach Köln', note: 'um- is a dual prefix; in [[umziehen]] (move house) it is separable: stress on UM-: [[er zieht nach Köln um]], [[er ist umgezogen]].' },
+    { key: 'erziehen', p: 'er', t: 'insep', en: 'to bring up, to raise (children)', s: 'sie', m: 'die Kinder', pat: 'er- often marks reaching a result: [[ziehen]] (pull) → [[erziehen]] (bring a child up to adulthood). A tendency, not a rule.' },
+    // brechen
+    { key: 'abbrechen', p: 'ab', t: 'sep', en: 'to break off, to quit', aux2: 'sein', s: 'er', m: 'das Studium', note: 'With an object [[abbrechen]] takes [[haben]] ([[er hat das Studium abgebrochen]]); without one, for something that snaps off, [[sein]] ([[der Ast ist abgebrochen]]).' },
+    { key: 'zerbrechen', p: 'zer', t: 'insep', en: 'to break (into pieces)', aux: 'sein', aux2: 'haben', s: 'die Tasse', m: 'auf dem Boden', nm: true, pat: 'zer- means "to pieces": [[brechen]] → [[zerbrechen]]. One of the most reliable prefix meanings.', note: 'Here [[zerbrechen]] has no object, so [[sein]]: [[die Tasse ist zerbrochen]]. With an object it takes [[haben]]: [[er hat die Tasse zerbrochen]].' },
+    { key: 'unterbrechen', p: 'unter', t: 'insep', en: 'to interrupt', s: 'sie', m: 'den Lehrer', note: 'unter- is a dual prefix; [[unterbrechen]] is inseparable: [[sie unterbricht]], [[sie hat unterbrochen]].' },
+    // stellen
+    { key: 'vorstellen', p: 'vor', t: 'sep', en: 'to introduce', s: 'er', m: 'seine Freundin', mod: 'will' },
+    { key: 'bestellen', p: 'be', t: 'insep', en: 'to order', s: 'sie', m: 'eine Pizza', mod: 'will' },
+    { key: 'herstellen', p: 'her', t: 'sep', en: 'to produce, to manufacture', s: 'die Firma', m: 'Möbel', mod: 'will' },
+    // fangen
+    { key: 'anfangen', p: 'an', t: 'sep', en: 'to begin, to start', s: 'der Kurs', m: 'um neun', mod: 'soll' },
+    { key: 'empfangen', p: 'emp', t: 'insep', en: 'to receive, to welcome (guests)', s: 'sie', m: 'die Gäste' },
+    // hören
+    { key: 'aufhören', p: 'auf', t: 'sep', en: 'to stop', s: 'er', m: 'um fünf' },
+    { key: 'zuhören', p: 'zu', t: 'sep', en: 'to listen', s: 'sie', m: 'dem Lehrer' },
+    { key: 'gehören', p: 'ge', t: 'insep', en: 'to belong (to)', s: 'das Buch', m: 'mir', w: 'mir das Buch', nm: true, note: 'Careful: [[gehört]] is the Partizip II of both [[gehören]] and [[hören]]. The ge- of [[gehören]] is an inseparable prefix, so it gets no second ge-.' },
+    // trauen
+    { key: 'misstrauen', p: 'miss', t: 'insep', en: 'to distrust', s: 'er', m: 'dem Angebot', pat: 'miss- means "wrongly, badly, not": [[trauen]] (trust) → [[misstrauen]] (distrust). A reliable pattern.' },
+    // setzen
+    { key: 'übersetzen#sep', p: 'über', t: 'sep', en: 'to ferry across', aux2: 'sein', s: 'der Fährmann', m: 'die Leute', note: 'ÜBER·setzen (stress on the prefix) is separable and means "to ferry across": [[der Fährmann setzt die Leute über]]. Without an object it takes [[sein]]: [[wir sind übergesetzt]].' },
+    { key: 'übersetzen#insep', p: 'über', t: 'insep', en: 'to translate', s: 'sie', m: 'den Text', note: 'über·SETZ·en (stress on the stem) is inseparable and means "to translate": [[sie übersetzt den Text]], [[sie hat den Text übersetzt]].' },
+    // holen
+    { key: 'wiederholen#sep', p: 'wieder', t: 'sep', en: 'to fetch back', s: 'er', m: 'den Ball', note: 'WIEDER·holen (stress on the prefix) is separable and means "to fetch back": [[er holt den Ball wieder]], [[er hat ihn wiedergeholt]]. Rare: the everyday verb is the inseparable one.' },
+    { key: 'wiederholen#insep', p: 'wieder', t: 'insep', en: 'to repeat', s: 'die Lehrerin', m: 'die Frage', note: 'wieder·HOL·en (stress on the stem) is inseparable and means "to repeat": [[Können Sie das bitte wiederholen?]], [[sie hat die Frage wiederholt]].' }
+  ];
+  const BASE_OF = {
+    kommen: 'ankommen mitkommen zurückkommen bekommen', fahren: 'abfahren mitfahren erfahren', stehen: 'aufstehen verstehen bestehen entstehen',
+    gehen: 'ausgehen weggehen vergehen', nehmen: 'annehmen mitnehmen teilnehmen abnehmen unternehmen', sprechen: 'aussprechen versprechen besprechen widersprechen',
+    suchen: 'besuchen versuchen aussuchen', kaufen: 'einkaufen verkaufen', schreiben: 'aufschreiben beschreiben unterschreiben', fallen: 'gefallen auffallen einfallen',
+    ziehen: 'anziehen umziehen erziehen', brechen: 'abbrechen zerbrechen unterbrechen', stellen: 'vorstellen bestellen herstellen', fangen: 'anfangen empfangen',
+    hören: 'aufhören zuhören gehören', trauen: 'misstrauen', setzen: 'übersetzen#sep übersetzen#insep', holen: 'wiederholen#sep wiederholen#insep'
+  };
+  M.BASE_ORDER = Object.keys(BASE_OF);
+  const baseOf = {};
+  M.BASE_ORDER.forEach(b => BASE_OF[b].split(' ').forEach(k => { baseOf[k] = b; }));
+
+  /* build an engine verb object (the same shape as verbs.js) from base + prefix */
+  function derive(e) {
+    const b = M.base(e.base), p = e.p;
+    const v = { inf: e.inf, en: e.en, cls: b.cls };
+    if (e.aux === 'sein') v.aux = 'sein';
+    if (e.t === 'sep') {
+      v.sep = p;
+      ['du', 'prt', 'pp'].forEach(f => { if (b[f]) v[f] = b[f]; });
+    } else {
+      v.insep = p;
+      if (b.du) v.du = p + b.du;
+      if (b.prt) v.prt = p + b.prt;
+      if (b.pp) v.pp = p + b.pp.replace(/^ge/, '');
+    }
+    if (e.note) v.note = e.note;
+    return v;
+  }
+
+  M.entries = E.map(e => {
+    e.inf = e.key.split('#')[0];
+    e.id = e.key.replace('#', '-'); // item ids may not contain "#"
+    e.base = baseOf[e.key];
+    e.dual = M.DUAL.indexOf(e.p) >= 0;
+    e.stress = e.t === 'sep' ? 'prefix' : 'stem';
+    e.person = /^(er|sie)$/.test(e.s); // subject is a person pronoun
+    e.v = derive(e);
+    return e;
+  });
+  const byId = Object.create(null), byKey = Object.create(null);
+  M.entries.forEach(e => { byId[e.id] = e; byKey[e.key] = e; });
+  M.get = id => byId[id] || byKey[id];
+  M.byKey = byKey;
+
+  /* forms */
+  const v3 = e => e.v;
+  M.aux = e => DE.aux(e.v);
+  M.pres3 = e => DE.pres(v3(e), 2);                      // steht auf / versteht
+  M.prt3 = e => DE.prtForms(v3(e))[2];                   // stand auf / verstand
+  M.pp = e => DE.pp(v3(e));                              // aufgestanden / verstanden
+  M.joined = (e, i) => (e.v.sep || '') + DE.presFinite(e.v, i);       // aufsteht (weil-clause)
+  M.joinedPrt = (e, i) => (e.v.sep || '') + DE.prtFinite(e.v, i);
+  M.zuInf = e => (e.t === 'sep' ? e.p + 'zu' + e.inf.slice(e.p.length) : 'zu ' + e.inf);
+  /* stress shown in capitals, morphemes split by "·": AUF·stehen, ver·STEH·en.
+     where = 'prefix' | 'stem' (default: the verb's real stress) */
+  M.stressed = (e, where) => {
+    const rest = e.inf.slice(e.p.length), stem = DE.splitInf(rest).stem;
+    where = where || e.stress;
+    return where === 'prefix' ? e.p.toUpperCase() + '·' + rest : e.p + '·' + stem.toUpperCase() + '·' + rest.slice(stem.length);
+  };
+  M.typeLabel = e => (e.t === 'sep' ? 'separable' : 'inseparable');
+  M.prefixKind = p => (M.DUAL.indexOf(p) >= 0 ? 'dual' : M.SEP.indexOf(p) >= 0 ? 'sep' : 'insep');
+
+  /* example clauses, all 3rd person singular */
+  const MODAL3 = { muss: 'müssen', will: 'wollen', soll: 'sollen', kann: 'können' };
+  M.modalOf = e => e.mod || (e.person ? 'muss' : 'soll');
+  M.MODAL3 = MODAL3;
+  const capS = s => s.charAt(0).toUpperCase() + s.slice(1);
+  const fin = e => DE.presFinite(e.v, 2), fprt = e => DE.prtFinite(e.v, 2);
+  const tail = e => (e.v.sep ? ' ' + e.v.sep : '');
+  M.sent = {
+    main: e => capS(e.s) + ' ' + fin(e) + ' ' + e.m + tail(e) + '.',
+    prt: e => capS(e.s) + ' ' + fprt(e) + ' ' + e.m + tail(e) + '.',
+    weil: e => '…, weil ' + (e.w || e.s + ' ' + e.m) + ' ' + M.joined(e, 2) + '.',
+    modal: e => capS(e.s) + ' ' + M.modalOf(e) + ' ' + e.m + ' ' + e.inf + '.',
+    perf: e => capS(e.s) + ' ' + DE.auxForm(e.v, 2) + ' ' + e.m + ' ' + M.pp(e) + '.',
+    zu: e => 'Es ist nicht leicht, ' + e.m + ' ' + M.zuInf(e) + '.'
+  };
+  M.FRAMES = ['main', 'prt', 'weil', 'modal', 'perf'];
+  M.hasFrame = (e, f) => !(f === 'modal' && e.nm) && !(f === 'zu' && !e.person);
+
+  /* the whole "why" for one verb, short */
+  M.ruleLine = function (e) {
+    if (e.t === 'sep') return '[[' + e.p + '-]] is separable here: stressed ([[' + M.stressed(e) + ']]), it splits off and goes to the end of a main clause in the Präsens and Präteritum ([[' + M.sent.main(e) + ']]), but stays joined in the infinitive, after a modal and in a weil-clause ([[' + M.sent.weil(e) + ']]). ge- and zu go inside: [[' + M.pp(e) + ']], [[' + M.zuInf(e) + ']].';
+    return '[[' + e.p + '-]] is inseparable' + (e.dual ? ' here' : '') + ': unstressed ([[' + M.stressed(e) + ']]), it never splits off ([[' + M.sent.main(e) + ']]) and blocks ge-: [[' + M.pp(e) + ']], not [[ge' + M.pp(e) + ']]. zu stands before the verb: [[' + M.zuInf(e) + ']].';
+  };
+  M.auxWhy = function (e) {
+    if (M.aux(e) === 'sein') return '[[' + e.inf + ']] takes [[sein]]: it describes movement or a change of state' + (e.aux2 ? ' (here with no object)' : '') + '.';
+    return '[[' + e.inf + ']] takes [[haben]]' + (e.base === 'kommen' || e.base === 'fahren' || e.base === 'gehen' ? ', unlike [[' + e.base + ']]: the prefix verb is not about moving from place to place' : e.base === 'stehen' ? '' : ', like most verbs') + '.';
+  };
+})(LF);
+
+/* js/lang/de/items-m2.js */
+/* M2 "Prefixes & word families": items for the six Bloom levels, same level interface
+   and item kinds as M1 (items.js). Every item carries a "why"; German is wrapped in [[…]]. */
+(function (LF) {
+  'use strict';
+  const DE = LF.de, U = LF.util, M = DE.m2;
+  const L = {};
+  const tag = e => '[[' + e.inf + ']] "' + e.en + '"';
+  const capS = s => s.charAt(0).toUpperCase() + s.slice(1);
+  const KIND_RULE = {
+    sep: 'Separable prefixes ([[an, auf, aus, ein, mit, ab, vor, zu, zurück, weg, her, teil]]) are stressed and split off in a main clause: [[Ich stehe um sieben auf.]]',
+    insep: 'Inseparable prefixes ([[be, emp, ent, er, ge, miss, ver, zer]]) are never stressed, never split off and block ge-: [[Ich verstehe]], [[verstanden]].',
+    dual: 'Dual prefixes ([[über, unter, um, wieder, durch, wider]]) can be either: the stress decides. Stressed = separable ([[ÜBER·setzen]], to ferry across); unstressed = inseparable ([[über·SETZ·en]], to translate).'
+  };
+
+  /* ---------- 1 Remember: which kind of prefix, where is the stress ---------- */
+  const PREFIXES = M.SEP.concat(M.INSEP, M.DUAL);
+  const examples = p => {
+    const list = M.entries.filter(e => e.p === p);
+    if (!list.length) return p === 'durch' ? ' Example: [[DURCH·lesen]] (to read through, separable) vs [[durch·SUCH·en]] (to search, inseparable).' : '';
+    return ' Examples here: ' + list.map(e => '[[' + e.inf + ']] (' + M.typeLabel(e) + ', "' + e.en + '")').join(', ') + '.';
+  };
+  L[1] = {
+    pool: () => PREFIXES.map(p => 'M2.1:p:' + p).concat(M.entries.map(e => 'M2.1:s:' + e.id)),
+    make(ids) {
+      const id = ids[0], p = id.split(':');
+      if (p[1] === 'p') {
+        const pre = p[2], kind = M.prefixKind(pre);
+        return { id, kind: 'mcq', prompt: 'What kind of prefix is [[' + pre + '-]]?',
+          options: [
+            { text: 'Separable: stressed, splits off in a main clause', ok: kind === 'sep' },
+            { text: 'Inseparable: never stressed, never splits off', ok: kind === 'insep' },
+            { text: 'Dual: separable or inseparable, depending on the verb (the stress decides)', ok: kind === 'dual' }
+          ],
+          why: KIND_RULE[kind] + examples(pre) };
+      }
+      const e = M.get(p[2]);
+      const opts = [{ text: 'On the prefix: [[' + M.stressed(e, 'prefix') + ']]', ok: e.stress === 'prefix' }, { text: 'On the verb stem: [[' + M.stressed(e, 'stem') + ']]', ok: e.stress === 'stem' }];
+      return { id, kind: 'mcq', prompt: 'Where is the stress in ' + tag(e) + '?', options: opts,
+        why: 'Stress and splitting go together: a stressed prefix is separable, an unstressed one is inseparable. [[' + M.stressed(e) + ']]: ' + M.ruleLine(e) };
+    }
+  };
+
+  /* ---------- 2 Understand: why does it work this way? ---------- */
+  const U2 = [
+    ['In [[Ich stehe um sieben auf.]], why is [[auf]] at the end?',
+      ['[[aufstehen]] is separable: in a main clause the conjugated part stands in position 2 and the prefix closes the clause.', 'Prepositions always go to the end of a German sentence.', 'Because the sentence contains a time expression.'],
+      'Separable verbs form a bracket in Präsens and Präteritum main clauses: [[stehe]] in position 2 … [[auf]] at the end. [[Er stand um sieben auf.]]'],
+    ['Why is it [[…, weil er um sieben aufsteht]], in one word?',
+      ['In a weil-clause the conjugated verb goes to the end, and there it joins its prefix again.', 'weil-clauses always use the infinitive.', 'Prefixes split off only in questions.'],
+      'The prefix splits off only from a verb in position 2. At the end of a subordinate clause (weil, dass, wenn) the verb is whole: [[…, dass er um sieben aufsteht]]. (In casual speech you will also hear [[weil er steht um sieben auf]], with main-clause order; written German puts the verb at the end.)'],
+    ['Why is it [[Ich muss um sieben aufstehen]], in one word?',
+      ['After a modal the verb is an infinitive at the end of the clause, and an infinitive keeps its prefix.', 'Modal verbs always join two words.', 'The prefix only splits in the past.'],
+      'Only the conjugated verb in position 2 loses its prefix. [[muss]] is conjugated; [[aufstehen]] is an infinitive, so it stays whole, as in the Futur I: [[ich werde aufstehen]].'],
+    ['Why is the ge- in the middle of [[angefangen]]?',
+      ['ge- goes between a separable prefix and the verb stem: [[an + ge + fangen]].', 'ge- is always the second syllable.', 'Because [[anfangen]] is a weak verb.'],
+      'Separable verbs keep the prefix in front and put ge- inside: [[angefangen, aufgestanden, eingekauft, zugehört]].'],
+    ['Why is it [[aufzustehen]], with zu in the middle?',
+      ['With separable verbs zu goes between the prefix and the stem, just like ge-.', 'zu always goes inside the verb.', 'It is a spelling convention with no rule behind it.'],
+      'Separable: [[aufzustehen, anzufangen, mitzukommen]]. Inseparable verbs take zu in front, as a separate word: [[zu verstehen, zu bekommen]].'],
+    ['Why [[verstanden]] and [[bekommen]], with no ge-?',
+      ['Inseparable prefixes (be-, emp-, ent-, er-, ge-, miss-, ver-, zer-) block ge- in the Partizip II.', 'Strong verbs never take ge-.', 'ge- is dropped in long words.'],
+      'An inseparable prefix takes the place of ge-: [[verstanden, bekommen, besucht, erzogen, zerbrochen, empfangen]]. Compare [[gestanden, gekommen]] without a prefix.'],
+    ['Why can [[ver-]] never split off, while [[auf-]] can?',
+      ['[[ver-]] is an inseparable prefix: it is never stressed and stays on the verb. [[auf-]] is stressed and separable.', '[[ver-]] is too short to stand on its own.', '[[auf-]] splits off only in the past.'],
+      'The stress tells you: [[AUF·stehen]] (prefix stressed, splits) vs [[ver·STEH·en]] (stem stressed, never splits). Inseparable prefixes are not words on their own; separable ones mostly are ([[auf, an, mit, zu]]).'],
+    ['Does [[Ich bekomme einen Brief]] mean "I become a letter"?',
+      ['No: [[bekommen]] means "to get, to receive"; "to become" is [[werden]].', 'Yes: be- + kommen is the same as English "become".', 'Only in the Perfekt.'],
+      'A classic false friend. [[Ich bekomme einen Brief]] = I get a letter. [[Ich werde Lehrerin]] = I am becoming a teacher.'],
+    ['Why does [[übersetzen]] split in [[Der Fährmann setzt die Leute über]] but not in [[Sie übersetzt den Text]]?',
+      ['They are two verbs: [[ÜBER·setzen]] (stressed prefix, separable) = to ferry across; [[über·SETZ·en]] (stressed stem, inseparable) = to translate.', 'übersetzen splits only when a person is the object.', 'It is one verb, and splitting is optional.'],
+      'With a dual prefix the stress decides: [[ÜBER·setzen]] → [[setzt über, übergesetzt, überzusetzen]]; [[über·SETZ·en]] → [[übersetzt, übersetzt, zu übersetzen]].'],
+    ['Why [[Können Sie das bitte wiederholen?]] but [[Er holt den Ball wieder]]?',
+      ['[[wieder·HOL·en]] (stressed stem) = to repeat, inseparable; [[WIEDER·holen]] (stressed prefix) = to fetch back, separable.', 'wieder- splits only in questions.', 'Both sentences use the same verb.'],
+      'Two verbs, one spelling: [[Die Lehrerin wiederholt die Frage]] (repeats; [[hat wiederholt]]) vs [[Er holt den Ball wieder]] (fetches back; [[hat wiedergeholt]]).'],
+    ['Why [[Er unterschreibt den Vertrag]], not [[Er schreibt den Vertrag unter]]?',
+      ['unter- is a dual prefix, and in [[unterschreiben]] it is inseparable: the stress is on -schreib-.', 'unter- is always separable.', 'Long verbs never split.'],
+      'Dual prefixes have to be learned verb by verb: [[unterschreiben, unterbrechen, unternehmen, widersprechen]] are inseparable; [[umziehen]] (to move house) is separable.'],
+    ['Why [[Wir ziehen nächste Woche um]], with [[um]] at the end?',
+      ['In [[umziehen]] (to move house) um- is separable: [[UM·ziehen]], stress on the prefix.', 'um- is always inseparable.', '[[um]] is a preposition here.'],
+      'um- is a dual prefix; in [[umziehen]] it is stressed, so it splits off: [[wir ziehen um]], [[wir sind umgezogen]].'],
+    ['Why [[Der Zug ist angekommen]] with sein, but [[Ich habe einen Brief bekommen]] with haben?',
+      ['[[ankommen]] describes movement (arriving), so [[sein]]; [[bekommen]] (to get) is not movement, so [[haben]], even though both contain kommen.', 'Separable verbs always take [[sein]].', 'Verbs with be- always take [[haben]].'],
+      'The prefix verb chooses its own auxiliary by its own meaning: [[ist angekommen, ist mitgekommen]], but [[hat bekommen]]; [[ist gefahren]], but [[hat erfahren]].'],
+    ['What does zer- add in [[zerbrechen]]?',
+      ['"To pieces": [[zerbrechen]] = to break into pieces.', '"Again".', '"Together".'],
+      'zer- is one of the most reliable prefix meanings: "to pieces" ([[zerbrechen]]; also [[zerreißen]], to tear up). Most other meanings are tendencies: ver- often "away / wrong / change", ent- "out of", er- "to the end, a result".'],
+    ['Why [[Wir besprechen das Problem]] but [[Wir sprechen über das Problem]]?',
+      ['be- often makes a verb take a direct object, so the preposition [[über]] disappears.', '[[besprechen]] is the Präteritum of [[sprechen]].', 'Both verbs need [[über]].'],
+      'A tendency, not a rule: [[über etwas sprechen]] → [[etwas besprechen]]; [[über den Weg schreiben]] → [[den Weg beschreiben]].'],
+    ['[[kaufen]] means "to buy". What does ver- do in [[verkaufen]] "to sell"?',
+      ['ver- often signals "away" or a change; it is a tendency, so learn each ver- verb with its meaning.', 'ver- always means the opposite.', 'ver- means "again".'],
+      'ver- has several tendencies: "away" ([[verkaufen]], [[die Zeit vergeht]]), "wrong" ([[sich verlaufen]], to get lost), "change". [[verstehen]] and [[versprechen]] fit none of them: tendencies help, but they are not rules.'],
+    ['Why is the Partizip II of [[gefallen]] also [[gefallen]]?',
+      ['The ge- of [[gefallen]] is an inseparable prefix, so no second ge- is added: [[hat gefallen]].', '[[gefallen]] is irregular.', 'ge-ge- is shortened to ge-.'],
+      'ge- can itself be an inseparable prefix ([[gefallen, gehören]]). Then the Partizip II gets no extra ge-: [[Der Film hat mir gefallen]], [[Das Buch hat mir gehört]].'],
+    ['You hear a new prefix verb. How can you tell whether it splits?',
+      ['Listen for the stress: a stressed prefix is separable, an unstressed one inseparable.', 'Long prefixes are separable, short ones inseparable.', 'Verbs of movement are always separable.'],
+      'Stress is the key: [[AN·kommen, AUF·stehen]] split; [[be·KOMM·en, ver·STEH·en]] never do. With über-, unter-, um-, wieder-, durch- and wider- you need the stress (or the dictionary) to know.']
+  ];
+  L[2] = {
+    pool: () => U2.map((_, k) => 'M2.2:u' + k),
+    make(ids) {
+      const id = ids[0], d = U2[+id.split(':u')[1]];
+      return { id, kind: 'mcq', prompt: d[0], options: U.shuffle(d[1].map((t, k) => ({ text: t, ok: k === 0 }))), why: d[2] };
+    }
+  };
+
+  /* ---------- 3 Apply: produce the form in a clause ---------- */
+  const TASKS = ['main', 'prt', 'perf', 'weil', 'zu'];
+  L[3] = {
+    pool() {
+      const ids = [];
+      M.entries.forEach(e => TASKS.forEach(t => { if (M.hasFrame(e, t)) ids.push('M2.3:' + e.id + ':' + t); }));
+      return ids;
+    },
+    make(ids) {
+      const id = ids[0], p = id.split(':'), e = M.get(p[1]), t = p[2];
+      const S = capS(e.s);
+      if (t === 'main') {
+        const s = M.sent.main(e);
+        return { id, kind: 'type', prompt: 'Präsens, main clause. Build the sentence from [[' + e.s + ']] · [[' + e.inf + ']] "' + e.en + '" · [[' + e.m + ']]. Type the whole sentence.',
+          fields: [{ label: 'Sentence', accept: [s, s.slice(0, -1)], size: 30 }], answer: s,
+          why: M.ruleLine(e) };
+      }
+      if (t === 'prt') {
+        return { id, kind: 'type', prompt: 'Präteritum (the written past): type the form of ' + tag(e) + ' for [[' + e.s + ']], as it stands in a main clause.',
+          fields: [{ label: '[[Präteritum]] of [[' + e.inf + ']]', before: S, accept: [M.prt3(e)], strip: [e.s], size: 18 }], answer: S + ' ' + M.prt3(e) + ' (' + M.sent.prt(e) + ')',
+          why: (e.t === 'sep' ? 'In the Präteritum the separable prefix splits off too: [[' + M.sent.prt(e) + ']]' : 'An inseparable verb stays whole in the Präteritum: [[' + M.sent.prt(e) + ']]') + ' ' + M.ruleLine(e) };
+      }
+      if (t === 'perf') {
+        return { id, kind: 'type', prompt: 'Perfekt: complete the sentence with ' + tag(e) + '. Type the helper verb and the Partizip II.',
+          fields: [{ label: 'Helper verb ([[haben]] or [[sein]])', before: S, after: e.m + ' …', accept: [DE.auxForm(e.v, 2)], size: 6 },
+            { label: 'Partizip II at the end', before: '…', after: '.', accept: [M.pp(e)], size: 16 }], answer: M.sent.perf(e),
+          why: M.auxWhy(e) + ' ' + (e.t === 'sep' ? 'ge- goes between the prefix and the stem: [[' + M.pp(e) + ']].' : 'The inseparable prefix [[' + e.p + '-]] blocks ge-: [[' + M.pp(e) + ']].') + ' So: [[' + M.sent.perf(e) + ']]' + (e.note && e.aux2 ? ' ' + e.note : '') };
+      }
+      if (t === 'weil') {
+        return { id, kind: 'type', prompt: 'Subordinate clause: the conjugated verb goes to the end. Type the Präsens form of ' + tag(e) + '.',
+          fields: [{ label: 'Verb at the end of the weil-clause', before: '…, weil ' + (e.w || e.s + ' ' + e.m), after: '.', accept: [M.joined(e, 2)], size: 16 }], answer: M.sent.weil(e),
+          why: (e.t === 'sep' ? 'At the end of a weil-clause the verb is whole again, prefix attached: [[' + M.sent.weil(e) + ']] Compare the main clause: [[' + M.sent.main(e) + ']]' : 'An inseparable verb is always one word; in a weil-clause it simply goes to the end: [[' + M.sent.weil(e) + ']]') + ' (In casual speech you may hear main-clause order after weil; written German puts the verb at the end.)' };
+      }
+      return { id, kind: 'type', prompt: 'zu + infinitive: type ' + tag(e) + ' with zu in the right place.',
+        fields: [{ label: 'zu-infinitive', before: 'Es ist nicht leicht, ' + e.m, after: '.', accept: [M.zuInf(e)], size: 18 }], answer: M.sent.zu(e),
+        why: (e.t === 'sep' ? 'Separable verb: zu goes between the prefix and the stem, in one word, like ge-: [[' + M.zuInf(e) + ']] (and [[' + M.pp(e) + ']]).' : 'Inseparable verb: zu stands in front as a separate word: [[' + M.zuInf(e) + ']].') + ' So: [[' + M.sent.zu(e) + ']]' };
+    }
+  };
+
+  /* ---------- 4 Analyze: sort verbs by type (from evidence), or clauses by split / whole ---------- */
+  const typeEvidence = e => '[[' + M.pp(e) + ' · ' + M.zuInf(e) + ']] · "' + e.en + '"';
+  const typeWhy = e => '[[' + e.inf + ']] "' + e.en + '": ' + (e.t === 'sep' ? '[[' + M.pp(e) + ']] has ge- inside and [[' + M.zuInf(e) + ']] has zu inside → separable ([[' + M.stressed(e) + ']]).' : '[[' + M.pp(e) + ']] has no ge- ' + (e.p === 'ge' ? '(its ge- is the prefix itself) ' : '') + 'and zu stands in front ([[' + M.zuInf(e) + ']]) → inseparable ([[' + M.stressed(e) + ']]).');
+  const CLAUSE_IDS = [];
+  M.entries.forEach(e => M.FRAMES.forEach(f => { if (M.hasFrame(e, f)) CLAUSE_IDS.push('M2.4:c:' + e.id + ':' + f); }));
+  const clauseBin = (e, f) => (e.t === 'sep' && (f === 'main' || f === 'prt') ? 'split' : 'whole');
+  const FRAME_WHY = {
+    main: 'a main clause in the Präsens', prt: 'a main clause in the Präteritum', weil: 'a weil-clause (verb at the end)',
+    modal: 'an infinitive after a modal', perf: 'a Partizip II (Perfekt)'
+  };
+  const clauseWhy = (e, f) => {
+    const s = '[[' + M.sent[f](e) + ']]: ';
+    if (e.t === 'insep') return s + '[[' + e.p + '-]] is inseparable, so the verb is whole in every position → whole.';
+    if (clauseBin(e, f) === 'split') return s + 'separable verb, conjugated, in ' + FRAME_WHY[f] + ' → the prefix [[' + e.p + ']] splits off to the end.';
+    return s + 'separable verb, but this is ' + FRAME_WHY[f] + (f === 'perf' ? ', with ge- inside' : '') + ' → whole.';
+  };
+  L[4] = {
+    batch: 6,
+    pool: () => M.entries.map(e => 'M2.4:' + e.id).concat(CLAUSE_IDS),
+    // one round type at a time; at most 3 cards per bin, and no verb twice in one round
+    pick(ordered) {
+      const clause = ordered[0] && ordered[0].indexOf('M2.4:c:') === 0;
+      const list = ordered.filter(id => (id.indexOf('M2.4:c:') === 0) === clause);
+      const verbOf = id => id.split(':')[clause ? 2 : 1];
+      const bin = id => { const e = M.get(verbOf(id)); return clause ? clauseBin(e, id.split(':')[3]) : e.t; };
+      const out = [], count = {}, used = {};
+      list.forEach(id => { const b = bin(id), v = verbOf(id); if (out.length < 6 && (count[b] || 0) < 3 && !used[v]) { out.push(id); count[b] = (count[b] || 0) + 1; used[v] = 1; } });
+      list.forEach(id => { if (out.length < 6 && out.indexOf(id) < 0 && !used[verbOf(id)]) { out.push(id); used[verbOf(id)] = 1; } });
+      list.forEach(id => { if (out.length < 6 && out.indexOf(id) < 0) out.push(id); });
+      return out;
+    },
+    make(ids) {
+      if (ids[0].indexOf('M2.4:c:') === 0) {
+        return { id: 'M2.4:cround', kind: 'sort', cardNoun: 'sentence', binNoun: 'group',
+          prompt: 'Is the verb split or whole? Sort each sentence. Look at where the verb stands and what kind of prefix it has.',
+          bins: [
+            { id: 'split', label: 'Prefix split off', hint: 'Separable verb, conjugated, in a main clause (Präsens or Präteritum).' },
+            { id: 'whole', label: 'Verb in one piece', hint: 'Infinitive, Partizip II, verb at the end of a weil-clause, or an inseparable prefix.' }
+          ],
+          cards: ids.map(id => { const p = id.split(':'), e = M.get(p[2]), f = p[3]; return { id, label: M.sent[f](e), detail: '[[' + e.inf + ']] "' + e.en + '"', bin: clauseBin(e, f), why: clauseWhy(e, f) }; }),
+          why: 'A separable prefix splits off only from a conjugated verb in position 2 of a main clause (Präsens, Präteritum). Everywhere else (infinitive, Partizip II, end of a subordinate clause) it is attached. An inseparable prefix is always attached.' };
+      }
+      return { id: 'M2.4:round', kind: 'sort', cardNoun: 'verb', binNoun: 'type',
+        prompt: 'Separable or inseparable? Each card shows the Partizip II and the zu-infinitive. Select a verb, then choose a type.',
+        bins: [
+          { id: 'sep', label: 'Separable', hint: 'ge- and zu inside: [[aufgestanden, aufzustehen]].' },
+          { id: 'insep', label: 'Inseparable', hint: 'No ge-, zu in front: [[verstanden, zu verstehen]].' }
+        ],
+        cards: ids.map(id => { const e = M.get(id.split(':')[1]); return { id, label: e.inf, detail: typeEvidence(e), bin: e.t, why: typeWhy(e) }; }),
+        why: 'ge- or zu inside the word means a separable prefix. No ge- and zu in front means an inseparable one. For über-, unter-, um-, wieder- the same spelling can be either: the meaning and stress decide.' };
+    }
+  };
+
+  /* ---------- 5 Evaluate: which sentence, and why? ---------- */
+  const E5 = [
+    [['Ich stehe jeden Tag um sieben auf.', 'Ich aufstehe jeden Tag um sieben.', 'Ich stehe auf jeden Tag um sieben.'],
+      ['[[aufstehen]] is separable: [[stehe]] in position 2, [[auf]] at the very end of the clause.', 'The prefix always stays on the verb.', 'The prefix goes straight after the verb.'],
+      'Main clause, Präsens: the prefix closes the clause, after everything else: [[Ich stehe jeden Tag um sieben auf.]]'],
+    [['Ich weiß, dass er um sieben aufsteht.', 'Ich weiß, dass er steht um sieben auf.'],
+      ['In a dass-clause the verb goes to the end and joins its prefix.', 'dass-clauses keep main-clause order.', 'Both are correct.'],
+      'Subordinate clauses (dass, weil, wenn) put the conjugated verb last, and there the prefix is attached: [[dass er um sieben aufsteht]].'],
+    [['Ich muss morgen früh aufstehen.', 'Ich muss morgen früh stehen auf.'],
+      ['After a modal the infinitive goes to the end, prefix attached.', 'The prefix always goes last.', 'Both are correct.'],
+      '[[muss]] is the conjugated verb; [[aufstehen]] is an infinitive and stays whole: [[Ich muss morgen früh aufstehen.]]'],
+    [['Der Kurs hat um neun angefangen.', 'Der Kurs hat um neun geanfangen.', 'Der Kurs hat um neun angefangt.'],
+      ['ge- goes between the separable prefix and the stem: [[an + ge + fangen]].', 'ge- always comes first.', '[[anfangen]] is a weak verb.'],
+      'Separable + strong: [[an + ge + fangen]] = [[angefangen]].'],
+    [['Ich habe die Frage verstanden.', 'Ich habe die Frage geverstanden.'],
+      ['[[ver-]] is inseparable, so the Partizip II has no ge-.', 'ge- is never used with [[haben]].', 'Strong verbs drop ge-.'],
+      'Inseparable prefix → no ge-: [[verstanden, versprochen, verkauft]].'],
+    [['Sie hat ein Geschenk bekommen.', 'Sie hat ein Geschenk gebekommen.', 'Sie ist ein Geschenk bekommen.'],
+      ['be- blocks ge-, and [[bekommen]] (to get) takes [[haben]].', '[[bekommen]] takes [[sein]], like [[kommen]].', 'ge- is needed with [[haben]].'],
+      '[[bekommen]] is not movement, so [[haben]]; be- is inseparable, so no ge-: [[Sie hat ein Geschenk bekommen.]]'],
+    [['Der Zug ist pünktlich angekommen.', 'Der Zug hat pünktlich angekommen.'],
+      ['[[ankommen]] describes movement (arriving), so it takes [[sein]].', 'Separable verbs always take [[haben]].', 'Both are correct.'],
+      'Arriving is movement to a place: [[Der Zug ist angekommen.]]'],
+    [['Es ist schwer, früh aufzustehen.', 'Es ist schwer, früh zu aufstehen.', 'Es ist schwer, früh aufstehen zu.'],
+      ['zu goes between a separable prefix and the stem, in one word.', 'zu always comes first.', 'zu goes to the end.'],
+      'Separable verbs: [[aufzustehen, anzufangen, mitzukommen]].'],
+    [['Ich versuche, das zu verstehen.', 'Ich versuche, das verzustehen.'],
+      ['[[ver-]] is inseparable, so zu stands in front of the whole verb.', 'zu always goes inside the verb.', 'Both are correct.'],
+      'Inseparable verbs: [[zu verstehen, zu bekommen, zu besuchen]].'],
+    [['Sie hat den Text ins Deutsche übersetzt.', 'Sie hat den Text ins Deutsche übergesetzt.'],
+      ['[[übersetzen]] "to translate" is inseparable (stress on -setz-), so no ge-.', 'über- is always separable.', '[[übergesetzt]] is the older form.'],
+      '[[übergesetzt]] exists, but it belongs to [[ÜBER·setzen]], "to ferry across": [[Der Fährmann hat die Leute übergesetzt.]]'],
+    [['Die Lehrerin wiederholt die Frage.', 'Die Lehrerin holt die Frage wieder.'],
+      ['"To repeat" is inseparable [[wiederholen]] (stress on -hol-).', 'wieder- always splits off.', 'Both mean the same.'],
+      '[[holt … wieder]] belongs to [[WIEDER·holen]], "to fetch back": [[Er holt den Ball wieder.]]'],
+    [['Er unterschreibt den Vertrag.', 'Er schreibt den Vertrag unter.'],
+      ['[[unterschreiben]] is inseparable: the stress is on -schreib-.', 'unter- always splits off.', 'Both are correct.'],
+      'unter- is dual, but [[unterschreiben]] is always inseparable: [[er unterschreibt, er hat unterschrieben]].'],
+    [['Wir ziehen nächste Woche nach Köln um.', 'Wir umziehen nächste Woche nach Köln.'],
+      ['[[umziehen]] (to move house) is separable: [[UM·ziehen]].', 'um- never splits off.', 'Both are correct.'],
+      'Stressed um- splits off: [[Wir ziehen nach Köln um.]] [[Wir sind umgezogen.]]'],
+    [['Sie nimmt am Deutschkurs teil.', 'Sie teilnimmt am Deutschkurs.'],
+      ['[[teilnehmen]] is separable: [[nimmt]] in position 2, [[teil]] at the end.', 'teil- is inseparable.', 'The prefix goes first.'],
+      '[[Sie nimmt am Deutschkurs teil.]] Perfekt: [[Sie hat teilgenommen.]]'],
+    [['Wir besprechen das Problem.', 'Wir besprechen über das Problem.'],
+      ['[[besprechen]] takes a direct object: be- replaces [[über]].', '[[besprechen]] always needs [[über]].', 'Both are correct.'],
+      'Either [[Wir besprechen das Problem]] or [[Wir sprechen über das Problem]], not both at once.'],
+    [['Der Film hat mir gut gefallen.', 'Der Film hat mir gut gegefallen.'],
+      ['The ge- of [[gefallen]] is already an inseparable prefix: no second ge-.', 'gegefallen is the spoken form.', 'Both are correct.'],
+      '[[gefallen]] → [[hat gefallen]]; [[gehören]] → [[hat gehört]].'],
+    [['Er kam gestern spät zurück.', 'Er zurückkam gestern spät.'],
+      ['[[zurückkommen]] is separable: in the Präteritum, too, [[kam]] is in position 2 and [[zurück]] at the end.', 'In the past tense the prefix stays attached.', 'The prefix goes first.'],
+      'Präteritum main clause: [[Er kam gestern spät zurück.]]'],
+    [['Die Tasse ist auf den Boden gefallen und zerbrochen.', 'Die Tasse ist auf den Boden gefallen und gezerbrochen.'],
+      ['zer- is inseparable, so the Partizip II has no ge-.', 'Verbs of breaking drop ge-.', 'Both are correct.'],
+      'zer- ("to pieces") is inseparable: [[zerbrochen]].']
+  ];
+  L[5] = {
+    pool: () => E5.map((_, k) => 'M2.5:e' + k),
+    make(ids) {
+      const id = ids[0], d = E5[+id.split(':e')[1]];
+      return { id, kind: 'eval', prompt: 'Which sentence is correct, and why?',
+        sentences: U.shuffle(d[0].map((t, k) => ({ text: '[[' + t + ']]', ok: k === 0 }))),
+        reasons: U.shuffle(d[1].map((t, k) => ({ text: t, ok: k === 0 }))), why: d[2] };
+    }
+  };
+
+  /* ---------- 6 Create: build a clause; the check is structural ---------- */
+  const SUBJ = {
+    ich: { text: 'ich', person: 0 }, du: { text: 'du', person: 1 }, er: { text: 'er', person: 2 }, sie: { text: 'sie', person: 2 },
+    wir: { text: 'wir', person: 3 }, ihr: { text: 'ihr', person: 4 }, Sie: { text: 'Sie', person: 5 },
+    zug: { text: 'der Zug', person: 2 }, kurs: { text: 'der Kurs', person: 2 }, lehrerin: { text: 'die Lehrerin', person: 2 }, schwester: { text: 'meine Schwester', person: 2 }
+  };
+  const C6 = [
+    { en: 'Say: I get up at seven.', type: 'praesens', verb: 'aufstehen', subj: 'ich', alt: 'er', phrases: ['um sieben'] },
+    { en: 'Say: The train arrives at eight.', type: 'praesens', verb: 'ankommen', subj: 'zug', alt: 'wir', phrases: ['um acht'] },
+    { en: 'Tell a friend: You understand the question.', type: 'praesens', verb: 'verstehen', subj: 'du', alt: 'ihr', phrases: ['die Frage'] },
+    { en: 'Say: The course starts at nine.', type: 'praesens', verb: 'anfangen', subj: 'kurs', alt: 'ich', phrases: ['um neun'] },
+    { en: 'Say: I am translating the text.', type: 'praesens', verb: 'übersetzen#insep', subj: 'ich', alt: 'sie', phrases: ['den Text'] },
+    { en: 'Say: We are moving to Cologne.', type: 'praesens', verb: 'umziehen', subj: 'wir', alt: 'er', phrases: ['nach Köln'] },
+    { en: 'Say: He signs the contract.', type: 'praesens', verb: 'unterschreiben', subj: 'er', alt: 'wir', phrases: ['den Vertrag'] },
+    { en: 'Say to two friends: You listen to the teacher.', type: 'praesens', verb: 'zuhören', subj: 'ihr', alt: 'du', phrases: ['dem Lehrer'] },
+    { en: 'Say formally: You are taking part in the course.', type: 'praesens', verb: 'teilnehmen', subj: 'Sie', alt: 'du', phrases: ['am Kurs'] },
+    { en: 'Write, as in a story: He stopped at five.', type: 'praeteritum', verb: 'aufhören', subj: 'er', alt: 'wir', phrases: ['um fünf'] },
+    { en: 'Write: I received a letter.', type: 'praeteritum', verb: 'bekommen', subj: 'ich', alt: 'du', phrases: ['einen Brief'] },
+    { en: 'Write: We went shopping on Monday.', type: 'praeteritum', verb: 'einkaufen', subj: 'wir', alt: 'ihr', phrases: ['am Montag'] },
+    { en: 'Say: We arrived on time.', type: 'perfekt', verb: 'ankommen', subj: 'wir', alt: 'er', phrases: ['pünktlich'] },
+    { en: 'Say: I understood everything.', type: 'perfekt', verb: 'verstehen', subj: 'ich', alt: 'du', phrases: ['alles'] },
+    { en: 'Tell a friend: You got a present.', type: 'perfekt', verb: 'bekommen', subj: 'du', alt: 'ihr', phrases: ['ein Geschenk'] },
+    { en: 'Say: The course started at nine.', type: 'perfekt', verb: 'anfangen', subj: 'kurs', alt: 'wir', phrases: ['um neun'] },
+    { en: 'Say: My sister moved to Cologne.', type: 'perfekt', verb: 'umziehen', subj: 'schwester', alt: 'ich', phrases: ['nach Köln'] },
+    { en: 'Say: The teacher repeated the question.', type: 'perfekt', verb: 'wiederholen#insep', subj: 'lehrerin', alt: 'wir', phrases: ['die Frage'] },
+    { en: 'Say: I translated the letter.', type: 'perfekt', verb: 'übersetzen#insep', subj: 'ich', alt: 'er', phrases: ['den Brief'] },
+    { en: 'Say: I have to get up early.', type: 'modal', mod: 'müssen', verb: 'aufstehen', subj: 'ich', alt: 'er', phrases: ['früh'] },
+    { en: 'Tell a friend: You can come along tomorrow.', type: 'modal', mod: 'können', verb: 'mitkommen', subj: 'du', alt: 'wir', phrases: ['morgen'] },
+    { en: 'Say: We have to go shopping today.', type: 'modal', mod: 'müssen', verb: 'einkaufen', subj: 'wir', alt: 'du', phrases: ['heute'] },
+    { en: 'Finish the sentence: He is tired, because he gets up early.', type: 'weil', lead: 'Er ist müde, ', verb: 'aufstehen', subj: 'er', alt: 'wir', phrases: ['früh'] },
+    { en: 'Finish the sentence: We are still waiting, because the train arrives late.', type: 'weil', lead: 'Wir warten noch, ', verb: 'ankommen', subj: 'zug', alt: 'ich', phrases: ['spät'] },
+    { en: 'Finish the sentence: I am asking again, because I do not understand the question.', type: 'weil', lead: 'Ich frage noch einmal, ', verb: 'verstehen', subj: 'ich', alt: 'er', phrases: ['die Frage nicht'] },
+    { en: 'Finish the sentence: We have no time, because we are going shopping today.', type: 'weil', lead: 'Wir haben keine Zeit, ', verb: 'einkaufen', subj: 'wir', alt: 'ihr', phrases: ['heute'] },
+    { en: 'Finish the sentence: You understand everything, because you listen well.', type: 'weil', lead: 'Du verstehst alles, ', verb: 'zuhören', subj: 'du', alt: 'sie', phrases: ['gut'] },
+    { en: 'Finish the sentence: She has a lot of work, because she is translating a novel.', type: 'weil', lead: 'Sie hat viel Arbeit, ', verb: 'übersetzen#insep', subj: 'sie', alt: 'ich', phrases: ['einen Roman'] }
+  ];
+  const TYPE_LABEL = { praesens: 'Präsens', praeteritum: 'Präteritum', perfekt: 'Perfekt', modal: 'Präsens, with a modal verb', weil: 'Präsens, in a weil-clause' };
+
+  function finiteOf(t, e, i) {
+    const v = e.v;
+    if (t.type === 'perfekt') return [DE.auxForm(v, i)];
+    if (t.type === 'modal') return [DE.pres(DE.verb(t.mod), i)];
+    if (t.type === 'weil') return [M.joined(e, i)];
+    if (t.type === 'praeteritum') return DE.prtAlts(v, i).map(f => (v.sep ? f.slice(0, -(v.sep.length + 1)) : f));
+    return [DE.presFinite(v, i)];
+  }
+  function endOf(t, e) {
+    if (t.type === 'perfekt') return M.pp(e);
+    if (t.type === 'modal') return e.inf;
+    if (t.type === 'weil') return null; // no end slot
+    return e.v.sep || '';
+  }
+  const END_NAME = { perfekt: 'Partizip II', modal: 'infinitive' };
+
+  function buildTiles(t) {
+    const a = SUBJ[t.subj], b = SUBJ[t.alt];
+    const out = [{ id: 's-' + t.subj, text: a.text, role: 'subj', person: a.person }, { id: 's-' + t.alt, text: b.text, role: 'subj', person: b.person }]
+      .concat(t.phrases.map((p, k) => ({ id: 'p' + k, text: p, role: 'phrase' })));
+    if (t.type === 'weil') out.push({ id: 'weil', text: 'weil', role: 'conj' });
+    return out;
+  }
+  function model(t) {
+    const e = M.get(t.verb), s = SUBJ[t.subj], i = s.person;
+    const fin = finiteOf(t, e, i)[0], end = endOf(t, e);
+    if (t.type === 'weil') return t.lead + ['weil', s.text].concat(t.phrases, [fin]).join(' ') + '.';
+    return capS([s.text, fin].concat(t.phrases, end ? [end] : []).join(' ')) + '.';
+  }
+
+  /* answer = { line: [tileId…], values: { V, E? } } */
+  function checkBuild(t, answer) {
+    const e = M.get(t.verb), v = e.v, problems = [];
+    const line = answer.line.slice(), vals = answer.values || { V: answer.finite, E: answer.end };
+    const tiles = buildTiles(t);
+    const tile = id => tiles.filter(x => x.id === id)[0] || { id, role: 'slot', text: '' };
+    const subs = line.filter(id => tile(id).role === 'subj');
+    const finite = String(vals.V || ''), end = String(vals.E || ''), fn = U.norm(finite), en = U.norm(end);
+    const weil = t.type === 'weil';
+    let near = null;
+
+    if (subs.length !== 1) problems.push('Use exactly one subject tile.');
+    const missing = tiles.filter(x => (x.role === 'phrase' || x.role === 'conj') && line.indexOf(x.id) < 0);
+    if (missing.length) problems.push('Use every word tile: [[' + missing.map(x => x.text).join(', ') + ']].');
+    if (subs.length === 1 && subs[0] !== 's-' + t.subj) problems.push('The task asks for [[' + SUBJ[t.subj].text + ']] as the subject.');
+    const person = subs.length === 1 ? tile(subs[0]).person : SUBJ[t.subj].person;
+    const iV = line.indexOf('V');
+
+    // position of the conjugated verb
+    if (iV < 0) problems.push('Place the conjugated-verb tile in the sentence.');
+    else if (weil) {
+      if (line[0] !== 'weil' && line.indexOf('weil') >= 0) problems.push('[[weil]] opens the clause: put it first.');
+      if (iV !== line.length - 1) problems.push('In a weil-clause the conjugated verb goes to the very end' + (iV === 2 ? ' ([[weil ' + SUBJ[t.subj].text + ' ' + U.norm(finite) + ' …]] is main-clause order: heard in casual speech, but not standard written German)' : '') + '.');
+    } else {
+      if (iV !== 1) problems.push('In a German main clause the conjugated verb is the second element (position 2).');
+      if (subs.length === 1 && iV === 1 && line[0] !== subs[0] && line[2] !== subs[0]) problems.push('When something other than the subject comes first, the subject follows the verb directly.');
+    }
+
+    // the conjugated verb itself
+    const want = finiteOf(t, e, person);
+    const jf = U.judge(finite, want);
+    const base = DE.presFinite(v, person);
+    if (jf.status === 'empty') problems.push('Type the conjugated verb in its box.');
+    else if (jf.status === 'near') near = jf.suggestion;
+    else if (jf.status === 'wrong') {
+      if (weil && v.sep && (fn === U.norm(base + ' ' + v.sep) || fn === U.norm(base))) problems.push('At the end of a weil-clause the separable prefix joins the verb again, in one word: [[' + want[0] + ']].');
+      else if (!weil && t.type !== 'perfekt' && t.type !== 'modal' && v.sep && fn.indexOf(v.sep) === 0 && fn.length > v.sep.length) problems.push('Do not attach the prefix to the conjugated verb in a main clause: [[' + want[0] + ']] … [[' + v.sep + ']].');
+      else if (v.insep && t.type !== 'perfekt' && t.type !== 'modal' && fn === U.norm(want[0].slice(e.p.length))) problems.push('[[' + e.p + '-]] is inseparable here' + (e.dual ? ' ([[' + M.stressed(e) + ']], "' + e.en + '")' : '') + ': it never splits off. The verb is [[' + want[0] + ']], with nothing at the end.');
+      else if (t.type === 'perfekt' && fn === U.norm(DE.pres(DE.verb(M.aux(e) === 'sein' ? 'haben' : 'sein'), person))) problems.push('Wrong auxiliary. ' + M.auxWhy(e));
+      else if (t.type === 'modal' && fn === U.norm(base)) problems.push('The task needs the modal verb [[' + t.mod + ']] in position 2: [[' + want[0] + ']] … [[' + e.inf + ']].');
+      else problems.push('Agreement: with [[' + tile(subs[0] || 's-' + t.subj).text + ']] the conjugated verb must be [[' + want[0] + ']].');
+    }
+
+    // the sentence end
+    const needEnd = endOf(t, e), iE = line.indexOf('E');
+    if (needEnd) {
+      const je = U.judge(end, [needEnd]);
+      if (je.status === 'empty') problems.push(END_NAME[t.type] ? 'This needs the ' + END_NAME[t.type] + ' at the end: type it in the sentence-end box.' : '[[' + e.inf + ']] is separable: its prefix [[' + v.sep + ']] belongs in the sentence-end box.');
+      else if (je.status === 'near') near = near || je.suggestion;
+      else if (je.status === 'wrong') {
+        if (t.type === 'perfekt' && v.insep && en === U.norm('ge' + needEnd)) problems.push('No ge-: the inseparable prefix [[' + e.p + '-]] blocks it. The Partizip II is [[' + needEnd + ']].');
+        else if (t.type === 'perfekt' && v.sep && en.indexOf('ge' + v.sep) === 0) problems.push('ge- goes inside, after the separable prefix: [[' + needEnd + ']].');
+        else if (t.type === 'modal' && en.replace(/\s+/g, '') === U.norm(needEnd)) problems.push('After a modal the infinitive stays in one word, prefix attached: [[' + needEnd + ']].');
+        else if (t.type === 'modal') problems.push('After a modal verb the main verb is the infinitive: [[' + needEnd + ']].');
+        else problems.push(END_NAME[t.type] ? 'The ' + END_NAME[t.type] + ' of [[' + e.inf + ']] is [[' + needEnd + ']].' : 'The separable prefix of [[' + e.inf + ']] is [[' + needEnd + ']].');
+      }
+      if (iE < 0) problems.push('Place the sentence-end tile in the sentence.');
+      else if (iE !== line.length - 1) problems.push('The ' + (END_NAME[t.type] || 'separable prefix') + ' goes to the very end of the clause.');
+    } else if (!weil && (en || iE >= 0)) {
+      problems.push(v.insep ? '[[' + e.p + '-]] is inseparable: nothing goes to the end. Leave the sentence-end box empty and its tile out.' : '[[' + e.inf + ']] in the ' + TYPE_LABEL[t.type] + ' has nothing to send to the end: leave the sentence-end box empty and its tile out.');
+    }
+
+    const status = problems.length ? 'wrong' : (near ? 'near' : 'correct');
+    let why = M.ruleLine(e);
+    if (t.type === 'perfekt') why = M.auxWhy(e) + ' ' + why;
+    if (weil) why += ' Written German puts the verb at the end of a weil-clause; in casual speech you will also hear main-clause order after weil.';
+    return { status, problems, suggestion: near, model: '[[' + model(t) + ']]', why };
+  }
+
+  L[6] = {
+    pool: () => C6.map((_, k) => 'M2.6:c' + k),
+    make(ids) {
+      const id = ids[0], t = C6[+id.split(':c')[1]], e = M.get(t.verb);
+      const slotList = t.type === 'weil'
+        ? [{ id: 'V', label: 'Conjugated verb (end of the weil-clause)', empty: '[verb]' }]
+        : [{ id: 'V', label: t.type === 'modal' ? 'Conjugated verb (the modal)' : 'Conjugated verb', empty: '[conjugated verb]' },
+          { id: 'E', label: 'Sentence end ([[Partizip II]], infinitive or separable prefix; leave empty if none)', empty: '[sentence end]' }];
+      return { id, kind: 'build',
+        prompt: t.en + ' Use ' + tag(e) + (t.mod ? ' with [[' + t.mod + ']]' : '') + ' (' + TYPE_LABEL[t.type] + ').',
+        lead: t.lead || null,
+        tiles: U.shuffle(buildTiles(t)),
+        slotList,
+        checkedFor: 'Checked for structure (verb position, prefix position, agreement, auxiliary, ge-), not style.',
+        check: answer => checkBuild(t, answer),
+        why: '' };
+    }
+  };
+
+  M.levels = L;
+  M.levelBlurbs = {
+    1: 'Name the prefix type and the stress.',
+    2: 'Choose why a prefix splits, stays, or blocks ge-.',
+    3: 'Write the form in a clause: split, joined, ge-, zu.',
+    4: 'Sort verbs by type, or sentences by split / whole.',
+    5: 'Pick the correct sentence and the reason.',
+    6: 'Build main and weil-clauses with prefix verbs.'
+  };
+  M._create = { C6, SUBJ, checkBuild, model, buildTiles, finiteOf, endOf };
+})(LF);
+
 /* js/lang/de/pack.js */
 /* The German language pack: everything the shell needs to know about German.
    A future language supplies an object of the same shape (LF.pack). */
@@ -1979,13 +2760,96 @@ const LF = {};
       entryNoun: 'verb'
     },
 
+    /* further frames the shell renders as a matrix view (rows × columns, entries per cell) */
+    matrices: [families()],
+
     modules: [
       { id: 'M1', title: 'Verb grid', blurb: 'Persons × tenses: [[Präsens]], [[Präteritum]], [[Perfekt]], [[Futur I]].', levels: DE.levels, blurbs: DE.levelBlurbs },
-      { id: 'M2', title: 'Prefixes & word families', soon: true },
+      { id: 'M2', title: 'Prefixes & word families', blurb: 'Why [[ich stehe … auf]] splits and [[ich verstehe]] does not.', frame: 'families', frameLabel: 'Open the word families', levels: DE.m2.levels, blurbs: DE.m2.levelBlurbs },
       { id: 'M3', title: 'Cases', soon: true },
       { id: 'M4', title: 'Word order', soon: true }
     ]
   };
+
+  /* M2 word families: rows = base verbs, columns = prefix types */
+  function families() {
+    const M = DE.m2;
+    const P = e => ({ t: e.p, r: e.t === 'sep' ? 'sep' : 'insep' });
+    // a word that starts with the prefix, with an optional inserted ge- / zu marked
+    const pref = (e, word, mid) => [P(e), mid ? { t: mid, r: 'ge' } : null, word.slice(e.p.length + (mid ? mid.length : 0))].filter(Boolean);
+    const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
+    const v = e => e.v;
+    const finClause = (e, finite) => (e.t === 'sep'
+      ? [cap(e.s) + ' ' + finite + ' ' + e.m + ' ', P(e), '.']
+      : [cap(e.s) + ' '].concat(pref(e, finite), [' ' + e.m + '.']));
+    const S = {
+      main: e => finClause(e, DE.presFinite(v(e), 2)),
+      prt: e => finClause(e, DE.prtFinite(v(e), 2)),
+      weil: e => ['…, weil ' + (e.w || e.s + ' ' + e.m) + ' '].concat(pref(e, M.joined(e, 2)), ['.']),
+      modal: e => [cap(e.s) + ' ' + M.modalOf(e) + ' ' + e.m + ' '].concat(pref(e, e.inf), ['.']),
+      perf: e => [cap(e.s) + ' ' + DE.auxForm(v(e), 2) + ' ' + e.m + ' '].concat(pref(e, M.pp(e), e.t === 'sep' ? 'ge' : null), ['.']),
+      zu: e => (e.t === 'sep' ? pref(e, M.zuInf(e), 'zu') : ['zu '].concat(pref(e, e.inf)))
+    };
+    return {
+      id: 'families', nav: 'Families', title: 'Word families', caption: 'Base verbs × prefix types: choose a verb to see it in every position',
+      intro: ['One base verb, many meanings: [[stehen]] → [[aufstehen]] (get up), [[verstehen]] (understand), [[bestehen]] (pass), [[entstehen]] (arise). The prefix changes the meaning, and its type decides how the verb behaves in a sentence. Rows are base verbs, columns are prefix types.'],
+      rules: [
+        { title: 'Separable: stressed, splits off', items: [
+          'The prefix is stressed: [[AUF·stehen]], [[AN·kommen]].',
+          'Main clause, Präsens and Präteritum: the prefix goes to the end: [[Er steht um sieben auf.]] [[Er stand um sieben auf.]]',
+          'Joined in the infinitive, the Futur I, after a modal and at the end of a weil-clause: [[Er muss um sieben aufstehen.]] [[…, weil er um sieben aufsteht.]]',
+          'ge- and zu go inside: [[aufgestanden]], [[aufzustehen]].'] },
+        { title: 'Inseparable: unstressed, never splits', items: [
+          '[[be, emp, ent, er, ge, miss, ver, zer]] are never stressed: [[ver·STEH·en]], [[be·KOMM·en]]; never split: [[Er versteht die Frage.]]',
+          'No ge- in the Partizip II: [[verstanden]], [[bekommen]], [[gehört]].',
+          'zu stands in front: [[zu verstehen]].',
+          'False friend: [[bekommen]] = to get, not "to become" ([[werden]]).'] },
+        { title: 'Dual: the stress decides', items: [
+          '[[über, unter, um, wieder, durch, wider]] can be either.',
+          '[[ÜBER·setzen]] = ferry across, separable ([[setzt über]], [[übergesetzt]]); [[über·SETZ·en]] = translate, inseparable ([[übersetzt]]).',
+          '[[WIEDER·holen]] = fetch back ([[holt wieder]]); [[wieder·HOL·en]] = repeat ([[wiederholt]]).',
+          'Inseparable: [[unterschreiben, unterbrechen, unternehmen, widersprechen]]. Separable: [[umziehen]] (move house).'] },
+        { title: 'Meaning patterns: tendencies, not rules', items: [
+          'zer- = to pieces: [[zerbrechen]] (reliable).',
+          'ver- often = away, wrong or a change: [[verkaufen]] (sell), [[sich verlaufen]] (get lost).',
+          'ent- often = away from, out of: [[entkommen]] (escape), [[entstehen]] (arise).',
+          'be- often makes a verb take a direct object: [[über etwas sprechen]] → [[etwas besprechen]].',
+          'er- often = to the end, a result: [[erfahren]] (find out).',
+          'Many verbs fit no pattern ([[verstehen]], [[bekommen]]): learn the meaning with the verb.'] }
+      ],
+      legend: [
+        { r: 'sep', sample: 'auf', label: 'Separable prefix (boxed)' },
+        { r: 'insep', sample: 'ver', label: 'Inseparable prefix (double underline)' },
+        { r: 'ge', sample: 'ge', label: 'ge- or zu placed inside (italic)' }
+      ],
+      rowHeader: 'Base verb',
+      rows: M.BASE_ORDER.map(b => ({ id: b, label: b, gloss: M.base(b).en })),
+      columns: [
+        { id: 'sep', label: 'Separable prefix', hint: '[[an, auf, aus, ein, mit, ab, vor, zu, zurück, weg, her, teil]]: stressed, splits off' },
+        { id: 'insep', label: 'Inseparable prefix', hint: '[[be, emp, ent, er, ge, miss, ver, zer]]: unstressed, no ge-' },
+        { id: 'dual', label: 'Dual prefix', hint: '[[über, unter, um, wieder, durch, wider]]: the stress decides' }
+      ],
+      cell: (row, col) => M.entries.filter(e => e.base === row && (col === 'dual' ? e.dual : !e.dual && e.t === col)).map(e => ({
+        id: e.id, segs: pref(e, e.inf), gloss: e.en, tag: e.dual ? (e.t === 'sep' ? 'separable here' : 'inseparable here') : null })),
+      detail(id) {
+        const e = M.get(id);
+        if (!e) return null;
+        const rows = [
+          { label: 'Stress', segs: [M.stressed(e) + ' (' + M.typeLabel(e) + ')'] },
+          { label: 'Präsens, main clause', segs: S.main(e) },
+          { label: 'Präteritum', segs: S.prt(e) },
+          { label: 'weil-clause', segs: S.weil(e) }
+        ];
+        if (M.hasFrame(e, 'modal')) rows.push({ label: 'With a modal', segs: S.modal(e) });
+        rows.push({ label: 'Perfekt', segs: S.perf(e) }, { label: 'zu + infinitive', segs: S.zu(e) });
+        const notes = [M.ruleLine(e)];
+        if (e.pat) notes.push('Tendency: ' + e.pat);
+        if (e.note) notes.push(e.note);
+        return { title: e.inf, gloss: e.en, rows, notes };
+      },
+      defaultEntry: 'aufstehen'
+    };
+  }
 })(LF);
 
 /* js/shell/app.js */
@@ -2017,7 +2881,15 @@ const LF = {};
   });
   applyTheme();
 
-  /* navigation */
+  /* navigation: the page has Map / Grid / Progress; each matrix frame of the pack adds a button before Progress */
+  const matrices = pack.matrices || [];
+  const matrixState = {};
+  const progBtn = document.querySelector('[data-view="progress"]');
+  matrices.forEach(mx => {
+    matrixState[mx.id] = {};
+    progBtn.parentNode.insertBefore(U.el('button', { type: 'button', class: 'btn navbtn', 'data-view': mx.id }, mx.nav || mx.title), progBtn);
+  });
+  const matrixOf = id => matrices.filter(mx => mx.id === id)[0];
   const navBtns = Array.prototype.slice.call(document.querySelectorAll('[data-view]'));
   navBtns.forEach(b => b.addEventListener('click', () => show(b.getAttribute('data-view'), true)));
 
@@ -2028,6 +2900,7 @@ const LF = {};
     if (v === 'map') mapView();
     else if (v === 'grid') LF.frame.view(app, pack, gridState);
     else if (v === 'progress') progressView();
+    else if (matrixOf(v)) LF.matrix.view(app, pack, matrixOf(v), matrixState[v]);
     if (focus) { const h = app.querySelector('h2'); if (h) h.focus(); }
   }
 
@@ -2038,7 +2911,7 @@ const LF = {};
       navBtns.forEach(b => b.removeAttribute('aria-current'));
       U.clear(app);
       LF.runner.start(app, { pack, module: m, n, onExit: () => show('map', true) });
-    });
+    }, id => { if (matrixOf(id)) show(id, true); });
   }
 
   function progressView() {
