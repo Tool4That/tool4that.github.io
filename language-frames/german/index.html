@@ -3,21 +3,21 @@
 <head>
 <meta charset="utf-8">
 <!-- tool4that:head -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-oIo2TiR1uLElZzItDJi2qrGFxecKqNhO32hFnELTrl8='; style-src 'unsafe-inline'; img-src data:; font-src data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-1WNwBIIA55r+HAdjvhTyBQa8jtXQpddEnEX95VitgMQ='; style-src 'unsafe-inline'; img-src data:; font-src data:; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <link rel="canonical" href="https://freeapp4that.store/language-frames/german/">
 <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%20100%20100%27%3E%3Ctext%20y%3D%27.9em%27%20font-size%3D%2790%27%3E%F0%9F%A7%A9%3C%2Ftext%3E%3C%2Fsvg%3E">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Tool4That">
 <meta property="og:title" content="Language Frames: German">
-<meta property="og:description" content="German verbs laid out as a frame: ich, du, er/sie/es beside wir, ihr, sie/Sie, in Präsens and Perfekt, with every ending marked and the rule behind each change explained. Seventy verbs, from regular to strong, mixed, and modal, with separable and inseparable prefixes. Practice climbs Bloom&#x27;s six levels, from filling in endings to building your own sentences, and a map shows which levels are Strong and which to revisit.">
+<meta property="og:description" content="German verbs laid out as a frame: ich, du, er/sie/es beside wir, ihr, sie/Sie, in Präsens, Präteritum, Perfekt, and Futur I, with every ending marked and the rule behind each change explained. Seventy verbs, from regular to strong, mixed, and modal, with separable and inseparable prefixes. Practice climbs Bloom&#x27;s six levels, from filling in endings to building your own sentences, and a map shows which levels are Strong and which to revisit.">
 <meta property="og:url" content="https://freeapp4that.store/language-frames/german/">
 <meta property="og:image" content="https://freeapp4that.store/og-image.png">
 <meta name="twitter:card" content="summary_large_image">
 <!-- /tool4that:head -->
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Language Frames — German</title>
-<meta name="description" content="Learn why German verbs change: a verb grid for Präsens and Perfekt with endings marked, rules explained, and practice at six thinking levels. A1–B1, works offline.">
+<meta name="description" content="Learn why German verbs change: a verb grid for Präsens, Präteritum, Perfekt and Futur I with endings marked, rules explained, and practice at six thinking levels. A1–B1, works offline.">
 <style>
 /* Tokens: light on :root, dark via the system setting or the toggle. */
 :root {
@@ -546,19 +546,21 @@ const LF = {};
     return span;
   }
 
-  LF.frame.table = function (pack, entryId, group) {
+  /* cols: the columns to show; skeleton columns only when a single column is shown */
+  LF.frame.table = function (pack, entryId, group, cols) {
     const f = pack.frame, lang = pack.code;
     const entry = pack.lexicon.entries.filter(e => e.id === entryId)[0];
-    const cols = f.columns.filter(c => c.available);
+    cols = cols || f.columns.filter(c => c.available);
+    const sk = !!f.skeleton && cols.length === 1;
     const head = [U.el('th', { scope: 'col' }, 'Person')];
     cols.forEach(c => {
-      if (f.skeleton && c.skeletonLabel) head.push(U.el('th', { scope: 'col', class: 'sk' }, [U.el('span', { lang }, c.label), ' ', c.skeletonLabel]));
+      if (sk && c.skeletonLabel) head.push(U.el('th', { scope: 'col', class: 'sk' }, [U.el('span', { lang }, c.label), ' ', c.skeletonLabel]));
       head.push(U.el('th', { scope: 'col', lang }, c.label));
     });
     const body = group.rows.map(row => {
       const tds = [U.el('th', { scope: 'row', lang }, [row.label, row.mark ? U.el('span', { class: 'mark', 'aria-hidden': 'true' }, row.mark) : null])];
       cols.forEach(c => {
-        if (f.skeleton && c.skeletonLabel) tds.push(U.el('td', { class: 'sk', lang }, f.skeleton(c.id, row.id) || ''));
+        if (sk && c.skeletonLabel) tds.push(U.el('td', { class: 'sk', lang }, f.skeleton(c.id, row.id) || ''));
         tds.push(U.el('td', null, segs(f.cell(entryId, row.id, c.id), lang)));
       });
       return U.el('tr', null, tds);
@@ -566,7 +568,9 @@ const LF = {};
     const cap = U.el('caption', null, [group.label + ': ', U.el('span', { lang }, entry.label), ' (' + entry.gloss + ')']);
     const t = U.el('table', { class: 'grid' }, [cap, U.el('thead', null, U.el('tr', null, head)), U.el('tbody', null, body)]);
     const notes = group.rows.filter(r => f.rowNotes && f.rowNotes[r.id]).map(r => U.el('p', { class: 'rownote' }, U.rich(f.rowNotes[r.id], lang)));
-    return U.el('div', { class: 'gridwrap' }, [t].concat(notes));
+    // a table that may scroll sideways on a narrow screen is reachable by keyboard
+    const wrapAttrs = cols.length > 2 ? { class: 'gridwrap', tabindex: '0', role: 'region', 'aria-label': group.label + ' table, all tenses' } : { class: 'gridwrap' };
+    return U.el('div', wrapAttrs, [t].concat(notes));
   };
 
   /* full view: controls (class switch, entry select), skeleton, tables, legend, notes */
@@ -577,10 +581,27 @@ const LF = {};
     U.clear(host);
     host.appendChild(U.el('h2', { id: 'grid-h', tabindex: '-1' }, f.title));
 
-    // tense availability
-    const tenses = U.el('ul', { class: 'chips', 'aria-label': 'Tenses' }, f.columns.map(c =>
-      U.el('li', { class: 'chip' + (c.available ? '' : ' soon') }, [U.el('span', { lang }, c.label), c.available ? null : ' (coming soon)'])));
-    host.appendChild(U.el('div', { class: 'row' }, [U.el('span', { class: 'lbl' }, 'Tenses:'), tenses]));
+    // tense (column) switch: one tense with its skeleton column, or all side by side
+    const avail = f.columns.filter(c => c.available);
+    // default: all side by side on a wide screen, the first tense alone on a phone
+    const wide = !window.matchMedia || window.matchMedia('(min-width: 700px)').matches;
+    if (!st.col || (st.col !== 'all' && !avail.some(c => c.id === st.col))) st.col = wide ? 'all' : avail[0].id;
+    const tsw = U.el('div', { class: 'seg-switch', role: 'group', 'aria-label': 'Tense' });
+    avail.map(c => ({ id: c.id, label: c.label, lang })).concat([{ id: 'all', label: 'All ' + avail.length }]).forEach((c, k) => {
+      const b = U.el('button', { type: 'button', class: 'btn tog', 'data-col': c.id, 'aria-pressed': String(st.col === c.id), lang: c.lang }, c.label);
+      b.addEventListener('click', () => {
+        st.col = c.id;
+        LF.frame.view(host, pack, st);
+        const again = host.querySelector('[data-col="' + c.id + '"]');
+        if (again) again.focus();
+      });
+      tsw.appendChild(b);
+    });
+    const soon = f.columns.filter(c => !c.available);
+    const tenseRow = [U.el('span', { class: 'lbl' }, 'Tense:'), tsw];
+    if (soon.length) tenseRow.push(U.el('ul', { class: 'chips', 'aria-label': 'Coming soon' }, soon.map(c => U.el('li', { class: 'chip soon' }, [U.el('span', { lang }, c.label), ' (coming soon)']))));
+    host.appendChild(U.el('div', { class: 'row' }, tenseRow));
+    const shown = st.col === 'all' ? avail : avail.filter(c => c.id === st.col);
 
     // class switch
     const sw = U.el('div', { class: 'seg-switch', role: 'group', 'aria-label': 'Verb class' });
@@ -611,8 +632,9 @@ const LF = {};
     sel.addEventListener('change', () => { st.entry = sel.value; LF.frame.view(host, pack, st); const s = document.getElementById(host.querySelector('select').id); if (s) s.focus(); });
     host.appendChild(U.el('div', { class: 'row' }, [U.el('label', { for: sid, class: 'lbl' }, U.cap(lx.entryNoun) + ':'), sel]));
 
-    if (f.skeletonLine) host.appendChild(U.el('p', { class: 'skeleton' }, U.rich(f.skeletonLine, lang)));
-    host.appendChild(U.el('div', { class: 'pair' }, f.rowGroups.map(g => LF.frame.table(pack, st.entry, g))));
+    const line = f.skeletonFor ? f.skeletonFor(shown.map(c => c.id)) : f.skeletonLine;
+    if (line) host.appendChild(U.el('p', { class: 'skeleton' }, U.rich(line, lang)));
+    host.appendChild(U.el('div', { class: 'pair' + (shown.length > 2 ? ' all' : '') }, f.rowGroups.map(g => LF.frame.table(pack, st.entry, g, shown))));
 
     host.appendChild(U.el('ul', { class: 'legend', 'aria-label': 'Legend' }, f.legend.map(l =>
       U.el('li', null, [U.el('span', { class: 'form', lang }, U.el('span', { class: 'seg seg-' + l.r }, l.sample)), ' ' + l.label]))));
@@ -804,11 +826,12 @@ const LF = {};
     R.sort = function (item) {
       const f = frameFor(item);
       const place = {}; let selected = null, done = false;
-      const bank = U.el('div', { class: 'bank', role: 'group', 'aria-label': 'Verbs to sort' });
+      const cardN = item.cardNoun || 'verb', binN = item.binNoun || 'class';
+      const bank = U.el('div', { class: 'bank', role: 'group', 'aria-label': U.cap(cardN) + 's to sort' });
       const bins = U.el('div', { class: 'bins' });
       const live = U.el('p', { class: 'sr', 'aria-live': 'polite' });
       f.card.appendChild(bank);
-      f.card.appendChild(U.el('p', { class: 'muted' }, 'Selected verb goes into the class you choose. Choose a placed verb to move it again.'));
+      f.card.appendChild(U.el('p', { class: 'muted' }, 'Selected ' + cardN + ' goes into the ' + binN + ' you choose. Choose a placed ' + cardN + ' to move it again.'));
       f.card.appendChild(bins);
       f.card.appendChild(live);
       function cardBtn(c) {
@@ -818,7 +841,7 @@ const LF = {};
           if (done) return;
           selected = selected === c.id ? null : c.id;
           draw();
-          live.textContent = selected ? c.label + ' selected. Now choose a class.' : 'Selection cleared.';
+          live.textContent = selected ? c.label + ' selected. Now choose a ' + binN + '.' : 'Selection cleared.';
           const again = f.card.querySelector('[data-id="' + c.id + '"]');
           if (again) again.focus();
         });
@@ -827,7 +850,7 @@ const LF = {};
       function draw() {
         U.clear(bank); U.clear(bins);
         item.cards.filter(c => !place[c.id]).forEach(c => bank.appendChild(cardBtn(c)));
-        if (!bank.firstChild) bank.appendChild(U.el('p', { class: 'muted' }, 'All verbs placed. Check when ready.'));
+        if (!bank.firstChild) bank.appendChild(U.el('p', { class: 'muted' }, 'All ' + cardN + 's placed. Check when ready.'));
         item.bins.forEach(bn => {
           const put = U.el('button', { type: 'button', class: 'btn bin-btn', disabled: !selected || done }, 'Put in ' + bn.label);
           put.addEventListener('click', () => {
@@ -854,7 +877,7 @@ const LF = {};
       }
       draw();
       const b = checkBtn(f, () => {
-        if (item.cards.some(c => !place[c.id])) { feedback(f.fb, 'info', 'Place every verb first.', []); return; }
+        if (item.cards.some(c => !place[c.id])) { feedback(f.fb, 'info', 'Place every ' + cardN + ' first.', []); return; }
         done = true; b.disabled = true;
         let n = 0;
         item.cards.forEach(c => { const ok = place[c.id] === c.bin; if (ok) n++; S.record(c.id, ok); });
@@ -1193,6 +1216,23 @@ const LF = {};
     return out;
   };
 
+  /* Präteritum as parts: { stem, end, sep, kind }; end = -te- (weak/mixed/modal) + person ending */
+  DE.prtParts = function (v, i) {
+    const x = DE.prt1(v), sep = v.sep || '';
+    const f = DE.prtForms(v)[i], fin = sep ? f.slice(0, -(sep.length + 1)) : f;
+    let stem;
+    if (!v.prt && /ete$/.test(x)) stem = x.slice(0, -3);
+    else if (/te$/.test(x)) stem = x.slice(0, -2);
+    else if (/e$/.test(x)) stem = x.slice(0, -1);
+    else stem = x;
+    const kind = !v.prt ? 'weak' : stem === splitInf(baseInf(v)).stem ? 'same' : 'change';
+    return { stem, end: fin.slice(stem.length), sep, kind };
+  };
+  DE.prtFinite = (v, i) => { const p = DE.prtParts(v, i); return p.stem + p.end; };
+
+  /* Futur I: Präsens of werden + infinitive at the clause end (separable verbs stay joined) */
+  DE.futur = (v, i) => DE.pres(byInf.werden, i) + ' ' + v.inf;
+
   /* Partizip II as parts: { sep, ge, stem, end, kind } */
   DE.ppParts = function (v) {
     const sep = v.sep || '';
@@ -1224,12 +1264,14 @@ const LF = {};
       return out;
     }
     if (tense === 'praeteritum') return DE.prtAlts(v, i);
+    if (tense === 'futur1') return [DE.futur(v, i)];
     return [];
   };
   DE.form = function (v, tense, i) {
     if (tense === 'praesens') return DE.pres(v, i);
     if (tense === 'perfekt') return DE.perfekt(v, i);
     if (tense === 'praeteritum') return DE.prtForms(v)[i];
+    if (tense === 'futur1') return DE.futur(v, i);
     return '';
   };
 
@@ -1238,6 +1280,7 @@ const LF = {};
     return {
       praesens: PRON.map((_, i) => DE.pres(v, i)),
       praeteritum: DE.prtForms(v),
+      futur1: PRON.map((_, i) => DE.futur(v, i)),
       partizip2: DE.pp(v),
       aux: DE.aux(v)
     };
@@ -1306,7 +1349,50 @@ const LF = {};
     else out.push('Strong verb: the Partizip II ends in -en (often with a vowel change): [[' + pp + ']]; learn it together with the infinitive.');
     return out.join(' ') + ' So: [[' + SAY[i] + ' ' + DE.perfekt(v, i) + ']].';
   };
-  DE.why = (v, i, tense) => (tense === 'perfekt' ? DE.whyPerfekt(v, i) : DE.whyPraesens(v, i));
+  // verbs whose Präteritum is normal in conversation, not only in writing
+  const SPOKEN_PRT = ['sein', 'haben', 'werden', 'wissen'];
+  DE.spokenPrt = v => v.cls === 'modal' || SPOKEN_PRT.indexOf(v.inf) >= 0;
+  DE.whyPraeteritum = function (v, i) {
+    const p = DE.prtParts(v, i), x = DE.prt1(v), out = [];
+    const plain = splitInf(baseInf(v)).stem, base = baseInf(v);
+    const form = DE.prtForms(v)[i], ichEr = i === 0 || i === 2;
+    if (v.inf === 'sein') out.push('[[sein]] uses a completely different stem in the Präteritum: [[war]]. It takes the strong endings: [[war, warst, war, waren, wart, waren]].');
+    else if (v.inf === 'haben') out.push('[[haben]] shortens its stem to [[hat-]] and adds -te- like a weak verb: [[hatte, hattest, hatte, hatten, hattet, hatten]].');
+    else if (v.inf === 'werden') out.push('[[werden]] has the past stem [[wurd-]] + -e: [[wurde]]. Because it ends in -e, it takes the same endings as a weak verb: [[wurde, wurdest, wurde]].');
+    else if (v.cls === 'modal') {
+      if (p.kind === 'change' && v.inf === 'mögen') out.push('Modal verbs form the Präteritum with -te- and lose the umlaut; [[mögen]] also changes g to ch: [[mög- → moch-]] + -te- = [[mochte]].');
+      else if (p.kind === 'change') out.push('Modal verbs form the Präteritum with -te- and lose the umlaut: [[' + plain + '- → ' + p.stem + '-]] + -te- = [[' + x + ']].');
+      else out.push('Modal verbs form the Präteritum with -te-. [[' + v.inf + ']] has no umlaut to lose: [[' + plain + '-]] + -te- = [[' + x + ']].');
+    } else if (v.cls === 'mixed' || v.inf === 'wissen') {
+      out.push('Mixed verb: the stem vowel changes like a strong verb ([[' + plain + '- → ' + p.stem + '-]]), but it adds -te- like a weak verb: [[' + x + ']].');
+    } else if (p.kind === 'weak') {
+      if (/ete$/.test(x)) out.push('Weak verb: the stem [[' + p.stem + '-]] ends in ' + (/[dt]$/.test(p.stem) ? '-d or -t' : 'a consonant + n') + ', so -ete- goes in instead of -te- (otherwise you could not hear it): [[' + x + ']].');
+      else out.push('Weak verb: stem [[' + p.stem + '-]] + -te- + the person ending: [[' + x + ']].');
+    } else {
+      out.push('Strong verb: no -te-; instead the stem vowel changes ([[' + plain + '- → ' + p.stem + '-]]).');
+      if (ichEr) { /* explained below */ } else if (i === 1 && /est$/.test(p.end)) out.push('du adds -est because the stem [[' + p.stem + ']] ends in ' + (hiss(p.stem) ? 'a hissing sound (s, ß)' : '-d or -t') + (DE.prtAlts(v, 1).length > 1 ? '; [[du ' + DE.prtAlts(v, 1)[1] + ']] is also correct' : '') + '.');
+      else if (i === 4 && /et$/.test(p.end)) out.push('ihr adds -et because the stem ends in -d or -t.');
+      else out.push('The person endings are [[–, -st, –, -en, -t, -en]], so ' + SAY[i] + ' adds -' + p.end + '.');
+    }
+    if (ichEr) out.push('In the Präteritum ich and er/sie/es are always the same form, ' + (/e$/.test(x) ? 'with no -t for er' : 'with no ending at all') + ': [[ich ' + DE.prtForms(v)[0] + ', er ' + DE.prtForms(v)[2] + ']].');
+    if (v.sep) out.push('[[' + v.sep + '-]] is separable, so it splits off in the Präteritum too and goes to the end of a main clause: [[er ' + DE.prtFinite(v, 2) + ' um sieben ' + v.sep + ']].');
+    if (DE.spokenPrt(v)) out.push('Unlike most verbs, [[' + v.inf + ']] is used in the Präteritum in conversation too, not only in writing.');
+    else out.push('The Präteritum is mainly the written past (stories, reports); in conversation Germans usually use the Perfekt: [[' + SAY[i] + ' ' + DE.perfekt(v, i) + ']].');
+    if (i === 5) out.push('Formal [[Sie]] uses this same form.');
+    return out.join(' ') + ' So: [[' + SAY[i] + ' ' + form + ']].';
+  };
+  DE.whyFutur = function (v, i) {
+    const w = DE.pres(byInf.werden, i), out = [];
+    out.push('Futur I = the Präsens of [[werden]] + the infinitive. [[' + w + ']] stands in position 2, and the infinitive [[' + v.inf + ']] goes to the end of the clause: a bracket, like the Perfekt.');
+    out.push('Only [[werden]] changes for the person ([[werde, wirst, wird, werden, werdet, werden]]); the infinitive never changes' + (v.du && (i === 1 || i === 2) ? ', so there is no vowel change: [[' + SAY[i] + ' ' + w + ' ' + v.inf + ']], not [[' + SAY[i] + ' ' + w + ' ' + DE.presFinite(v, i) + ']]' : '') + '.');
+    if (v.sep) out.push('In the infinitive the separable prefix stays joined: [[' + v.inf + ']], in one word.');
+    if (v.inf === 'werden') out.push('Here [[werden]] appears twice: once as the helper, once as the infinitive ([[Sie wird Ärztin werden]]).');
+    if (v.cls === 'modal') out.push('With a modal the Futur I is rare on its own; it usually comes with a second infinitive: [[ich werde kommen ' + v.inf + ']].');
+    out.push('Germans often use the Präsens with a time word for the future instead: [[Morgen ' + DE.presFinite(v, i) + ' ' + SAY[i] + (v.sep ? ' ' + v.sep : ' …') + ']]. Futur I stresses a plan, a promise or a prediction.');
+    if (i === 5) out.push('Formal [[Sie]] uses this same form.');
+    return out.join(' ') + ' So: [[' + SAY[i] + ' ' + DE.futur(v, i) + ']].';
+  };
+  DE.why = (v, i, tense) => (tense === 'perfekt' ? DE.whyPerfekt(v, i) : tense === 'praeteritum' ? DE.whyPraeteritum(v, i) : tense === 'futur1' ? DE.whyFutur(v, i) : DE.whyPraesens(v, i));
 
   DE.classes = [
     { id: 'weak', label: 'Weak', rule: 'Stem stays the same; past with -te, Partizip II ge-…-t ([[machen – machte – gemacht]]).' },
@@ -1324,6 +1410,7 @@ const LF = {};
     out.push(c.label + ' verb: ' + c.rule);
     if (v.du) out.push('Vowel change in du and er/sie/es only: [[du ' + DE.pres(v, 1) + ', er ' + DE.pres(v, 2) + ']], but [[ihr ' + DE.pres(v, 4) + ']].');
     if (v.sep) out.push('Separable prefix [[' + v.sep + '-]]: [[ich ' + DE.pres(v, 0) + ']]; Partizip II [[' + DE.pp(v) + ']] with ge- inside.');
+    if (v.sep) out.push('Präteritum: the prefix splits off as well: [[er ' + DE.prtForms(v)[2] + ']]. Futur I keeps it joined in the infinitive: [[er ' + DE.futur(v, 2) + ']].');
     if (v.insep) out.push('Inseparable prefix [[' + v.insep + '-]]: it never splits off, and the Partizip II has no ge-: [[' + DE.pp(v) + ']].');
     if (/ieren$/.test(v.inf)) out.push('-ieren verbs take no ge-: [[' + DE.pp(v) + ']].');
     if (DE.aux(v) === 'sein') out.push('Perfekt with [[sein]]' + (v.auxWhy ? ': ' + v.auxWhy : '') + '.');
@@ -1352,12 +1439,16 @@ const LF = {};
   /* ---------- 1 Remember: endings in the skeleton / grid ---------- */
   const REM_VERBS = ['machen', 'spielen', 'lernen', 'wohnen', 'kaufen', 'sagen'];
   const REM_PP = ['machen', 'spielen', 'lernen', 'kaufen'];
+  const REM_PRT = ['machen', 'spielen', 'lernen', 'kaufen'];
+  const WERDEN = ['werde', 'wirst', 'wird', 'werden', 'werdet', 'werden'];
   L[1] = {
     pool() {
       const ids = [];
       for (let i = 0; i < 6; i++) ids.push('M1.1:skel:' + i, 'M1.1:aux:' + i);
       REM_VERBS.forEach(inf => { for (let i = 0; i < 6; i++) ids.push('M1.1:end:' + inf + ':' + i); });
       REM_PP.forEach(inf => ids.push('M1.1:pp:' + inf));
+      REM_PRT.forEach(inf => { for (let i = 0; i < 6; i++) ids.push('M1.1:prt:' + inf + ':' + i); });
+      for (let i = 0; i < 6; i++) ids.push('M1.1:fut:' + i);
       return ids;
     },
     make(ids) {
@@ -1374,6 +1465,19 @@ const LF = {};
         return { id, kind: 'type', prompt: 'Perfekt of [[machen]]: type the form of [[haben]].',
           fields: [{ label: 'Form of [[haben]] for [[' + SAYP[i] + ']]', before: SAYP[i], after: 'gemacht', accept: [DE.pres(h, i)], size: 7 }],
           why: 'Perfekt = Präsens of [[haben]] (or [[sein]]) + Partizip II. [[haben]] goes [[habe, hast, hat, haben, habt, haben]], so: [[' + SAYP[i] + ' ' + DE.pres(h, i) + ' gemacht]].' };
+      }
+      if (p[1] === 'prt') {
+        const v = V(p[2]), i = +p[3], q = DE.prtParts(v, i);
+        return { id, kind: 'type', prompt: 'Fill in the Präteritum ending of the weak verb [[' + v.inf + ']] "' + v.en + '".',
+          fields: [{ label: 'Ending', before: SAYP[i] + ' ' + q.stem, accept: [q.end, q.stem + q.end], size: 5 }],
+          why: 'Weak Präteritum: stem [[' + q.stem + '-]] + -te- + the person ending ([[–, -st, –, -n, -t, -n]]) = [[' + SAYP[i] + ' ' + q.stem + q.end + ']].' +
+            (i === 0 || i === 2 ? ' ich and er/sie/es are the same: [[ich ' + q.stem + 'te, er ' + q.stem + 'te]], with no -t for er.' : '') };
+      }
+      if (p[1] === 'fut') {
+        const i = +p[2];
+        return { id, kind: 'type', prompt: 'Futur I of [[machen]]: type the form of [[werden]].',
+          fields: [{ label: 'Form of [[werden]] for [[' + SAYP[i] + ']]', before: SAYP[i], after: 'machen', accept: [WERDEN[i]], size: 7 }],
+          why: 'Futur I = Präsens of [[werden]] + infinitive. [[werden]] goes [[werde, wirst, wird, werden, werdet, werden]], and the infinitive stays the same: [[' + SAYP[i] + ' ' + WERDEN[i] + ' machen]].' };
       }
       if (p[1] === 'pp') {
         const v = V(p[2]), q = DE.ppParts(v);
@@ -1432,7 +1536,45 @@ const LF = {};
       'Mixed verbs combine a stem change with weak endings: [[bringen – brachte – gebracht, denken – dachte – gedacht]].'],
     ['Which modal verb keeps its vowel in the singular?',
       ['[[sollen]]: [[ich soll, du sollst]]', '[[können]]: [[ich könn]]', '[[dürfen]]: [[ich dürf]]'],
-      '[[sollen]] is the one modal without a vowel change: [[ich soll, wir sollen]]. Compare [[ich kann / wir können, ich darf / wir dürfen]].']
+      '[[sollen]] is the one modal without a vowel change: [[ich soll, wir sollen]]. Compare [[ich kann / wir können, ich darf / wir dürfen]].'],
+    // Präteritum
+    ['Why does [[er fuhr]] have no ending, when the Präsens is [[er fährt]]?',
+      ['In the Präteritum, strong verbs add no ending in ich and er/sie/es: the changed stem [[fuhr]] is the whole form.', 'The -t is dropped because [[fuhr]] ends in r.', 'It is spoken German; in writing it would be [[er fuhrt]].'],
+      'Strong Präteritum: new stem vowel, no -te-, and no ending in ich and er/sie/es: [[ich fuhr, er fuhr]]. The other persons add [[-st, -en, -t, -en]]: [[du fuhrst, wir fuhren]].'],
+    ['Why are [[ich machte]] and [[er machte]] the same?',
+      ['In the Präteritum, ich and er/sie/es always share one form; er gets no extra -t.', 'Because [[machen]] is irregular.', 'One of them is a spelling mistake; it should be [[er machtet]].'],
+      'ich = er/sie/es in every Präteritum: [[ich machte, er machte; ich fuhr, er fuhr; ich war, er war]]. ([[ihr machtet]] is the ihr form.)'],
+    ['Why [[sie arbeitete]] with -ete-, not [[sie arbeitte]]?',
+      ['The stem [[arbeit-]] ends in -t, so an -e- goes in before -te-; otherwise you could not hear it.', 'Long verbs always take -ete-.', '[[arbeiten]] is a strong verb.'],
+      'Stems ending in -d or -t (and consonant + n) take -ete-: [[arbeitete, wartete, redete, öffnete]]. Compare [[machte]].'],
+    ['Why [[ich konnte]] and not [[ich könnte]] for "I was able to"?',
+      ['Modal verbs lose their umlaut in the Präteritum: [[können → konnte, müssen → musste, dürfen → durfte]].', 'The umlaut is optional in the past.', 'ö turns into o before every -te.'],
+      'Modals: no umlaut in the Präteritum ([[konnte, musste, durfte, mochte]]). With the umlaut, [[könnte]] is a different form: Konjunktiv II, "could / would be able to".'],
+    ['Why is the Präteritum of [[denken]] [[dachte]], with a new vowel and -te-?',
+      ['[[denken]] is a mixed verb: it changes its stem like a strong verb but adds -te- like a weak verb.', 'Every verb with a vowel change takes -te-.', '[[dachte]] is the Perfekt form.'],
+      'Mixed verbs: [[bringen – brachte, denken – dachte, kennen – kannte, wissen – wusste]]. Strong verbs change the vowel without -te- ([[fahren – fuhr]]); weak verbs add -te- without a change ([[machen – machte]]).'],
+    ['In [[Er stand um sieben auf.]], why is [[auf]] at the end?',
+      ['[[aufstehen]] is separable: in the Präteritum, too, [[stand]] sits in position 2 and [[auf]] goes to the end.', 'In the past tense every prefix goes to the end.', 'Because [[stand]] is a strong form.'],
+      'Separable verbs split in the Präteritum exactly as in the Präsens: [[Er stand um sieben auf. Sie rief ihre Mutter an.]]'],
+    ['Why do Germans usually say [[Ich habe gestern Pizza gegessen]] in conversation, not [[Ich aß gestern Pizza]]?',
+      ['For most verbs the Präteritum is mainly a written tense; in speech the Perfekt is the normal past.', '[[aß]] is wrong; the Präteritum of [[essen]] is [[aßte]].', 'The Perfekt is more polite.'],
+      'Both are correct. [[Ich aß]] belongs to stories, books and news; in conversation German prefers the Perfekt (most strongly in the south). Exceptions: [[sein, haben]] and the modals are normal in the Präteritum in speech too ([[ich war, ich hatte, ich konnte]]).'],
+    ['Why is [[Ich war gestern müde]] normal in conversation, when most verbs use the Perfekt there?',
+      ['[[sein]], [[haben]] and the modal verbs are the main exceptions: their Präteritum is common in speech too.', '[[war]] is the Perfekt of [[sein]].', '[[ich ging]] is wrong.'],
+      'In speech, [[ich war, ich hatte, ich musste, ich wollte]] are preferred to [[ich bin gewesen, ich habe gehabt]]. For most other verbs the Perfekt is the spoken past: [[ich bin gegangen]].'],
+    // Futur I
+    ['In [[Ich werde morgen arbeiten.]], why is [[arbeiten]] at the end?',
+      ['Futur I is a bracket: the form of [[werden]] stands in position 2 and the infinitive closes the clause.', 'Infinitives may go anywhere in the sentence.', 'Because [[morgen]] is a time word.'],
+      'Like the Perfekt ([[hat … gemacht]]), the Futur I frames the clause: [[werde]] in position 2 … [[arbeiten]] at the end.'],
+    ['Why [[er wird fahren]] and not [[er wird fährt]]?',
+      ['Only [[werden]] changes for the person; the second verb stays in the infinitive.', 'The vowel change happens only in the Präteritum.', 'Both are correct.'],
+      'In the Futur I, [[werden]] carries the person ending ([[ich werde, er wird]]); the main verb is always the infinitive: [[er wird fahren, du wirst lesen]].'],
+    ['A friend says [[Ich fahre morgen nach Berlin.]] Why is this about the future, with no Futur I?',
+      ['German often uses the Präsens with a time word for the future; [[morgen]] makes the time clear.', 'It is a mistake; it must be [[Ich werde morgen nach Berlin fahren]].', 'The Präsens is only used for the future in questions.'],
+      'With a time word ([[morgen, nächste Woche, im Sommer]]) the Präsens is the usual way to talk about plans. Futur I adds emphasis: a promise, an intention or a prediction ([[Das wird schon klappen]]).'],
+    ['Why [[ich werde aufstehen]] in one word, but [[ich stehe auf]]?',
+      ['In the Futur I the verb is an infinitive at the end, and an infinitive keeps its separable prefix attached.', 'Separable verbs never split in the future.', 'It is a spelling choice; [[ich werde auf stehen]] is also correct.'],
+      'The prefix splits off only from the conjugated verb in position 2 ([[ich stehe auf, ich stand auf]]). At the end of the clause it stays joined: [[ich werde aufstehen, ich bin aufgestanden]].']
   ];
   L[2] = {
     pool: () => U2.map((_, k) => 'M1.2:u' + k),
@@ -1443,7 +1585,7 @@ const LF = {};
   };
 
   /* ---------- 3 Apply: type the form ---------- */
-  const TENSES = [['praesens', 'Präsens'], ['perfekt', 'Perfekt']];
+  const TENSES = [['praesens', 'Präsens'], ['praeteritum', 'Präteritum'], ['perfekt', 'Perfekt'], ['futur1', 'Futur I']];
   L[3] = {
     pool() {
       const ids = [];
@@ -1472,17 +1614,57 @@ const LF = {};
     };
     return '[[' + DE.principal(v) + ']]: ' + m[v.cls];
   };
+  /* second round type: sort verb forms by tense (ids "M1.4:t:<inf>:<tense>") */
+  const TSORT = [
+    ['fahren', 'praesens praeteritum perfekt futur1'], ['kaufen', 'praesens praeteritum perfekt futur1'],
+    ['arbeiten', 'praesens praeteritum perfekt futur1'], ['aufstehen', 'praesens praeteritum perfekt futur1'],
+    ['bringen', 'praesens praeteritum perfekt futur1'], ['lesen', 'praesens praeteritum perfekt futur1'],
+    ['gehen', 'praesens praeteritum perfekt futur1'], ['kommen', 'praesens praeteritum perfekt futur1'],
+    ['sein', 'praesens praeteritum perfekt futur1'], ['haben', 'praesens praeteritum perfekt'],
+    ['werden', 'praesens praeteritum perfekt'], ['können', 'praesens praeteritum']
+  ];
+  const TS_IDS = [];
+  TSORT.forEach(([inf, ts]) => ts.split(' ').forEach(t => TS_IDS.push('M1.4:t:' + inf + ':' + t)));
+  const TS_PERSON = [2, 0, 3, 1, 5, 4, 2];
+  const tsPerson = id => TS_PERSON[TS_IDS.indexOf(id) % TS_PERSON.length];
+  const TLABEL = { praesens: 'Präsens', praeteritum: 'Präteritum', perfekt: 'Perfekt', futur1: 'Futur I' };
+  const tsWhy = (v, t, i) => {
+    const f = '[[' + SAY[i] + ' ' + DE.form(v, t, i) + ']]: ';
+    if (t === 'perfekt') return f + 'a form of [[' + DE.aux(v) + ']] + the Partizip II [[' + DE.pp(v) + ']] → Perfekt.';
+    if (t === 'futur1') return f + 'a form of [[werden]] + the infinitive [[' + v.inf + ']] → Futur I.';
+    if (t === 'praesens') return f + (v.inf === 'werden' ? '[[werden]] on its own, with no infinitive, is the Präsens of [[werden]] ("to become") → Präsens.' : 'one verb in its present form, no helper verb → Präsens.');
+    const q = DE.prtParts(v, i);
+    return f + 'one verb with ' + (q.kind === 'weak' ? 'the past marker -te-' : /^te/.test(q.end) ? 'a changed stem + -te-' : 'a changed past stem and no -te-') + ' → Präteritum.';
+  };
   L[4] = {
     batch: 6,
-    pool: () => SORTABLE.map(v => 'M1.4:' + v.inf),
-    // keep each round varied: at most 3 of one class when the pool allows it
+    pool: () => SORTABLE.map(v => 'M1.4:' + v.inf).concat(TS_IDS),
+    // one round type at a time (classes or tenses), kept varied: at most 3 of one class / 2 of one tense
     pick(ordered) {
+      const tense = ordered[0] && ordered[0].indexOf('M1.4:t:') === 0;
+      const list = ordered.filter(id => (id.indexOf('M1.4:t:') === 0) === tense);
+      const key = id => (tense ? id.split(':')[3] : V(id.split(':')[1]).cls), cap = tense ? 2 : 3;
       const out = [], count = {};
-      ordered.forEach(id => { const c = V(id.split(':')[1]).cls; if (out.length < 6 && (count[c] || 0) < 3) { out.push(id); count[c] = (count[c] || 0) + 1; } });
-      ordered.forEach(id => { if (out.length < 6 && out.indexOf(id) < 0) out.push(id); });
+      list.forEach(id => { const c = key(id); if (out.length < 6 && (count[c] || 0) < cap) { out.push(id); count[c] = (count[c] || 0) + 1; } });
+      list.forEach(id => { if (out.length < 6 && out.indexOf(id) < 0) out.push(id); });
       return out;
     },
     make(ids) {
+      if (ids[0].indexOf('M1.4:t:') === 0) {
+        return { id: 'M1.4:tround', kind: 'sort', cardNoun: 'form', binNoun: 'tense',
+          prompt: 'Sort each verb form by tense. Look for a helper verb and for what stands next to it. Select a form, then choose a tense.',
+          bins: [
+            { id: 'praesens', label: 'Präsens', hint: 'One verb, present form, no helper verb.' },
+            { id: 'praeteritum', label: 'Präteritum', hint: 'One verb, past form: -te- or a changed past stem.' },
+            { id: 'perfekt', label: 'Perfekt', hint: '[[haben]] or [[sein]] + Partizip II.' },
+            { id: 'futur1', label: 'Futur I', hint: '[[werden]] + infinitive.' }
+          ],
+          cards: ids.map(id => {
+            const p = id.split(':'), v = V(p[2]), t = p[3], i = tsPerson(id);
+            return { id, label: SAY[i] + ' ' + DE.form(v, t, i), detail: '[[' + v.inf + ']] "' + v.en + '"', bin: t, why: tsWhy(v, t, i) };
+          }),
+          why: 'A form of [[haben]] or [[sein]] + Partizip II is Perfekt; a form of [[werden]] + infinitive is Futur I. With no second verb, it is one tense of a single verb: Präsens or Präteritum. Careful with [[werden]] itself: [[er wird]] alone is Präsens, [[er wurde]] Präteritum.' };
+      }
       return { id: 'M1.4:round', kind: 'sort',
         prompt: 'Sort each verb into its class. The forms shown are: infinitive · er-form (Präsens) · Präteritum · Perfekt. Select a verb, then choose a class.',
         bins: DE.classes.filter(c => c.id !== 'irregular').map(c => ({ id: c.id, label: c.label, hint: c.rule })),
@@ -1528,7 +1710,36 @@ const LF = {};
       '[[ich weiß, du weißt, er weiß]]: like [[ich kann, du kannst, er kann]].'],
     [['Ich sammle Briefmarken.', 'Ich sammel Briefmarken.', 'Ich sammele Briefmarken.'],
       ['-eln verbs drop the stem e before the ending -e: [[ich sammle]].', 'ich takes no ending with -eln verbs.', 'The stem must stay unchanged.'],
-      'In standard German the ich form is [[ich sammle]]; [[ich sammel]] is colloquial.']
+      'In standard German the ich form is [[ich sammle]]; [[ich sammel]] is colloquial.'],
+    // Präteritum
+    [['Er fuhr gestern nach Berlin.', 'Er fuhrte gestern nach Berlin.'],
+      ['[[fahren]] is strong: its Präteritum changes the vowel and takes no -te-.', 'Every Präteritum needs -te-.', 'Both are correct.'],
+      'Strong verbs: new stem vowel, no -te-: [[fuhr, las, ging]]. Only weak and mixed verbs add -te-: [[machte, brachte]].'],
+    [['Er spielte gestern Fußball.', 'Er spieltet gestern Fußball.'],
+      ['In the Präteritum er/sie/es is the same as ich and adds no -t.', 'er always ends in -t.', 'The -et shows the past.'],
+      '[[ich spielte, er spielte]]. [[spieltet]] is the ihr form: [[ihr spieltet]].'],
+    [['Sie arbeitete gestern bis acht.', 'Sie arbeitte gestern bis acht.'],
+      ['The stem [[arbeit-]] ends in -t, so the Präteritum takes -ete-.', 'Double t is not allowed in German.', 'Strong verbs take -ete-.'],
+      'After -d / -t (and consonant + n) the past marker is -ete-: [[arbeitete, wartete, redete, öffnete]].'],
+    [['Er brachte mir das Buch.', 'Er bringte mir das Buch.'],
+      ['[[bringen]] is mixed: the vowel changes and -te- is added: [[brachte]].', 'Weak verbs change their vowel in the past.', '[[bringte]] is the older form.'],
+      'Mixed verbs: [[bringen – brachte – gebracht, denken – dachte – gedacht]].'],
+    [['Er stand um sieben auf.', 'Er aufstand um sieben.'],
+      ['[[aufstehen]] is separable: [[stand]] in position 2, [[auf]] at the end, in the Präteritum too.', 'In the past tense the prefix stays attached.', 'The prefix goes first.'],
+      'Separable verbs split in the Präteritum as in the Präsens: [[Er stand um sieben auf.]]'],
+    // Futur I
+    [['Er wird morgen fahren.', 'Er wird morgen fährt.'],
+      ['After [[werden]] the main verb is an infinitive, which never changes.', 'The verb must agree with er twice.', 'The vowel change marks the future.'],
+      'Futur I = [[werden]] (with the person ending) + infinitive: [[er wird fahren]].'],
+    [['Ich werde morgen früh aufstehen.', 'Ich werde morgen früh stehen auf.'],
+      ['At the end of the clause the infinitive [[aufstehen]] keeps its prefix attached.', 'The prefix always goes last.', 'Both are correct.'],
+      'Only a conjugated verb in position 2 loses its prefix ([[ich stehe auf]]). The infinitive stays whole: [[ich werde aufstehen]].'],
+    [['Wir werden das Buch lesen.', 'Wir werden lesen das Buch.'],
+      ['Futur I is a bracket: [[werden]] in position 2, the infinitive at the very end.', 'The verbs must stand next to each other.', 'The object must come last.'],
+      'The infinitive closes the clause: [[Wir werden das Buch lesen.]] Compare the Perfekt: [[Wir haben das Buch gelesen.]]'],
+    [['Morgen werde ich arbeiten.', 'Morgen ich werde arbeiten.'],
+      ['The conjugated verb ([[werde]]) is in position 2, so the subject follows it.', 'The subject always comes before the verb.', 'Time words go at the end.'],
+      'Verb second: when [[morgen]] comes first, [[werde]] follows directly and then [[ich]]; the infinitive stays at the end.']
   ];
   L[5] = {
     pool: () => E5.map((_, k) => 'M1.5:e' + k),
@@ -1558,14 +1769,35 @@ const LF = {};
     { en: 'Say: My sister stayed at home.', tense: 'perfekt', verb: 'bleiben', subj: 'schwester', alt: 'wir', phrases: ['zu Hause'] },
     { en: 'Say to two friends: You are reading the book.', tense: 'praesens', verb: 'lesen', subj: 'ihr', alt: 'du', phrases: ['das Buch'] },
     { en: 'Say: I studied in Vienna.', tense: 'perfekt', verb: 'studieren', subj: 'ich', alt: 'du', phrases: ['in Wien'] },
-    { en: 'Say formally to your teacher: You are coming tomorrow.', tense: 'praesens', verb: 'kommen', subj: 'Sie', alt: 'du', phrases: ['morgen'] }
+    { en: 'Say formally to your teacher: You are coming tomorrow.', tense: 'praesens', verb: 'kommen', subj: 'Sie', alt: 'du', phrases: ['morgen'] },
+    // Präteritum (written past, as in a story)
+    { en: 'Write, as in a story: He got up at seven.', tense: 'praeteritum', verb: 'aufstehen', subj: 'er', alt: 'ich', phrases: ['um sieben'] },
+    { en: 'Write, as in a story: I drove to Berlin.', tense: 'praeteritum', verb: 'fahren', subj: 'ich', alt: 'du', phrases: ['nach Berlin'] },
+    { en: 'Write: My sister worked in Vienna.', tense: 'praeteritum', verb: 'arbeiten', subj: 'schwester', alt: 'wir', phrases: ['in Wien'] },
+    { en: 'Say: We were at home.', tense: 'praeteritum', verb: 'sein', subj: 'wir', alt: 'ihr', phrases: ['zu Hause'] },
+    { en: 'Say to two friends: You had a dog.', tense: 'praeteritum', verb: 'haben', subj: 'ihr', alt: 'du', phrases: ['einen Hund'] },
+    // Futur I
+    { en: 'Promise: I will call my mother.', tense: 'futur1', verb: 'anrufen', subj: 'ich', alt: 'er', phrases: ['meine Mutter'] },
+    { en: 'Say: We will travel to Hamburg.', tense: 'futur1', verb: 'reisen', subj: 'wir', alt: 'ihr', phrases: ['nach Hamburg'] },
+    { en: 'Tell a friend: You will get up early.', tense: 'futur1', verb: 'aufstehen', subj: 'du', alt: 'er', phrases: ['früh'] },
+    { en: 'Say formally: You will read the book.', tense: 'futur1', verb: 'lesen', subj: 'Sie', alt: 'du', phrases: ['das Buch'] },
+    { en: 'Say: My sister will work tomorrow.', tense: 'futur1', verb: 'arbeiten', subj: 'schwester', alt: 'ich', phrases: ['morgen'] }
   ];
-  const TENSE_LABEL = { praesens: 'Präsens', perfekt: 'Perfekt' };
+  const TENSE_LABEL = { praesens: 'Präsens', praeteritum: 'Präteritum', perfekt: 'Perfekt', futur1: 'Futur I' };
+
+  /* the two typed parts of the bracket: finite verb (position 2) and sentence end */
+  function finiteOf(t, v, i) {
+    if (t.tense === 'perfekt') return [DE.auxForm(v, i)].concat(v.auxAlt ? [DE.pres(V(v.auxAlt), i)] : []);
+    if (t.tense === 'futur1') return [DE.pres(V('werden'), i)];
+    if (t.tense === 'praeteritum') return DE.prtAlts(v, i).map(f => (v.sep ? f.slice(0, -(v.sep.length + 1)) : f));
+    return [DE.presFinite(v, i)];
+  }
+  function endOf(t, v) { return t.tense === 'perfekt' ? DE.pp(v) : t.tense === 'futur1' ? v.inf : (v.sep || ''); }
+  const END_NAME = { perfekt: 'Partizip II', futur1: 'infinitive' };
 
   function model(t) {
     const v = V(t.verb), s = SUBJ[t.subj], i = s.person;
-    const fin = t.tense === 'perfekt' ? DE.auxForm(v, i) : DE.presFinite(v, i);
-    const end = t.tense === 'perfekt' ? DE.pp(v) : (v.sep || '');
+    const fin = finiteOf(t, v, i)[0], end = endOf(t, v);
     return U.cap([s.text, fin].concat(t.phrases, end ? [end] : []).join(' ')) + '.';
   }
 
@@ -1577,7 +1809,7 @@ const LF = {};
     const tile = id => tiles.filter(x => x.id === id)[0] || { id, role: 'slot', text: '' };
     const subs = line.filter(id => tile(id).role === 'subj');
     const finite = String(answer.finite || ''), end = String(answer.end || '');
-    const needEnd = t.tense === 'perfekt' ? DE.pp(v) : (v.sep || '');
+    const needEnd = endOf(t, v), endName = END_NAME[t.tense];
     let near = null;
 
     if (subs.length !== 1) problems.push('Use exactly one subject tile.');
@@ -1590,32 +1822,38 @@ const LF = {};
 
     const person = subs.length === 1 ? tile(subs[0]).person : SUBJ[t.subj].person;
     if (subs.length === 1 && subs[0] !== 's-' + t.subj) problems.push('The task asks for [[' + SUBJ[t.subj].text + ']] as the subject.');
-    const wantFin = t.tense === 'perfekt' ? [DE.auxForm(v, person)].concat(v.auxAlt ? [DE.pres(V(v.auxAlt), person)] : []) : [DE.presFinite(v, person)];
+    const wantFin = finiteOf(t, v, person);
     const jf = U.judge(finite, wantFin);
     if (jf.status === 'empty') problems.push('Type the conjugated verb in its box.');
     else if (jf.status === 'near') near = jf.suggestion;
     else if (jf.status === 'wrong') {
       const other = t.tense === 'perfekt' ? DE.pres(V(DE.aux(v) === 'sein' ? 'haben' : 'sein'), person) : null;
-      if (other && U.norm(finite) === U.norm(other)) problems.push('Wrong auxiliary: [[' + v.inf + ']] takes [[' + DE.aux(v) + ']] in the Perfekt.');
+      const fn = U.norm(finite);
+      if (other && fn === U.norm(other)) problems.push('Wrong auxiliary: [[' + v.inf + ']] takes [[' + DE.aux(v) + ']] in the Perfekt.');
+      else if (t.tense === 'futur1' && (fn === U.norm(DE.pres(V('haben'), person)) || fn === U.norm(DE.pres(V('sein'), person)))) problems.push('Futur I is built with [[werden]], not [[haben]] or [[sein]]: [[' + wantFin[0] + ']].');
+      else if (t.tense === 'futur1' && fn === U.norm(DE.presFinite(v, person))) problems.push('That is the Präsens. Futur I needs a form of [[werden]] in position 2: [[' + wantFin[0] + ']] … [[' + v.inf + ']].');
+      else if (t.tense === 'praeteritum' && fn === U.norm(DE.presFinite(v, person))) problems.push('That is the Präsens. The Präteritum of [[' + v.inf + ']] is [[' + wantFin[0] + ']].');
+      else if (t.tense === 'praeteritum' && (fn === U.norm(DE.pres(V('haben'), person)) || fn === U.norm(DE.pres(V('sein'), person)))) problems.push('The Präteritum is one word, with no helper verb: [[' + wantFin[0] + ']].');
       else problems.push('Agreement: with [[' + tile(subs[0] || 's-' + t.subj).text + ']] the conjugated verb must be [[' + wantFin[0] + ']].');
     }
 
     const iE = line.indexOf('E');
     if (needEnd) {
       const je = U.judge(end, [needEnd]);
-      if (je.status === 'empty') problems.push(t.tense === 'perfekt' ? 'The Perfekt needs a Partizip II: type it in the sentence-end box.' : 'This is a separable verb: its prefix belongs in the sentence-end box.');
+      if (je.status === 'empty') problems.push(endName ? 'The ' + TENSE_LABEL[t.tense] + ' needs the ' + endName + ': type it in the sentence-end box.' : 'This is a separable verb: its prefix belongs in the sentence-end box.');
       else if (je.status === 'near') near = near || je.suggestion;
-      else if (je.status === 'wrong') problems.push(t.tense === 'perfekt' ? 'The Partizip II of [[' + v.inf + ']] is [[' + needEnd + ']].' : 'The separable prefix of [[' + v.inf + ']] is [[' + needEnd + ']].');
+      else if (je.status === 'wrong' && t.tense === 'futur1' && v.sep && U.norm(end).replace(/\s+/g, '') === U.norm(needEnd)) problems.push('The infinitive stays in one word, prefix attached: [[' + needEnd + ']].');
+      else if (je.status === 'wrong') problems.push(endName ? 'The ' + endName + ' of [[' + v.inf + ']] is [[' + needEnd + ']].' : 'The separable prefix of [[' + v.inf + ']] is [[' + needEnd + ']].');
       if (iE < 0) problems.push('Place the sentence-end tile in the sentence.');
-      else if (iE !== line.length - 1) problems.push(t.tense === 'perfekt' ? 'The Partizip II goes to the very end of the clause.' : 'The separable prefix goes to the very end of the clause.');
+      else if (iE !== line.length - 1) problems.push('The ' + (endName || 'separable prefix') + ' goes to the very end of the clause.');
     } else if (U.norm(end) || iE >= 0) {
-      problems.push('[[' + v.inf + ']] in the Präsens has nothing to send to the end: leave the sentence-end box empty and its tile out.');
+      problems.push('[[' + v.inf + ']] in the ' + TENSE_LABEL[t.tense] + ' has nothing to send to the end: leave the sentence-end box empty and its tile out.');
     }
-    if (t.tense === 'praesens' && v.sep && U.norm(finite).indexOf(v.sep) === 0) problems.push('Do not attach the prefix to the conjugated verb: [[' + DE.presFinite(v, person) + ']] … [[' + v.sep + ']].');
+    if ((t.tense === 'praesens' || t.tense === 'praeteritum') && v.sep && U.norm(finite).indexOf(v.sep) === 0) problems.push('Do not attach the prefix to the conjugated verb: [[' + wantFin[0] + ']] … [[' + v.sep + ']].');
 
     const status = problems.length ? 'wrong' : (near ? 'near' : 'correct');
     return { status, problems, suggestion: near, model: '[[' + model(t) + ']]',
-      why: (t.tense === 'perfekt' ? DE.whyPerfekt(v, SUBJ[t.subj].person) : DE.whyPraesens(v, SUBJ[t.subj].person)) };
+      why: DE.why(v, SUBJ[t.subj].person, t.tense) };
   }
 
   function buildTiles(t) {
@@ -1631,7 +1869,7 @@ const LF = {};
       return { id, kind: 'build',
         prompt: t.en + ' Use [[' + v.inf + ']] "' + v.en + '" in the ' + TENSE_LABEL[t.tense] + '.',
         tiles: U.shuffle(buildTiles(t)),
-        slots: { finite: 'Conjugated verb', end: 'Sentence end ([[Partizip II]] or separable prefix; leave empty if none)' },
+        slots: { finite: 'Conjugated verb', end: 'Sentence end ([[Partizip II]], infinitive or separable prefix; leave empty if none)' },
         check: answer => checkBuild(t, answer),
         why: '' };
     }
@@ -1642,11 +1880,11 @@ const LF = {};
     1: 'Fill blanked endings in the skeleton and grid.',
     2: 'Choose why a form looks the way it does.',
     3: 'Type the form for a person and tense.',
-    4: 'Sort verbs into weak, strong, mixed and modal.',
+    4: 'Sort verbs into classes, or verb forms into tenses.',
     5: 'Pick the correct sentence and the reason.',
     6: 'Build a sentence in a target tense.'
   };
-  DE._create = { C6, checkBuild, model, buildTiles };
+  DE._create = { C6, checkBuild, model, buildTiles, finiteOf, endOf };
 })(LF);
 
 /* js/lang/de/pack.js */
@@ -1657,6 +1895,14 @@ const LF = {};
   const DE = LF.de;
   const SKEL = ['-e', '-st', '-t', '-en', '-t', '-en'];
   const AUXSK = ['habe / bin', 'hast / bist', 'hat / ist', 'haben / sind', 'habt / seid', 'haben / sind'];
+  const PRTSK = ['-te / –', '-test / -st', '-te / –', '-ten / -en', '-tet / -t', '-ten / -en'];
+  const FUTSK = ['werde', 'wirst', 'wird', 'werden', 'werdet', 'werden'];
+  const LINES = {
+    praesens: 'Präsens endings: [[-e  -st  -t]]  |  [[-en  -t  -en]].',
+    praeteritum: 'Präteritum: weak = stem + [[-te  -test  -te]]  |  [[-ten  -tet  -ten]] ([[machte]]); strong = new stem + [[–  -st  –]]  |  [[-en  -t  -en]] ([[fuhr]]).',
+    perfekt: 'Perfekt: [[haben]] or [[sein]] + Partizip II.',
+    futur1: 'Futur I: [[werde  wirst  wird]]  |  [[werden  werdet  werden]] + infinitive.'
+  };
 
   LF.pack = {
     code: 'de',
@@ -1682,12 +1928,14 @@ const LF = {};
       rowNotes: { 5: '* [[Sie]] (capital S) is the formal "you": also used for one person, formally. It always takes the plural -en form.' },
       columns: [
         { id: 'praesens', label: 'Präsens', available: true, skeletonLabel: 'ending' },
+        { id: 'praeteritum', label: 'Präteritum', available: true, skeletonLabel: 'ending (weak / strong)' },
         { id: 'perfekt', label: 'Perfekt', available: true, skeletonLabel: 'haben / sein' },
-        { id: 'praeteritum', label: 'Präteritum', available: false },
-        { id: 'futur1', label: 'Futur I', available: false }
+        { id: 'futur1', label: 'Futur I', available: true, skeletonLabel: 'werden' }
       ],
       skeletonLine: 'Präsens endings: [[-e  -st  -t]]  |  [[-en  -t  -en]]. Perfekt: [[haben]] or [[sein]] + Partizip II.',
-      skeleton(col, row) { return col === 'praesens' ? SKEL[row] : col === 'perfekt' ? AUXSK[row] : null; },
+      /* the line above the tables for one column, or for several (all shown) */
+      skeletonFor: cols => cols.map(c => LINES[c]).filter(Boolean).join('\n'),
+      skeleton(col, row) { return { praesens: SKEL, praeteritum: PRTSK, perfekt: AUXSK, futur1: FUTSK }[col][row]; },
       /* segments: [{ t: text, r: role }]; roles: stem, end, change, aux, ge, sep, irr */
       cell(entryId, row, col) {
         const v = DE.verb(entryId);
@@ -1696,6 +1944,16 @@ const LF = {};
           const segs = [{ t: p.stem, r: p.kind === 'change' ? 'change' : p.kind === 'irregular' && !p.end ? 'irr' : 'stem' }, { t: p.end, r: 'end' }];
           if (p.sep) segs.push({ t: ' ' }, { t: p.sep, r: 'sep' });
           return segs;
+        }
+        if (col === 'praeteritum') {
+          const p = DE.prtParts(v, row);
+          const segs = [{ t: p.stem, r: p.kind === 'change' ? 'change' : 'stem' }, { t: p.end, r: 'end' }];
+          if (p.sep) segs.push({ t: ' ' }, { t: p.sep, r: 'sep' });
+          return segs;
+        }
+        if (col === 'futur1') {
+          const w = DE.presParts(DE.verb('werden'), row);
+          return [{ t: w.stem, r: 'aux' }, { t: w.end, r: 'end' }, { t: ' ' }, { t: v.sep || '', r: 'sep' }, { t: DE.baseInf(v), r: 'stem' }];
         }
         if (col === 'perfekt') {
           const q = DE.ppParts(v);
@@ -1706,7 +1964,7 @@ const LF = {};
       legend: [
         { r: 'end', sample: 'st', label: 'Ending (color + underline)' },
         { r: 'change', sample: 'fähr', label: 'Changed stem (dotted underline)' },
-        { r: 'aux', sample: 'hat', label: 'Helper verb haben / sein (bold)' },
+        { r: 'aux', sample: 'hat', label: 'Helper verb haben / sein / werden (bold)' },
         { r: 'ge', sample: 'ge', label: 'ge- (italic)' },
         { r: 'sep', sample: 'auf', label: 'Separable prefix (boxed)' }
       ],
@@ -1722,7 +1980,7 @@ const LF = {};
     },
 
     modules: [
-      { id: 'M1', title: 'Verb grid', blurb: 'Persons × tenses: [[Präsens]] and [[Perfekt]].', levels: DE.levels, blurbs: DE.levelBlurbs },
+      { id: 'M1', title: 'Verb grid', blurb: 'Persons × tenses: [[Präsens]], [[Präteritum]], [[Perfekt]], [[Futur I]].', levels: DE.levels, blurbs: DE.levelBlurbs },
       { id: 'M2', title: 'Prefixes & word families', soon: true },
       { id: 'M3', title: 'Cases', soon: true },
       { id: 'M4', title: 'Word order', soon: true }
