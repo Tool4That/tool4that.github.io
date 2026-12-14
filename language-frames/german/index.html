@@ -3,21 +3,21 @@
 <head>
 <meta charset="utf-8">
 <!-- tool4that:head -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-RmdgJsmxupKvgfQMJG/ZV/joLT8UwyF5FfFzONzHydE='; style-src 'unsafe-inline'; img-src data:; font-src data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-S1w3odBgwAwKryKc4mNksdtJ6wrzEeJcarXilUBnwjg='; style-src 'unsafe-inline'; img-src data:; font-src data:; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <link rel="canonical" href="https://freeapp4that.store/language-frames/german/">
 <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%20100%20100%27%3E%3Ctext%20y%3D%27.9em%27%20font-size%3D%2790%27%3E%F0%9F%A7%A9%3C%2Ftext%3E%3C%2Fsvg%3E">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Tool4That">
 <meta property="og:title" content="Language Frames: German">
-<meta property="og:description" content="German verbs laid out as a frame: ich, du, er/sie/es beside wir, ihr, sie/Sie, in Präsens, Präteritum, Perfekt, and Futur I, with every ending marked and the rule behind each change explained. Seventy verbs, from regular to strong, mixed, and modal. Word families show how a prefix changes a verb: stehen, aufstehen, verstehen, and when a prefix splits off to the end of the sentence. Practice climbs Bloom&#x27;s six levels, from filling in endings to building your own sentences, and a map shows which levels are Strong and which to revisit.">
+<meta property="og:description" content="German verbs laid out as a frame: ich, du, er/sie/es beside wir, ihr, sie/Sie, in Präsens, Präteritum, Perfekt, and Futur I, with every ending marked and the rule behind each change explained. Seventy verbs, from regular to strong, mixed, and modal. Word families show how a prefix changes a verb: stehen, aufstehen, verstehen, and when a prefix splits off to the end of the sentence. Case frames show why it is der Mann but den Mann and dem Mann, with articles, adjective endings, and prepositions. Practice climbs Bloom&#x27;s six levels, from filling in endings to building your own sentences, and a map shows which levels are Strong and which to revisit.">
 <meta property="og:url" content="https://freeapp4that.store/language-frames/german/">
 <meta property="og:image" content="https://freeapp4that.store/og-image.png">
 <meta name="twitter:card" content="summary_large_image">
 <!-- /tool4that:head -->
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Language Frames — German</title>
-<meta name="description" content="Learn why German verbs change: a verb grid for Präsens, Präteritum, Perfekt and Futur I with endings marked, rules explained, and practice at six thinking levels. A1–B1, works offline.">
+<meta name="description" content="Learn why German verbs and cases change: a verb grid for Präsens, Präteritum, Perfekt and Futur I, prefix verbs, and case tables for articles, nouns, prepositions and adjective endings, with endings marked, rules explained, and practice at six thinking levels. A1–B1, works offline.">
 <style>
 /* Tokens: light on :root, dark via the system setting or the toggle. */
 :root {
@@ -347,6 +347,21 @@ td.soon { color: var(--soon); font-style: italic; background: var(--surface2); }
   .mxd th, .mxd td { border: 0; padding: 2px 0; }
 }
 .tile[aria-pressed="true"] .seg-sep, .tile[aria-pressed="true"] .seg-insep, .tile[aria-pressed="true"] .seg-ge { color: var(--accent-text); }
+
+/* Tables view (cases) */
+.tsecs { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 520px), 1fr)); gap: 12px; margin: 12px 0; }
+.tsec { min-width: 0; }
+.tsec h3 { margin-top: 0; }
+.ctab th[scope="row"] .mblurb, .ctab thead .mblurb { font-weight: 400; }
+.ctab td .form { white-space: normal; }
+.ctab .tshort { display: none; }
+@media (max-width: 480px) {
+  .ctab th, .ctab td { padding: 5px 3px; font-size: 0.92rem; }
+  .ctab th[scope="row"] { white-space: normal; }
+  .ctab .tlong { display: none; }
+  .ctab .tshort { display: inline; font-weight: 700; }
+  .tsec { padding: 12px 8px; }
+}
 </style>
 </head>
 <body>
@@ -1163,6 +1178,87 @@ const LF = {};
     host.appendChild(U.el('div', { class: 'mxlayout' }, [U.el('div', { class: 'mxwrap' }, U.el('table', { class: 'matrix' }, [
       U.el('caption', null, def.caption || def.title), U.el('thead', null, head), U.el('tbody', null, body)])), box]));
     detailPanel(box, def, st.entry, lang);
+  };
+})(LF);
+
+/* js/shell/tables.js */
+/* Tables view: a reference frame made of small tables (rows × columns, one form per
+   cell), each with an optional switch between variants of the same frame. Language-neutral:
+   the pack declares everything (pack.matrices[k] with kind: 'tables'):
+     { id, nav, title, kind: 'tables', intro: [rich], rules: [{ title, items: [rich] }], legend: [{ r, sample, label }],
+       sections: [{ id, title, intro?: rich, choiceLabel?, choices?: [{ id, label }], select?: bool, defaultChoice?,
+         caption(choice), rowHeader, rows(choice) -> [{ id, label, short?, sub }], columns(choice) -> [{ id, label, sub }],
+         cell(choice, rowId, colId) -> segs, notes?(choice) -> [rich] }] }
+   segs use the same roles as the other frames ({ t, r } or plain strings). */
+(function (LF) {
+  'use strict';
+  const U = LF.util;
+  LF.tables = {};
+
+  function section(box, pack, sec, st) {
+    const lang = pack.code;
+    U.clear(box);
+    if (st[sec.id] === undefined) st[sec.id] = sec.defaultChoice || (sec.choices ? sec.choices[0].id : null);
+    const ch = st[sec.id];
+    box.appendChild(U.el('h3', null, U.rich(sec.title, lang)));
+    if (sec.intro) box.appendChild(U.el('p', { class: 'muted' }, U.rich(sec.intro, lang)));
+    if (sec.choices) {
+      const redraw = focusSel => {
+        section(box, pack, sec, st);
+        const again = box.querySelector(focusSel);
+        if (again) again.focus();
+      };
+      if (sec.select) {
+        const sid = U.uid('tsel');
+        const sel = U.el('select', { id: sid, class: 'sel' }, sec.choices.map(c => {
+          const o = U.el('option', { value: c.id, lang }, c.label);
+          if (c.id === ch) o.selected = true;
+          return o;
+        }));
+        sel.addEventListener('change', () => { st[sec.id] = sel.value; redraw('select'); });
+        box.appendChild(U.el('div', { class: 'row' }, [U.el('label', { for: sid, class: 'lbl' }, sec.choiceLabel || 'Show:'), sel]));
+      } else {
+        const sw = U.el('div', { class: 'seg-switch', role: 'group', 'aria-label': sec.choiceLabel || sec.title });
+        sec.choices.forEach(c => {
+          const b = U.el('button', { type: 'button', class: 'btn tog', lang, 'aria-pressed': String(c.id === ch), 'data-choice': c.id }, c.label);
+          b.addEventListener('click', () => { st[sec.id] = c.id; redraw('[data-choice="' + c.id + '"]'); });
+          sw.appendChild(b);
+        });
+        box.appendChild(U.el('div', { class: 'row' }, [sec.choiceLabel ? U.el('span', { class: 'lbl' }, sec.choiceLabel) : null, sw]));
+      }
+    }
+    const cols = sec.columns(ch), rows = sec.rows(ch);
+    const head = U.el('tr', null, [U.el('th', { scope: 'col' }, sec.rowHeader || '')].concat(cols.map(c =>
+      U.el('th', { scope: 'col' }, [U.el('span', { lang }, c.label), c.sub ? U.el('span', { class: 'mblurb' }, U.rich(c.sub, lang)) : null]))));
+    // a row may carry a short label, shown instead of the long one on narrow screens
+    const body = rows.map(r => U.el('tr', null, [U.el('th', { scope: 'row' }, [U.el('span', { lang, class: r.short ? 'tlong' : null }, r.label), r.short ? U.el('span', { lang, class: 'tshort' }, r.short) : null, r.sub ? U.el('span', { class: 'mblurb', lang }, r.sub) : null])]
+      .concat(cols.map(c => U.el('td', null, LF.matrix.segs(sec.cell(ch, r.id, c.id), lang))))));
+    const table = U.el('table', { class: 'grid ctab' }, [U.el('caption', null, U.rich(sec.caption(ch), lang)), U.el('thead', null, head), U.el('tbody', null, body)]);
+    box.appendChild(U.el('div', { class: 'gridwrap', tabindex: '0', role: 'region', 'aria-label': U.plain(sec.caption(ch)) }, table));
+    const notes = sec.notes ? sec.notes(ch) : [];
+    if (notes.length) box.appendChild(U.el('ul', { class: 'mxnotes' }, notes.map(n => U.el('li', null, U.rich(n, lang)))));
+  }
+
+  LF.tables.view = function (host, pack, def, st) {
+    const lang = pack.code;
+    U.clear(host);
+    host.appendChild(U.el('h2', { tabindex: '-1' }, def.title));
+    (def.intro || []).forEach(p => host.appendChild(U.el('p', { class: 'intro' }, U.rich(p, lang))));
+    if (def.rules && def.rules.length) {
+      host.appendChild(U.el('div', { class: 'rules' }, def.rules.map(r => U.el('section', { class: 'rule card' }, [
+        U.el('h3', null, U.rich(r.title, lang)), U.el('ul', null, r.items.map(i => U.el('li', null, U.rich(i, lang))))]))));
+    }
+    if (def.legend) {
+      host.appendChild(U.el('ul', { class: 'legend', 'aria-label': 'Legend' }, def.legend.map(l =>
+        U.el('li', null, [U.el('span', { class: 'form', lang }, U.el('span', { class: 'seg seg-' + l.r }, l.sample)), ' ' + l.label]))));
+    }
+    const wrap = U.el('div', { class: 'tsecs' });
+    host.appendChild(wrap);
+    def.sections.forEach(sec => {
+      const box = U.el('section', { class: 'card tsec', 'data-section': sec.id });
+      wrap.appendChild(box);
+      section(box, pack, sec, st);
+    });
   };
 })(LF);
 
@@ -2668,6 +2764,784 @@ const LF = {};
   M._create = { C6, SUBJ, checkBuild, model, buildTiles, finiteOf, endOf };
 })(LF);
 
+/* js/lang/de/cases.js */
+/* M3 "Cases": the four cases, article frames, the 40 nouns, prepositions and adjective
+   endings. Regular noun forms are derived; every irregular one is written out.
+   Cases are always in the order nom, akk, dat, gen; genders m, f, n, pl. */
+(function (LF) {
+  'use strict';
+  const DE = LF.de;
+  const C = DE.m3 = {};
+  C.CASES = ['nom', 'akk', 'dat', 'gen'];
+  C.GENDERS = ['m', 'f', 'n', 'pl'];
+  C.CASE_NAME = { nom: 'Nominativ', akk: 'Akkusativ', dat: 'Dativ', gen: 'Genitiv' };
+  C.Q = { nom: 'wer?', akk: 'wen?', dat: 'wem?', gen: 'wessen?' };
+  C.JOB = { nom: 'the subject', akk: 'the direct object', dat: 'the receiver (indirect object)', gen: 'the owner' };
+  C.G_NAME = { m: 'masculine', f: 'feminine', n: 'neuter', pl: 'plural' };
+  C.G_ART = { m: 'der', f: 'die', n: 'das', pl: 'die' };
+  const ci = c => C.CASES.indexOf(c);
+
+  /* ---------- nouns: noun|gender|plural|Genitiv singular|English|tendency code ----------
+     Genitiv field: suffixes, first = shown form, rest = also correct ("es s" = Mannes, Manns).
+     "W en" / "W n" = weak (n-declension): -en / -n in every form but the Nominativ singular;
+     a third part is the Genitiv suffix when it differs ("W n ns" = des Namens). */
+  const RAW = [
+    'Mann|m|Männer|es s|man|nat', 'Frau|f|Frauen||woman|nat', 'Kind|n|Kinder|es s|child|er',
+    'Hund|m|Hunde|es s|dog|none', 'Katze|f|Katzen||cat|e', 'Haus|n|Häuser|es|house|er',
+    'Tisch|m|Tische|es s|table|none', 'Stuhl|m|Stühle|es s|chair|none', 'Lampe|f|Lampen||lamp|e',
+    'Buch|n|Bücher|es s|book|er', 'Wagen|m|Wagen|s|car|en', 'Stadt|f|Städte||city|uml',
+    'Garten|m|Gärten|s|garden|en', 'Freund|m|Freunde|es s|friend (male)|nat', 'Freundin|f|Freundinnen||friend (female)|in',
+    'Lehrer|m|Lehrer|s|teacher (male)|erp', 'Student|m|Studenten|W en|student (male)|ent', 'Name|m|Namen|W n ns|name|name',
+    'Herz|n|Herzen|X|heart|herz', 'Zimmer|n|Zimmer|s|room|ern', 'Tür|f|Türen||door|none',
+    'Fenster|n|Fenster|s|window|ern', 'Apfel|m|Äpfel|s|apple|el', 'Blume|f|Blumen||flower|e',
+    'Brief|m|Briefe|es s|letter|none', 'Zug|m|Züge|es s|train|none', 'Schule|f|Schulen||school|e',
+    'Mädchen|n|Mädchen|s|girl|chen', 'Auto|n|Autos|s|car|o', 'Bruder|m|Brüder|s|brother|nat',
+    'Schwester|f|Schwestern||sister|nat', 'Kollege|m|Kollegen|W n|colleague (male)|ep', 'Herr|m|Herren|W n|gentleman, Mr|herr',
+    'Junge|m|Jungen|W n|boy|ep', 'Museum|n|Museen|s|museum|um', 'Tag|m|Tage|es s|day|day',
+    'Nacht|f|Nächte||night|uml', 'Jahr|n|Jahre|es s|year|none', 'Woche|f|Wochen||week|e',
+    'Bahnhof|m|Bahnhöfe|s es|train station|comp'
+  ];
+  const TEND = {
+    nat: 'Natural gender: a man or boy is masculine, a woman or girl feminine. (Exception: [[das Mädchen]], because -chen wins.)',
+    er: 'No ending clue: learn it with its article. Many one-syllable neuter nouns take the plural -er: [[Kinder, Häuser, Bücher]].',
+    none: 'No reliable clue from the ending: learn the noun with its article.',
+    e: '-e is often feminine (a tendency, not a rule): [[die Lampe, die Blume, die Schule]]. Exceptions: [[der Name, der Junge, der Kollege]].',
+    en: 'Nouns ending in -en that are not plurals are mostly masculine: [[der Wagen, der Garten]].',
+    uml: 'No ending clue: learn it with its article. Many one-syllable feminine nouns take umlaut + -e in the plural: [[Städte, Nächte]].',
+    in: '-in marks a female person and is always feminine: [[die Freundin]]. Plural -innen: [[die Freundinnen]].',
+    erp: '-er for a person who does something is masculine: [[der Lehrer]] (for a woman, add -in).',
+    ent: '-ent for a person is masculine and weak: [[der Student → den Studenten]] (for a woman, add -in).',
+    name: 'Ends in -e but masculine: [[der Name]] is one of a few masculine -e nouns. n-declension, with Genitiv [[des Namens]].',
+    herz: 'Irregular: Dativ [[dem Herzen]], Genitiv [[des Herzens]], but Akkusativ [[das Herz]]. (In medicine you also hear [[dem Herz]].)',
+    ern: 'No ending clue (-er is not always masculine): learn [[das Zimmer]], [[das Fenster]] with the article.',
+    el: 'Nouns ending in -el are often masculine: [[der Apfel]]. A tendency, not a rule: some are feminine or neuter.',
+    chen: '-chen (and -lein) is always neuter, even for people: [[das Mädchen]].',
+    o: 'Plural with -s, so no -n in the Dativ plural: [[den Autos]].',
+    ep: 'Ends in -e but masculine: a male person ending in -e is masculine and weak (n-declension): [[den ' + 'X' + 'n]].',
+    herr: 'Weak noun with -n in the singular but -en in the plural: [[den Herrn]], [[die Herren]]. In letters: [[Sehr geehrter Herr …]], but [[an Herrn …]].',
+    um: '-um is mostly neuter (Latin loanwords): [[das Museum]], plural [[die Museen]].',
+    day: 'Days, months and seasons are masculine: [[der Tag]]. But [[die Nacht, die Woche, das Jahr]].',
+    comp: 'Compound noun: the last part (-hof) decides the gender: [[der Bahnhof]].'
+  };
+
+  C.nouns = RAW.map(line => {
+    const p = line.split('|'), id = p[0], g = p[1], plN = p[2], gen = p[3].split(' ').filter(Boolean);
+    const n = { id, g, en: p[4], weak: gen[0] === 'W', pl: plN, variants: {} };
+    if (g === 'f') n.sg = [id, id, id, id];
+    else if (gen[0] === 'X') { n.sg = [id, id, id + 'en', id + 'ens']; n.variants['sg.dat'] = [id]; }
+    else if (n.weak) { const w = id + gen[1]; n.sg = [id, w, w, gen[2] ? id + gen[2] : w]; }
+    else { n.sg = [id, id, id, id + gen[0]]; if (gen.length > 1) n.variants['sg.gen'] = gen.slice(1).map(s => id + s); }
+    // Dativ plural: + -n, except plurals that already end in -n or -s
+    n.plf = [plN, plN, /[ns]$/.test(plN) ? plN : plN + 'n', plN];
+    n.tend = TEND[p[5]].replace('X', id);
+    return n;
+  });
+  const byId = {};
+  C.nouns.forEach(n => { byId[n.id] = n; });
+  C.noun = id => byId[id];
+
+  /* the form of a noun in one case: shown form + all accepted forms */
+  C.nounForm = (n, c, pl) => (pl ? n.plf : n.sg)[ci(c)];
+  C.nounForms = (n, c, pl) => [C.nounForm(n, c, pl)].concat(n.variants[(pl ? 'pl.' : 'sg.') + c] || []);
+  C.gOf = (n, pl) => (pl ? 'pl' : n.g);
+
+  /* ---------- articles ---------- */
+  const DER = { m: ['der', 'den', 'dem', 'des'], f: ['die', 'die', 'der', 'der'], n: ['das', 'das', 'dem', 'des'], pl: ['die', 'die', 'den', 'der'] };
+  const DW = { m: ['er', 'en', 'em', 'es'], f: ['e', 'e', 'er', 'er'], n: ['es', 'es', 'em', 'es'], pl: ['e', 'e', 'en', 'er'] };
+  const EW = { m: ['', 'en', 'em', 'es'], f: ['e', 'e', 'er', 'er'], n: ['', '', 'em', 'es'], pl: ['e', 'e', 'en', 'er'] };
+  C.ARTS = ['der', 'dieser', 'ein', 'kein', 'mein'];
+  C.ART_KIND = { der: 'der', dieser: 'der', ein: 'ein', kein: 'ein', mein: 'ein' };
+  C.hasArt = (art, g) => !(art === 'ein' && g === 'pl');
+  /* [stem, ending] of an article; '' for no article */
+  C.artParts = function (art, g, c) {
+    const k = ci(c);
+    if (!art) return ['', ''];
+    if (art === 'der') return ['d', DER[g][k].slice(1)];
+    if (art === 'dieser') return ['dies', DW[g][k]];
+    if (!C.hasArt(art, g)) return null;
+    return [art, EW[g][k]];
+  };
+  C.article = (art, g, c) => { const p = C.artParts(art, g, c); return p ? p[0] + p[1] : null; };
+
+  /* ---------- adjective endings ---------- */
+  C.ADJ = {
+    weak: { m: ['e', 'en', 'en', 'en'], f: ['e', 'e', 'en', 'en'], n: ['e', 'e', 'en', 'en'], pl: ['en', 'en', 'en', 'en'] },
+    mixed: { m: ['er', 'en', 'en', 'en'], f: ['e', 'e', 'en', 'en'], n: ['es', 'es', 'en', 'en'], pl: ['en', 'en', 'en', 'en'] },
+    strong: { m: ['er', 'en', 'em', 'en'], f: ['e', 'e', 'er', 'er'], n: ['es', 'es', 'em', 'en'], pl: ['e', 'e', 'en', 'er'] }
+  };
+  C.DECL_NAME = { weak: 'weak (after der, dieser)', mixed: 'mixed (after ein, kein, mein)', strong: 'strong (no article)' };
+  C.declOf = art => (!art ? 'strong' : C.ART_KIND[art] === 'der' ? 'weak' : 'mixed');
+  C.adjEnd = (art, g, c) => C.ADJ[C.declOf(art)][g][ci(c)];
+  /* does the article itself show case and gender here? (the learner shortcut) */
+  C.artShows = (art, g, c) => !!art && C.artParts(art, g, c)[1] !== '';
+
+  /* ---------- prepositions ---------- */
+  C.PREPS = {
+    akk: ['durch', 'für', 'gegen', 'ohne', 'um', 'bis'],
+    dat: ['aus', 'bei', 'mit', 'nach', 'seit', 'von', 'zu', 'gegenüber', 'außer'],
+    wechsel: ['an', 'auf', 'hinter', 'in', 'neben', 'über', 'unter', 'vor', 'zwischen'],
+    gen: ['wegen', 'trotz', 'während', 'statt']
+  };
+  C.PREP_EN = {
+    durch: 'through', für: 'for', gegen: 'against', ohne: 'without', um: 'around', bis: 'until',
+    aus: 'out of, from', bei: 'at, near, with', mit: 'with', nach: 'after, to', seit: 'since, for', von: 'from, of', zu: 'to', gegenüber: 'opposite', außer: 'except',
+    an: 'at, on', auf: 'on', hinter: 'behind', in: 'in, into', neben: 'next to', über: 'over, above', unter: 'under', vor: 'in front of', zwischen: 'between',
+    wegen: 'because of', trotz: 'despite', während: 'during', statt: 'instead of'
+  };
+  C.prepGroup = p => ['akk', 'dat', 'wechsel', 'gen'].filter(k => C.PREPS[k].indexOf(p) >= 0)[0] || null;
+  C.CONTR = { im: ['in', 'dem'], ins: ['in', 'das'], am: ['an', 'dem'], ans: ['an', 'das'], zum: ['zu', 'dem'], zur: ['zu', 'der'], beim: ['bei', 'dem'], vom: ['von', 'dem'] };
+  C.contract = (prep, art) => Object.keys(C.CONTR).filter(k => C.CONTR[k][0] === prep && C.CONTR[k][1] === art)[0] || null;
+
+  /* ---------- noun phrases ----------
+     spec: { prep?, art: 'der'|'dieser'|'ein'|'kein'|'mein'|'', adj?, noun, c, pl? }
+     -> { text (shown, with contraction), accept: [all correct spellings], segs, parts } */
+  C.phrase = function (s) {
+    const n = C.noun(s.noun), g = C.gOf(n, s.pl);
+    const ap = C.artParts(s.art, g, s.c);
+    const art = ap[0] + ap[1];
+    const adj = s.adj ? s.adj + C.adjEnd(s.art, g, s.c) : '';
+    const nouns = C.nounForms(n, s.c, s.pl);
+    const contr = s.prep && s.art === 'der' ? C.contract(s.prep, art) : null;
+    const mk = (lead, nf) => [lead, adj, nf].filter(Boolean).join(' ');
+    const full = (s.prep ? s.prep + ' ' : '') + art;
+    const accept = [];
+    nouns.forEach(nf => { if (contr) accept.push(mk(contr, nf)); accept.push(mk(full.trim(), nf)); });
+    const base = s.pl ? n.plf[0] : n.id, nf = nouns[0];
+    const segs = [];
+    if (contr) segs.push({ t: contr, r: 'aux' }, ' ');
+    else {
+      if (s.prep) segs.push(s.prep + ' ');
+      if (art) segs.push({ t: ap[0], r: 'aux' }, { t: ap[1], r: 'end' }, ' ');
+    }
+    if (adj) segs.push(s.adj, { t: C.adjEnd(s.art, g, s.c), r: 'end' }, ' ');
+    segs.push(nf.indexOf(base) === 0 ? base : nf, { t: nf.indexOf(base) === 0 ? nf.slice(base.length) : '', r: 'end' });
+    return { text: accept[0], accept, segs, g, n, art, adj, nf, contr };
+  };
+
+  /* short "why" pieces shared by the items */
+  C.caseWhy = function (c, prep) {
+    if (prep) {
+      const grp = C.prepGroup(prep);
+      if (grp === 'wechsel') return '[[' + prep + ']] is a two-way preposition: ' + (c === 'akk' ? 'movement to a place (wohin?) → Akkusativ' : 'a location (wo?) → Dativ') + '.';
+      if (grp === 'gen') return '[[' + prep + ']] takes the Genitiv in written German (in speech often the Dativ).';
+      return '[[' + prep + ']] always takes the ' + C.CASE_NAME[c] + '.';
+    }
+    return 'It is ' + C.JOB[c] + ' (' + C.Q[c] + ') → ' + C.CASE_NAME[c] + '.';
+  };
+  C.nounWhy = function (n, c, pl) {
+    const f = C.nounForm(n, c, pl);
+    if (pl && c === 'dat') return /[ns]$/.test(n.pl) ? 'Dativ plural: the noun normally adds -n, but [[' + n.pl + ']] already ends in -' + n.pl.slice(-1) + ', so it stays [[' + f + ']].' : 'Dativ plural: the noun adds -n: [[' + f + ']].';
+    if (!pl && n.weak && c !== 'nom') return '[[' + n.id + ']] is a weak noun (n-declension): [[' + f + ']] in every case but the Nominativ singular' + (c === 'gen' && n.id === 'Name' ? ', Genitiv with -ns' : '') + '.';
+    if (!pl && c === 'gen' && n.g !== 'f') return 'Genitiv, masculine or neuter: the noun adds -s or -es: [[' + f + ']]' + (n.variants['sg.gen'] ? ' (also [[' + n.variants['sg.gen'].join(', ') + ']])' : '') + '.';
+    return '';
+  };
+  C.artWhy = function (art, g, c) {
+    const a = C.article(art, g, c), nom = C.article(art, g, 'nom');
+    if (c === 'nom') return '[[' + a + ']] is the Nominativ ' + C.G_NAME[g] + ' form.';
+    if (c === 'akk') return g === 'm' ? 'Only the masculine changes in the Akkusativ: [[' + nom + ']] → [[' + a + ']].' : 'Only the masculine changes in the Akkusativ; ' + C.G_NAME[g] + ' stays [[' + a + ']].';
+    if (c === 'dat') return 'Dativ ' + C.G_NAME[g] + ': [[' + a + ']] (' + { m: '-m for masculine and neuter', n: '-m for masculine and neuter', f: '-r for feminine', pl: '-n for the plural' }[g] + ').';
+    return 'Genitiv ' + C.G_NAME[g] + ': [[' + a + ']] (' + (g === 'm' || g === 'n' ? '-s for masculine and neuter' : '-r for feminine and plural') + ').';
+  };
+  C.adjWhy = function (art, g, c) {
+    const e = C.adjEnd(art, g, c), a = art ? C.article(art, g, c) : '';
+    if (!art && c === 'gen' && (g === 'm' || g === 'n')) return 'No article: the adjective would show the case, but in the masculine and neuter Genitiv the noun\'s -s already does, so the adjective takes -en.';
+    if (!art) return 'No article: the adjective shows the case and gender itself, with the ending of the der-word ([[' + C.article('der', g, c) + ']] → -' + e + ').';
+    if (C.artShows(art, g, c)) return '[[' + a + ']] already shows the case and gender, so the adjective takes ' + (e === 'e' ? '-e (Nominativ singular, or feminine and neuter Akkusativ)' : 'the default -en') + '.';
+    return '[[' + a + ']] has no ending here, so it does not show the case and gender: the adjective shows it with -' + e + ' (like [[' + C.article('der', g, c) + ']]).';
+  };
+})(LF);
+
+/* js/lang/de/items-m3.js */
+/* M3 "Cases": items for the six Bloom levels, same level interface and item kinds as
+   M1 and M2. Every item carries a "why"; German is wrapped in [[…]]. Nouns come only
+   from the 40-noun list in cases.js. */
+(function (LF) {
+  'use strict';
+  const DE = LF.de, U = LF.util, C = DE.m3;
+  const L = {};
+  const capS = s => s.charAt(0).toUpperCase() + s.slice(1);
+  const list = s => s.split(' ');
+  const CN = C.CASE_NAME;
+  const join = parts => parts.filter(Boolean).join(' ');
+  // a noun with its article, Nominativ: "der Mann", "die Kinder"
+  const lemma = (id, pl) => { const n = C.noun(id); return C.G_ART[C.gOf(n, pl)] + ' ' + (pl ? n.pl : n.id); };
+  const nomPhrase = (art, id, pl) => C.phrase({ art, noun: id, c: 'nom', pl }).text;
+  const GROUP = {
+    akk: 'Always Akkusativ', dat: 'Always Dativ', wechsel: 'Two-way: Akkusativ (wohin?) or Dativ (wo?)',
+    gen: 'Genitiv in written German (the Dativ is common in speech)'
+  };
+  const PREP_EX = {
+    durch: 'durch den Garten', für: 'für meinen Bruder', gegen: 'gegen die Tür', ohne: 'ohne den Hund', um: 'um den Tisch', bis: 'bis nächste Woche',
+    aus: 'aus dem Haus', bei: 'bei meiner Schwester', mit: 'mit dem Zug', nach: 'nach einer Woche', seit: 'seit einem Jahr', von: 'von meinem Freund',
+    zu: 'zum Bahnhof, zur Schule', gegenüber: 'gegenüber dem Bahnhof', außer: 'außer meinem Bruder',
+    an: 'an die Tür (wohin?) / an der Tür (wo?)', auf: 'auf den Tisch / auf dem Tisch', hinter: 'hinter das Haus / hinter dem Haus',
+    in: 'ins Zimmer / im Zimmer', neben: 'neben das Fenster / neben dem Fenster', über: 'über den Tisch / über dem Tisch',
+    unter: 'unter den Stuhl / unter dem Stuhl', vor: 'vor die Tür / vor der Tür', zwischen: 'zwischen die Bücher / zwischen den Büchern',
+    wegen: 'wegen des Kindes (in speech: wegen dem Kind)', trotz: 'trotz des Namens', während: 'während der Nacht', statt: 'statt eines Briefes'
+  };
+  C.PREP_EX = PREP_EX;
+  const PREP_ALL = ['akk', 'dat', 'wechsel', 'gen'].reduce((a, k) => a.concat(C.PREPS[k]), []);
+
+  /* ---------- 1 Remember: question words, prepositions, genders, article frames, noun forms ---------- */
+  const SAMPLE = { m: ['Tisch', 0], f: ['Lampe', 0], n: ['Buch', 0], pl: ['Buch', 1] };
+  const R_ARTS = ['der', 'dieser', 'ein', 'mein'];
+  const GEN_NOUNS = C.nouns.filter(n => n.g !== 'f' && !n.weak && n.id !== 'Herz').map(n => n.id);
+  const WEAK_NOUNS = C.nouns.filter(n => n.weak).map(n => n.id);
+  const DATPL_NOUNS = list('Kind Mann Buch Haus Freund Tag Jahr Bruder Apfel Zimmer Lehrer Auto Mädchen Garten Stadt Frau');
+  const CONTR_WHY = 'Contractions: [[im = in dem, ins = in das, am = an dem, ans = an das, zum = zu dem, zur = zu der, beim = bei dem, vom = von dem]]. They are the normal form; the full form stresses the article ("that one").';
+  L[1] = {
+    pool() {
+      const ids = C.CASES.map(c => 'M3.1:q:' + c).concat(PREP_ALL.map(p => 'M3.1:p:' + p), C.nouns.map(n => 'M3.1:g:' + n.id));
+      R_ARTS.forEach(a => C.GENDERS.forEach(g => { if (C.hasArt(a, g)) C.CASES.forEach(c => ids.push('M3.1:a:' + a + ':' + g + ':' + c)); }));
+      Object.keys(C.CONTR).forEach(k => ids.push('M3.1:k:' + k));
+      GEN_NOUNS.forEach(id => ids.push('M3.1:n:' + id + ':gen'));
+      WEAK_NOUNS.forEach(id => ids.push('M3.1:n:' + id + ':akk'));
+      DATPL_NOUNS.forEach(id => ids.push('M3.1:n:' + id + ':datpl'));
+      return ids;
+    },
+    make(ids) {
+      const id = ids[0], p = id.split(':'), t = p[1];
+      if (t === 'q') {
+        const c = p[2];
+        return { id, kind: 'mcq', prompt: 'Which question word asks for the ' + CN[c] + '?',
+          options: C.CASES.map(k => ({ text: '[[' + capS(C.Q[k]) + ']]', ok: k === c })),
+          why: 'Ask about the noun: [[Wer?]] → Nominativ (the subject), [[Wen?]] (or [[Was?]]) → Akkusativ (the direct object), [[Wem?]] → Dativ (the receiver), [[Wessen?]] → Genitiv (the owner). [[Der Lehrer gibt dem Kind den Apfel des Bruders.]]' };
+      }
+      if (t === 'p') {
+        const pr = p[2], grp = C.prepGroup(pr);
+        return { id, kind: 'mcq', prompt: 'Which case does [[' + pr + ']] ("' + C.PREP_EN[pr] + '") take?',
+          options: ['akk', 'dat', 'wechsel', 'gen'].map(k => ({ text: GROUP[k], ok: k === grp })),
+          why: { akk: 'Akkusativ prepositions: [[durch, für, gegen, ohne, um, bis]].', dat: 'Dativ prepositions: [[aus, bei, mit, nach, seit, von, zu, gegenüber, außer]].', wechsel: 'Two-way prepositions: [[an, auf, hinter, in, neben, über, unter, vor, zwischen]]: Akkusativ for movement to a place (wohin?), Dativ for a location (wo?).', gen: 'Genitiv prepositions: [[wegen, trotz, während, statt]]. Written German uses the Genitiv; in speech the Dativ is common and not a mistake to worry about.' }[grp] + ' Example: [[' + PREP_EX[pr] + ']].' };
+      }
+      if (t === 'g') {
+        const n = C.noun(p[2]);
+        return { id, kind: 'mcq', prompt: 'Which article goes with [[' + n.id + ']] "' + n.en + '"?',
+          options: ['m', 'f', 'n'].map(g => ({ text: '[[' + C.G_ART[g] + ' ' + n.id + ']] (' + C.G_NAME[g] + ')', ok: g === n.g })),
+          why: '[[' + C.G_ART[n.g] + ' ' + n.id + ']], plural [[die ' + n.pl + ']]. ' + n.tend };
+      }
+      if (t === 'a') {
+        const art = p[2], g = p[3], c = p[4], s = SAMPLE[g];
+        const ph = C.phrase({ art, noun: s[0], c, pl: s[1] });
+        return { id, kind: 'type', prompt: 'Article frame: [[' + C.article(art, g, 'nom') + ']] (' + C.G_NAME[g] + '), ' + CN[c] + ' (' + C.Q[c] + '). Type the article.',
+          fields: [{ label: 'Article, ' + CN[c], after: ph.nf, accept: [ph.art], size: 8 }], answer: ph.text,
+          why: join([C.artWhy(art, g, c), C.nounWhy(C.noun(s[0]), c, s[1])]) };
+      }
+      if (t === 'k') {
+        const k = p[2], pa = C.CONTR[k];
+        return { id, kind: 'type', prompt: 'Contraction: [[' + pa[0] + ' + ' + pa[1] + ']] becomes one word. Type it.',
+          fields: [{ label: '[[' + pa[0] + ' + ' + pa[1] + ']] =', accept: [k], size: 8 }], answer: k, why: CONTR_WHY };
+      }
+      const n = C.noun(p[2]), f = p[3];
+      if (f === 'gen') {
+        return { id, kind: 'type', prompt: 'Genitiv singular of [[' + lemma(n.id) + ']]: type the noun.',
+          fields: [{ label: 'Genitiv singular', before: 'des', accept: C.nounForms(n, 'gen'), size: 14 }], answer: 'des ' + C.nounForm(n, 'gen'),
+          why: C.nounWhy(n, 'gen') + ' ' + (n.variants['sg.gen'] ? 'One-syllable nouns usually take -es; -s is also correct.' : /(s|ß|x|z|sch)$/.test(n.id) ? 'After -s, -ß, -x, -z and -sch only -es is possible.' : 'Nouns with an unstressed last syllable take -s.') };
+      }
+      if (f === 'akk') {
+        return { id, kind: 'type', prompt: 'Weak noun (n-declension): type the Akkusativ singular of [[' + lemma(n.id) + ']], as dictionaries give it.',
+          fields: [{ label: 'Akkusativ singular', before: 'den', accept: C.nounForms(n, 'akk'), size: 14 }], answer: 'den ' + C.nounForm(n, 'akk'),
+          why: C.nounWhy(n, 'akk') + ' Full set: [[den ' + n.sg[1] + ', dem ' + n.sg[2] + ', des ' + n.sg[3] + ']]. (In casual speech the ending is sometimes dropped; written German keeps it.)' };
+      }
+      return { id, kind: 'type', prompt: 'Dativ plural of [[' + lemma(n.id) + ']] (plural [[die ' + n.pl + ']]): type the noun.',
+        fields: [{ label: 'Dativ plural', before: 'mit den', accept: [n.plf[2]], size: 14 }], answer: 'mit den ' + n.plf[2],
+        why: C.nounWhy(n, 'dat', true) };
+    }
+  };
+
+  /* ---------- 2 Understand: why does it work this way? ---------- */
+  const U2 = [
+    ['In [[Ich sehe den Mann]], why [[den]] and not [[der]]?',
+      ['[[der Mann]] is the direct object (wen sehe ich?), so it is in the Akkusativ, and masculine [[der]] becomes [[den]].', 'After [[ich]] every article changes.', '[[den]] is the plural of [[der]].'],
+      'Nominativ = subject: [[Der Mann sieht mich.]] Akkusativ = direct object: [[Ich sehe den Mann.]] Only the masculine changes in the Akkusativ: [[die Frau, das Kind]] stay the same.'],
+    ['In [[Ich gebe dem Mann das Buch]], why [[dem Mann]]?',
+      ['The man receives the book (wem gebe ich das Buch?): the receiver is in the Dativ, and masculine Dativ is [[dem]].', 'When a sentence has two objects, the first is always [[dem]].', '[[dem]] is a short form of [[den]].'],
+      'Giving, showing, writing to someone: the person who receives is in the Dativ ([[dem Mann, der Frau, dem Kind, den Kindern]]), the thing given in the Akkusativ ([[das Buch]]).'],
+    ['Why does [[die Frau]] not change in [[Ich sehe die Frau]]?',
+      ['In the Akkusativ only the masculine changes; feminine, neuter and plural look like the Nominativ.', 'Women are never direct objects.', 'Feminine nouns have no cases.'],
+      '[[der → den, ein → einen]]; but [[die → die, das → das, eine → eine]], and neuter [[ein → ein]].'],
+    ['In [[Den Mann sieht der Hund]], who sees whom?',
+      ['The dog sees the man: [[der Hund]] is Nominativ (the subject), [[den Mann]] Akkusativ (the object), whatever the order.', 'The man sees the dog, because he comes first.', 'You cannot tell.'],
+      'German can put the object first for emphasis; the case endings keep the roles clear. English needs word order, German has cases. [[Der Hund sieht den Mann]] means the same.'],
+    ['Why [[mit den Kindern]], with an extra -n?',
+      ['[[mit]] takes the Dativ, and in the Dativ plural the noun itself adds -n: [[die Kinder → den Kindern]].', 'The -n marks a weak noun.', 'Plural nouns always end in -n.'],
+      'Dativ plural = [[den]] + noun + -n: [[den Männern, den Büchern, den Tagen]]. No extra -n when the plural already ends in -n or -s: [[den Frauen, den Autos]].'],
+    ['Why is it [[mit den Autos]], without -n?',
+      ['Plurals that end in -s take no -n in the Dativ plural.', '[[Auto]] is feminine.', '[[mit]] takes the Akkusativ.'],
+      'Plurals in -s ([[Autos]]) and -n ([[Frauen, Lampen]]) stay as they are: [[mit den Autos, mit den Frauen]].'],
+    ['Why do dictionaries give [[den Studenten]], not [[den Student]]?',
+      ['[[Student]] is a weak masculine noun (n-declension): it ends in -en in every form except the Nominativ singular.', 'Every masculine noun adds -en in the Akkusativ.', 'It is a plural.'],
+      'Weak nouns: [[der Student → den, dem, des Studenten]]; also [[der Kollege, der Junge, der Herr → den Herrn]]. Mostly male persons and animals ending in -e, and words in -ent or -ist. In casual speech the ending is often dropped; written German keeps it.'],
+    ['Why [[Ich gehe in die Schule]] but [[Ich bin in der Schule]]?',
+      ['[[in]] is a two-way preposition: movement to a place (wohin?) takes the Akkusativ, a location (wo?) the Dativ.', '[[gehen]] always takes [[die]], [[sein]] always [[der]].', '[[Schule]] changes gender.'],
+      'Two-way prepositions ([[an, auf, hinter, in, neben, über, unter, vor, zwischen]]): [[Ich lege das Buch auf den Tisch]] (wohin?) / [[Das Buch liegt auf dem Tisch]] (wo?).'],
+    ['In [[das Auto des Mannes]], what does [[des Mannes]] show?',
+      ['The owner: the Genitiv (wessen Auto?), with [[des]] and -es on the noun.', 'That the man is the subject.', 'That there are several men.'],
+      'Genitiv = owner, mostly in writing: [[das Auto des Mannes, die Tür des Hauses]]. In speech people often say [[das Auto von dem Mann]] (von + Dativ). Feminine: [[das Auto der Frau]], with no noun ending.'],
+    ['Why [[für den Freund]] but [[mit dem Freund]]?',
+      ['Each preposition fixes the case: [[für]] always takes the Akkusativ, [[mit]] always the Dativ.', '[[für]] is for people, [[mit]] for things.', 'Both are Akkusativ.'],
+      'Akkusativ: [[durch, für, gegen, ohne, um, bis]]. Dativ: [[aus, bei, mit, nach, seit, von, zu, gegenüber, außer]]. Learn them as two lists.'],
+    ['Why [[ein alter Wagen]] but [[der alte Wagen]]?',
+      ['[[der]] already shows masculine Nominativ, so the adjective only needs -e; [[ein]] shows nothing, so the adjective shows it with -er.', 'Adjectives after [[ein]] are always stronger.', '[[alter]] means "older".'],
+      'The shortcut: if the article shows the case and gender, the adjective takes -e or -en; if not, the adjective shows it: [[ein alter Wagen, ein neues Auto]].'],
+    ['Why [[ein neues Buch]] but [[das neue Buch]]?',
+      ['[[ein]] has no ending for the neuter, so the adjective shows it with -es (like [[das]]); after [[das]], -e is enough.', 'Neuter adjectives always end in -es.', 'Both forms are spoken German only.'],
+      'Same shortcut: the case-and-gender signal appears once, on the article or on the adjective: [[das neue Buch]], [[ein neues Buch]], [[neues]] … with no article.'],
+    ['In [[mit dem alten Mann]], why -en on the adjective?',
+      ['After an article that shows the case, the ending is -en almost everywhere; -e only in the Nominativ singular and the feminine and neuter Akkusativ.', '-en always marks the plural.', '[[alt]] is irregular.'],
+      '-en is the default: in the weak and mixed tables every Dativ, every Genitiv, every plural and the masculine Akkusativ end in -en. Learn the few -e places, not the many -en ones.'],
+    ['Why [[im Garten]]?',
+      ['[[im]] is the usual contraction of [[in dem]]: a location (wo?) → Dativ.', '[[im]] is short for [[in den]].', '[[Garten]] is feminine.'],
+      CONTR_WHY],
+    ['Why [[das Mädchen]], neuter, although a girl is female?',
+      ['Nouns ending in -chen are always neuter, whatever they mean.', 'Young people are neuter.', 'It is an old spelling mistake.'],
+      '-chen and -lein are always neuter: [[das Mädchen]]. Grammatical gender belongs to the word, not to the person.'],
+    ['Why [[der Junge]], masculine, although it ends in -e?',
+      ['Gender tendencies are not rules: -e is often feminine, but a male person ending in -e is masculine.', '-e is always masculine.', '[[Junge]] is neuter.'],
+      '[[die Lampe, die Blume, die Schule]], but [[der Junge, der Kollege, der Name]]. These masculine -e nouns are weak: [[den Jungen, dem Kollegen, des Namens]].'],
+    ['You read [[wegen des Kindes]] and hear [[wegen dem Kind]]. Which is right?',
+      ['Both are used: the Genitiv is standard in writing, the Dativ is common in speech.', 'Only [[wegen dem Kind]].', 'Neither: [[wegen]] takes the Akkusativ.'],
+      '[[wegen, trotz, während, statt]] take the Genitiv in written German. In speech the Dativ is very common; use the Genitiv in formal writing.'],
+    ['Why [[seit einem Jahr]], with [[einem]]?',
+      ['[[seit]] always takes the Dativ, and neuter [[ein]] becomes [[einem]].', '[[seit]] takes the Akkusativ.', 'All time words are Dativ.'],
+      '[[seit einem Jahr, seit einer Woche]]. A time phrase without a preposition is usually Akkusativ: [[jeden Tag, nächste Woche]].'],
+    ['Which question finds the Dativ in [[Ich zeige dem Kind den Bahnhof]]?',
+      ['[[Wem zeige ich den Bahnhof?]] – [[dem Kind]].', '[[Wen zeige ich?]] – [[dem Kind]].', '[[Wessen Bahnhof?]] – [[dem Kind]].'],
+      'wer? → Nominativ, wen? or was? → Akkusativ, wem? → Dativ, wessen? → Genitiv. [[Was zeige ich dem Kind?]] – [[den Bahnhof]] (Akkusativ).']
+  ];
+  L[2] = {
+    pool: () => U2.map((_, k) => 'M3.2:u' + k),
+    make(ids) {
+      const id = ids[0], d = U2[+id.split(':u')[1]];
+      return { id, kind: 'mcq', prompt: d[0], options: U.shuffle(d[1].map((t, k) => ({ text: t, ok: k === 0 }))), why: d[2] };
+    }
+  };
+
+  /* ---------- 3 Apply: write the form in a sentence ----------
+     np: article + noun; pp: preposition + article + noun (contractions); adj: the adjective ending.
+     Nouns marked ".pl" are plural. Weak nouns appear only in the Genitiv here, where speech and
+     writing agree ([[des Studenten]]); see the brief on colloquial forms. */
+  const NP = {
+    sehen: { c: 'akk', b: 'Ich sehe', a: '.', nouns: 'Mann Frau Kind Hund Katze Haus Zug Bahnhof Garten Lehrer Mädchen Schule', arts: 'der ein kein' },
+    kaufen: { c: 'akk', b: 'Wir kaufen', a: '.', nouns: 'Tisch Stuhl Lampe Buch Wagen Auto Apfel Blume Blume.pl Buch.pl', arts: 'der ein dieser' },
+    wo: { c: 'nom', b: 'Wo ist', a: '?', nouns: 'Hund Katze Buch Lampe Wagen', arts: 'mein dieser' },
+    geben: { c: 'dat', b: 'Ich gebe', a: 'das Buch.', nouns: 'Mann Frau Kind Freund Freundin Lehrer Bruder Schwester Mädchen Kind.pl', arts: 'der mein' },
+    mit: { c: 'dat', prep: 'mit', b: 'Wir fahren mit', a: '.', nouns: 'Zug Auto Wagen', arts: 'der mein' },
+    spielen: { c: 'dat', prep: 'mit', b: 'Er spielt mit', a: '.', nouns: 'Kind Hund Katze Kind.pl Hund.pl Freund.pl Freundin.pl', arts: 'der mein' },
+    bei: { c: 'dat', prep: 'bei', b: 'Ich wohne bei', a: '.', nouns: 'Freund Freundin Bruder Schwester', arts: 'mein' },
+    seit: { c: 'dat', prep: 'seit', b: 'Ich wohne seit', a: 'hier.', nouns: 'Jahr Woche', arts: 'ein' },
+    auto: { c: 'gen', b: 'Das ist das Auto', a: '.', nouns: 'Mann Frau Lehrer Bruder Schwester Freund Freundin Student Kollege', arts: 'der mein' },
+    fuer: { c: 'akk', prep: 'für', b: 'Der Brief ist für', a: '.', nouns: 'Mann Frau Freund Freundin Lehrer Bruder Schwester Kind', arts: 'der mein' },
+    durch: { c: 'akk', prep: 'durch', b: 'Wir gehen durch', a: '.', nouns: 'Garten Stadt Tür Bahnhof', arts: 'der' },
+    ohne: { c: 'akk', prep: 'ohne', b: 'Ich fahre ohne', a: '.', nouns: 'Freund Freundin Bruder Schwester Hund', arts: 'mein' }
+  };
+  const PP = {
+    inA: { prep: 'in', c: 'akk', b: 'Wir gehen', a: '.', nouns: 'Garten Stadt Museum Schule Zimmer Haus' },
+    inD: { prep: 'in', c: 'dat', b: 'Wir sind', a: '.', nouns: 'Garten Stadt Museum Schule Zimmer Haus' },
+    aufA: { prep: 'auf', c: 'akk', b: 'Ich lege den Brief', a: '.', nouns: 'Tisch Stuhl' },
+    aufD: { prep: 'auf', c: 'dat', b: 'Der Brief liegt', a: '.', nouns: 'Tisch Stuhl Buch' },
+    nebenD: { prep: 'neben', c: 'dat', b: 'Die Katze schläft', a: '.', nouns: 'Tür Fenster Stuhl' },
+    anA: { prep: 'an', c: 'akk', b: 'Ich hänge den Brief', a: '.', nouns: 'Tür Fenster' },
+    anD: { prep: 'an', c: 'dat', b: 'Er wartet', a: '.', nouns: 'Bahnhof Tür Fenster' },
+    zu: { prep: 'zu', c: 'dat', b: 'Ich gehe', a: '.', nouns: 'Bahnhof Schule Lehrer' },
+    von: { prep: 'von', c: 'dat', b: 'Ich komme', a: '.', nouns: 'Bahnhof Schule' },
+    bei: { prep: 'bei', c: 'dat', b: 'Ich bin', a: '.', nouns: 'Lehrer' },
+    waehrend: { prep: 'während', c: 'gen', b: 'Die Katze schläft', a: '.', nouns: 'Nacht Woche' }
+  };
+  /* adjective endings: per case a sentence frame and one noun + adjective per gender */
+  const ADJ3 = {
+    nom: { b: '', nouns: { m: 'Hund klein', f: 'Katze klein', n: 'Kind klein', pl: 'Freund alt' } },
+    akk: { b: 'Ich kaufe', nouns: { m: 'Tisch neu', f: 'Lampe neu', n: 'Auto neu', pl: 'Blume rot' } },
+    dat: { b: 'Ich stehe neben', prep: 'neben', nouns: { m: 'Mann alt', f: 'Frau alt', n: 'Haus alt', pl: 'Stuhl neu' } },
+    gen: { b: 'Das ist das Haus', nouns: { m: 'Lehrer neu', f: 'Freundin gut', n: 'Mädchen klein', pl: 'Kind klein' } }
+  };
+  const ADJ_ARTS = g => (g === 'pl' ? ['der', 'mein', ''] : ['der', 'ein']);
+  const nounSpec = s => ({ noun: s.replace('.pl', ''), pl: /\.pl$/.test(s) ? 1 : 0 });
+  L[3] = {
+    pool() {
+      const ids = [];
+      Object.keys(NP).forEach(k => list(NP[k].arts).forEach(a => list(NP[k].nouns).forEach(s => {
+        const ns = nounSpec(s);
+        if (C.hasArt(a, ns.pl ? 'pl' : 'x')) ids.push('M3.3:np:' + k + ':' + a + ':' + s);
+      })));
+      Object.keys(PP).forEach(k => list(PP[k].nouns).forEach(s => ids.push('M3.3:pp:' + k + ':' + s)));
+      C.CASES.forEach(c => C.GENDERS.forEach(g => ADJ_ARTS(g).forEach(a => ids.push('M3.3:adj:' + c + ':' + g + ':' + (a || '0')))));
+      return ids;
+    },
+    make(ids) {
+      const id = ids[0], p = id.split(':'), t = p[1];
+      if (t === 'np') {
+        const T = NP[p[2]], art = p[3], ns = nounSpec(p[4]), n = C.noun(ns.noun), g = C.gOf(n, ns.pl);
+        const ph = C.phrase({ art, noun: ns.noun, c: T.c, pl: ns.pl });
+        const start = nomPhrase(art, ns.noun, ns.pl);
+        return { id, kind: 'type', prompt: 'Put [[' + start + ']] into the sentence, in the right case.',
+          fields: [{ label: '[[' + start + ']] in the ' + (T.c === 'nom' ? 'right case' : 'right case (' + C.Q[T.c] + ')'), before: T.b, after: T.a, accept: ph.accept, size: 18 }],
+          answer: join([T.b, ph.text]) + (T.a === '.' || T.a === '?' ? T.a : ' ' + T.a),
+          why: join([C.caseWhy(T.c, T.prep), C.artWhy(art, g, T.c), C.nounWhy(n, T.c, ns.pl)]) };
+      }
+      if (t === 'pp') {
+        const T = PP[p[2]], n = C.noun(p[3]), g = n.g;
+        const ph = C.phrase({ prep: T.prep, art: 'der', noun: n.id, c: T.c });
+        const q = T.c === 'gen' ? '' : C.prepGroup(T.prep) === 'wechsel' ? (T.c === 'akk' ? 'Where to (wohin?)' : 'Where (wo?)') + ': ' : '';
+        return { id, kind: 'type', prompt: (q ? q + 'complete' : 'Complete') + ' the sentence with [[' + T.prep + ']] + [[' + lemma(n.id) + ']]. Contract the preposition and article where German usually does.',
+          fields: [{ label: '[[' + T.prep + ']] + [[' + lemma(n.id) + ']]', before: T.b, after: T.a, accept: ph.accept, size: 18 }],
+          answer: T.b + ' ' + ph.text + T.a,
+          why: join([C.caseWhy(T.c, T.prep), C.artWhy('der', g, T.c), ph.contr ? '[[' + T.prep + ' ' + ph.art + ']] → [[' + ph.contr + ']], the usual form ([[' + T.prep + ' ' + ph.art + ']] only stresses "that one").' : '',
+            T.c === 'gen' ? 'With a feminine noun the Genitiv and Dativ forms are the same ([[der ' + n.id + ']]).' : '']) };
+      }
+      const c = p[2], g = p[3], art = p[4] === '0' ? '' : p[4], T = ADJ3[c], na = T.nouns[g].split(' '), pl = g === 'pl';
+      const n = C.noun(na[0]), adj = na[1], a = art ? C.article(art, g, c) : '', e = C.adjEnd(art, g, c), nf = C.nounForm(n, c, pl);
+      let before = join([T.b, a, adj]);
+      if (c === 'nom') before = capS(before);
+      const after = nf + (c === 'nom' ? (pl ? ' sind hier.' : ' ist hier.') : '.');
+      return { id, kind: 'type', prompt: 'Add the adjective ending. (' + capS(C.DECL_NAME[C.declOf(art)]) + ' table, ' + C.G_NAME[g] + ', ' + CN[c] + '.)',
+        fields: [{ label: 'Ending of [[' + adj + ']]', before, after, accept: [e, '-' + e], size: 5 }], answer: before + e + ' ' + after,
+        why: C.adjWhy(art, g, c) + (c === 'dat' ? ' ' + C.caseWhy('dat', 'neben') : '') + (pl && c === 'dat' ? ' The noun adds -n: [[' + nf + ']].' : '') };
+    }
+  };
+
+  /* ---------- 4 Analyze: sort by case, by preposition group, wo/wohin, who shows the case ---------- */
+  const CASE_SENT = [
+    '{n:Der Lehrer} gibt {d:dem Kind} {a:einen Apfel}.',
+    '{n:Meine Schwester} schreibt {d:ihrem Freund} {a:einen Brief}.',
+    '{a:Den Hund} sieht {n:die Katze} nicht.',
+    'Das ist das Haus {g:meines Bruders}.',
+    '{n:Der Junge} spielt mit {d:dem Hund}.',
+    'Wir fahren mit {d:dem Zug} in {a:die Stadt}.',
+    '{n:Die Kinder} sind in {d:der Schule}.',
+    '{n:Der Student} fragt {a:den Lehrer}.',
+    '{n:Die Tür} {g:des Zimmers} ist offen.',
+    '{n:Mein Bruder} wohnt seit {d:einem Jahr} in {d:der Stadt}.',
+    'Ich stelle {a:die Lampe} neben {a:das Fenster}.',
+    '{n:Die Lampe} steht neben {d:dem Fenster}.',
+    'Wir gehen durch {a:den Garten}.',
+    '{n:Das Auto} {g:meiner Schwester} ist neu.',
+    '{n:Der Mann} zeigt {d:den Kindern} {a:den Bahnhof}.',
+    'Ohne {a:meinen Wagen} komme ich nicht zum Bahnhof.',
+    'Ich kenne {a:den Namen} {g:des Studenten}.',
+    '{d:Dem Mädchen} gebe ich {a:die Blume}.'
+  ];
+  const CODE = { n: 'nom', a: 'akk', d: 'dat', g: 'gen' };
+  const sentences = CASE_SENT.map(s => {
+    const plain = s.replace(/\{[nadg]:([^}]+)\}/g, '$1'), phrases = [];
+    s.replace(/\{([nadg]):([^}]+)\}/g, (m, code, text, off) => {
+      const before = s.slice(0, off).replace(/\{[nadg]:([^}]+)\}/g, '$1').trim().split(' ').pop().toLowerCase();
+      phrases.push({ text, c: CODE[code], prep: C.prepGroup(before) ? before : null });
+    });
+    return { plain, phrases };
+  });
+  const WW = [
+    ['Ich lege das Buch auf ___ Tisch.', 'den', 'akk', 'legen', 'to lay, put flat'], ['Das Buch liegt auf ___ Tisch.', 'dem', 'dat', 'liegen', 'to lie'],
+    ['Ich stelle die Lampe neben ___ Fenster.', 'das', 'akk', 'stellen', 'to stand, put upright'], ['Die Lampe steht neben ___ Fenster.', 'dem', 'dat', 'stehen', 'to stand'],
+    ['Ich hänge den Brief an ___ Tür.', 'die', 'akk', 'hängen', 'to hang (something)'], ['Der Brief hängt an ___ Tür.', 'der', 'dat', 'hängen', 'to be hanging'],
+    ['Sie setzt das Kind auf ___ Stuhl.', 'den', 'akk', 'setzen', 'to sit (someone) down'], ['Das Kind sitzt auf ___ Stuhl.', 'dem', 'dat', 'sitzen', 'to sit'],
+    ['Er stellt das Auto hinter ___ Haus.', 'das', 'akk', 'stellen', 'to put, park'], ['Das Auto steht hinter ___ Haus.', 'dem', 'dat', 'stehen', 'to stand'],
+    ['Ich hänge die Lampe über ___ Tisch.', 'den', 'akk', 'hängen', 'to hang (something)'], ['Die Lampe hängt über ___ Tisch.', 'dem', 'dat', 'hängen', 'to be hanging'],
+    ['Der Hund legt sich unter ___ Tisch.', 'den', 'akk', 'sich legen', 'to lie down'], ['Der Hund liegt unter ___ Tisch.', 'dem', 'dat', 'liegen', 'to lie'],
+    ['Ich stelle den Stuhl vor ___ Tür.', 'die', 'akk', 'stellen', 'to put upright'], ['Der Stuhl steht vor ___ Tür.', 'der', 'dat', 'stehen', 'to stand'],
+    ['Sie setzt sich zwischen ___ Kinder.', 'die', 'akk', 'sich setzen', 'to sit down'], ['Sie sitzt zwischen ___ Kindern.', 'den', 'dat', 'sitzen', 'to sit'],
+    ['Ich lege den Brief in ___ Buch.', 'das', 'akk', 'legen', 'to lay, put'], ['Der Brief liegt in ___ Buch.', 'dem', 'dat', 'liegen', 'to lie']
+  ];
+  // art|adj|noun|case|plural|prep
+  const ADJ_SORT = ['der|alt|Mann|nom', 'ein|alt|Mann|nom', 'der|neu|Buch|nom', 'ein|neu|Buch|akk', 'der|klein|Katze|nom', 'ein|klein|Katze|akk',
+    'ein|alt|Mann|akk', 'der|klein|Kind|dat', '|klein|Kind|nom|1', '|rot|Blume|akk|1', 'mein|alt|Freund|nom|1', 'kein|neu|Buch|akk|1',
+    'mein|alt|Lehrer|nom', 'kein|neu|Auto|nom', 'der|alt|Mann|gen', 'dieser|klein|Hund|akk', 'ein|groß|Garten|dat|0|mit', '|groß|Garten|dat|0|mit',
+    'mein|klein|Schwester|nom', '|neu|Auto|dat|0|mit'].map(s => {
+    const q = s.split('|'), spec = { art: q[0], adj: q[1], noun: q[2], c: q[3], pl: q[4] === '1' ? 1 : 0, prep: q[5] || null };
+    const g = C.gOf(C.noun(spec.noun), spec.pl);
+    return { spec, g, text: C.phrase(spec).text, bin: C.artShows(spec.art, g, spec.c) ? 'art' : 'adj' };
+  });
+  const roundOf = id => id.split(':')[1];
+  const BIN_OF = {
+    c: id => { const p = id.split(':'); return sentences[+p[2]].phrases[+p[3]].c; },
+    p: id => C.prepGroup(id.split(':')[2]),
+    w: id => WW[+id.split(':')[2]][2],
+    a: id => ADJ_SORT[+id.split(':')[2]].bin
+  };
+  const MAX_PER_BIN = { c: 2, p: 2, w: 3, a: 3 };
+  L[4] = {
+    batch: 6,
+    pool() {
+      const ids = [];
+      sentences.forEach((s, i) => s.phrases.forEach((_, k) => ids.push('M3.4:c:' + i + ':' + k)));
+      PREP_ALL.forEach(p => ids.push('M3.4:p:' + p));
+      WW.forEach((_, k) => ids.push('M3.4:w:' + k));
+      ADJ_SORT.forEach((_, k) => ids.push('M3.4:a:' + k));
+      return ids;
+    },
+    // one round type at a time; a few cards per bin; no sentence twice in a case round
+    pick(ordered) {
+      const r = ordered[0] ? roundOf(ordered[0]) : 'c';
+      const same = ordered.filter(id => roundOf(id) === r);
+      const sent = id => (r === 'c' ? id.split(':')[2] : id);
+      const out = [], count = {}, used = {};
+      same.forEach(id => { const b = BIN_OF[r](id); if (out.length < 6 && (count[b] || 0) < MAX_PER_BIN[r] && !used[sent(id)]) { out.push(id); count[b] = (count[b] || 0) + 1; used[sent(id)] = 1; } });
+      same.forEach(id => { if (out.length < 6 && out.indexOf(id) < 0 && !used[sent(id)]) { out.push(id); used[sent(id)] = 1; } });
+      same.forEach(id => { if (out.length < 6 && out.indexOf(id) < 0) out.push(id); });
+      return out;
+    },
+    make(ids) {
+      const r = roundOf(ids[0]);
+      if (r === 'c') {
+        return { id: 'M3.4:cround', kind: 'sort', cardNoun: 'phrase', binNoun: 'case',
+          prompt: 'Which case is each phrase in? Read the whole sentence: ask wer?, wen?, wem? or wessen?, and look for a preposition.',
+          bins: C.CASES.map(c => ({ id: c, label: CN[c], hint: capS(C.Q[c]) + ' ' + C.JOB[c] + '.' })),
+          cards: ids.map(id => {
+            const p = id.split(':'), s = sentences[+p[2]], ph = s.phrases[+p[3]];
+            return { id, label: ph.text, detail: 'in [[' + s.plain + ']]', bin: ph.c, why: '[[' + ph.text + ']] in [[' + s.plain + ']]: ' + C.caseWhy(ph.c, ph.prep) };
+          }),
+          why: 'The job in the sentence decides the case: subject → Nominativ, direct object → Akkusativ, receiver → Dativ, owner → Genitiv. After a preposition, the preposition decides.' };
+      }
+      if (r === 'p') {
+        return { id: 'M3.4:pround', kind: 'sort', cardNoun: 'preposition', binNoun: 'group',
+          prompt: 'Sort the prepositions by the case they take.',
+          bins: [{ id: 'akk', label: 'Akkusativ', hint: 'always' }, { id: 'dat', label: 'Dativ', hint: 'always' },
+            { id: 'wechsel', label: 'Two-way', hint: 'wohin? → Akkusativ, wo? → Dativ' }, { id: 'gen', label: 'Genitiv', hint: 'in writing; the Dativ is common in speech' }],
+          cards: ids.map(id => { const pr = id.split(':')[2]; return { id, label: pr, detail: '"' + C.PREP_EN[pr] + '"', bin: C.prepGroup(pr), why: '[[' + pr + ']]: ' + GROUP[C.prepGroup(pr)] + ', e.g. [[' + PREP_EX[pr] + ']].' }; }),
+          why: 'Akkusativ: [[durch, für, gegen, ohne, um, bis]]. Dativ: [[aus, bei, mit, nach, seit, von, zu, gegenüber, außer]]. Two-way: [[an, auf, hinter, in, neben, über, unter, vor, zwischen]]. Genitiv: [[wegen, trotz, während, statt]].' };
+      }
+      if (r === 'w') {
+        return { id: 'M3.4:wround', kind: 'sort', cardNoun: 'sentence', binNoun: 'group',
+          prompt: 'Two-way prepositions: does the gap need the Akkusativ (movement to a place) or the Dativ (a location)? Look at the verb.',
+          bins: [{ id: 'akk', label: 'wohin? → Akkusativ', hint: 'movement to a place: [[legen, stellen, setzen, hängen]] (something)' },
+            { id: 'dat', label: 'wo? → Dativ', hint: 'a location: [[liegen, stehen, sitzen, hängen]] (be hanging)' }],
+          cards: ids.map(id => { const w = WW[+id.split(':')[2]]; return { id, label: w[0], detail: '[[' + w[3] + ']] "' + w[4] + '"', bin: w[2], why: '[[' + w[0].replace('___', w[1]) + ']] [[' + w[3] + ']] = ' + (w[2] === 'akk' ? 'movement to a place (wohin?) → Akkusativ' : 'a location (wo?) → Dativ') + '.' }; }),
+          why: 'The verb pairs help: [[legen / liegen, stellen / stehen, setzen / sitzen, hängen / hängen]]. The first of each pair moves something to a place (Akkusativ); the second says where it is (Dativ).' };
+      }
+      return { id: 'M3.4:around', kind: 'sort', cardNoun: 'phrase', binNoun: 'group',
+        prompt: 'Who shows the case and gender: the article, or the adjective? Sort each phrase.',
+        bins: [{ id: 'art', label: 'The article shows it', hint: 'so the adjective takes only -e or -en' },
+          { id: 'adj', label: 'The adjective shows it', hint: 'no article, or one with no ending: -er, -es, -em, -e …' }],
+        cards: ids.map(id => { const a = ADJ_SORT[+id.split(':')[2]]; return { id, label: a.text, detail: C.G_NAME[a.g] + ', ' + CN[a.spec.c], bin: a.bin, why: '[[' + a.text + ']]: ' + C.adjWhy(a.spec.art, a.g, a.spec.c) }; }),
+        why: 'The signal for case and gender appears once: on the article ([[der alte Mann, einen alten Mann]]) or, if the article has no ending or there is none, on the adjective ([[ein alter Mann, kleine Kinder]]).' };
+    }
+  };
+  C._sentences = sentences;
+  C._WW = WW;
+  C._ADJ_SORT = ADJ_SORT;
+
+  /* ---------- 5 Evaluate: which sentence, and why? ---------- */
+  const E5 = [
+    [['Ich sehe den Mann.', 'Ich sehe der Mann.', 'Ich sehe dem Mann.'],
+      ['[[Mann]] is the direct object (wen?): Akkusativ, and masculine [[der]] → [[den]].', 'After [[sehen]] the noun stays in the Nominativ.', '[[sehen]] takes the Dativ.'],
+      'Direct object → Akkusativ. Only the masculine changes: [[den Mann]], but [[die Frau, das Kind]].'],
+    [['Ich gebe dem Kind einen Apfel.', 'Ich gebe das Kind einen Apfel.', 'Ich gebe dem Kind ein Apfel.'],
+      ['The child receives (wem? → Dativ: [[dem Kind]]); the apple is what is given (was? → Akkusativ: [[einen Apfel]]).', 'Both objects are Akkusativ.', '[[ein]] never changes after [[geben]].'],
+      'Receiver in the Dativ, thing in the Akkusativ: [[Ich gebe dem Kind einen Apfel.]]'],
+    [['Wir spielen mit den Kindern.', 'Wir spielen mit den Kinder.', 'Wir spielen mit die Kinder.'],
+      ['[[mit]] takes the Dativ; Dativ plural is [[den]] + noun + -n.', '[[mit]] takes the Akkusativ.', 'Plural nouns never change.'],
+      'Dativ plural: [[den Kindern]]. The -n is on the noun itself.'],
+    [['Die Lampe steht auf dem Tisch.', 'Die Lampe steht auf den Tisch.'],
+      ['[[stehen]] gives a location (wo?), so the two-way preposition [[auf]] takes the Dativ.', '[[auf]] always takes the Akkusativ.', 'Both are correct.'],
+      'Location → Dativ: [[auf dem Tisch]]. Movement there → Akkusativ: [[Ich stelle die Lampe auf den Tisch.]]'],
+    [['Ich stelle die Lampe auf den Tisch.', 'Ich stelle die Lampe auf dem Tisch.'],
+      ['[[stellen]] is movement to a place (wohin?), so [[auf]] takes the Akkusativ.', '[[auf]] always takes the Dativ.', 'Both are correct.'],
+      'Movement to a place → Akkusativ: [[auf den Tisch]]. Where it then stands → Dativ: [[Die Lampe steht auf dem Tisch.]]'],
+    [['Der Brief ist für meinen Bruder.', 'Der Brief ist für meinem Bruder.'],
+      ['[[für]] always takes the Akkusativ: masculine [[mein]] → [[meinen]].', '[[für]] takes the Dativ.', 'Both are correct.'],
+      'Akkusativ prepositions: [[durch, für, gegen, ohne, um, bis]].'],
+    [['Ich komme aus dem Haus.', 'Ich komme aus das Haus.'],
+      ['[[aus]] always takes the Dativ: neuter [[das]] → [[dem]].', '[[aus]] takes the Akkusativ.', 'Both are correct.'],
+      'Dativ prepositions: [[aus, bei, mit, nach, seit, von, zu, gegenüber, außer]].'],
+    [['Das ist das Buch des Studenten.', 'Das ist das Buch des Students.', 'Das ist das Buch des Studentens.'],
+      ['[[Student]] is a weak noun: -en in every form but the Nominativ singular, and no Genitiv -s.', 'Every masculine noun adds -s in the Genitiv.', 'Weak nouns add -ens.'],
+      'n-declension: [[der Student, den Studenten, dem Studenten, des Studenten]].'],
+    [['Ich habe ein neues Auto.', 'Ich habe ein neue Auto.', 'Ich habe ein neuer Auto.'],
+      ['[[ein]] shows no ending for the neuter, so the adjective shows it: -es.', 'After [[ein]] the adjective always ends in -e.', '[[Auto]] is masculine.'],
+      'If the article does not show the case and gender, the adjective does: [[ein neues Auto]], like [[das]].'],
+    [['Das neue Auto ist schnell.', 'Das neues Auto ist schnell.'],
+      ['[[das]] already shows neuter Nominativ, so the adjective takes only -e.', 'Neuter adjectives always end in -es.', 'Both are correct.'],
+      'The article shows it, so the adjective does not repeat it: [[das neue Auto]].'],
+    [['Ich kaufe rote Blumen.', 'Ich kaufe roten Blumen.'],
+      ['No article: the adjective shows the case itself, Akkusativ plural -e (like [[die]]).', 'Plural adjectives always end in -en.', 'Both are correct.'],
+      'Strong endings (no article) copy the der-word: [[die → rote Blumen]]. With an article: [[die roten Blumen]].'],
+    [['Er wartet am Bahnhof.', 'Er wartet an den Bahnhof.'],
+      ['Waiting happens at a location (wo?): [[an]] + Dativ, and [[an dem]] contracts to [[am]].', '[[an]] always takes the Akkusativ.', 'Both are correct.'],
+      'Location → Dativ: [[am Bahnhof]] (= [[an dem Bahnhof]]).'],
+    [['Den Mann sieht der Hund.', 'Der Mann sieht den Hund.', 'Den Hund sieht der Mann.'],
+      ['[[der Hund]] is Nominativ, so the dog is the subject; [[den Mann]] is Akkusativ, the object, even though it comes first.', 'The first noun is always the subject.', 'The last noun is always the subject.'],
+      'Case, not position, shows who does what. [[Den Mann sieht der Hund]] = [[Der Hund sieht den Mann]], with the object stressed.',
+      'Which sentence means "The dog sees the man", and why?'],
+    [['Das Mädchen spielt im Garten.', 'Die Mädchen spielt im Garten.'],
+      ['-chen nouns are always neuter: [[das Mädchen]], even for a girl.', 'Girls are feminine, so [[die]].', 'Both are correct.'],
+      '[[die Mädchen]] exists, but it is the plural and needs [[spielen]]: [[Die Mädchen spielen im Garten.]]'],
+    [['Ich fahre mit meinem Bruder in die Stadt.', 'Ich fahre mit meinen Bruder in die Stadt.'],
+      ['[[mit]] always takes the Dativ: masculine [[mein]] → [[meinem]].', '[[mit]] takes the Akkusativ: [[meinen]].', 'Both are correct.'],
+      '[[mit meinem Bruder]] (Dativ); [[in die Stadt]] (wohin? → Akkusativ).'],
+    [['Wir gehen durch den Garten.', 'Wir gehen durch dem Garten.'],
+      ['[[durch]] always takes the Akkusativ.', '[[durch]] takes the Dativ.', 'Both are correct.'],
+      '[[durch den Garten, durch die Stadt, durch das Haus]].'],
+    [['Das ist der Wagen meines Lehrers.', 'Das ist der Wagen meinem Lehrer.'],
+      ['The owner goes in the Genitiv: [[mein]] → [[meines]], [[Lehrer]] → [[Lehrers]].', 'The owner goes in the Dativ.', 'Both are correct.'],
+      'Genitiv = owner. In speech you will also hear [[der Wagen von meinem Lehrer]] (von + Dativ), which is fine.'],
+    [['Der alte Mann wohnt hier.', 'Der alter Mann wohnt hier.'],
+      ['[[der]] already shows masculine Nominativ, so the adjective takes -e.', 'Masculine adjectives always end in -er.', 'Both are correct.'],
+      '[[der alte Mann]], but [[ein alter Mann]]: -er appears only when the article does not show it.'],
+    [['Ich sehe einen alten Mann.', 'Ich sehe einen alter Mann.'],
+      ['[[einen]] already shows masculine Akkusativ, so the adjective takes -en.', 'After ein-words the adjective always ends in -er.', 'Both are correct.'],
+      '[[einen]] has the ending, so [[alten]]: the -en default.'],
+    [['Wir wohnen seit einem Jahr in der Stadt.', 'Wir wohnen seit ein Jahr in der Stadt.'],
+      ['[[seit]] always takes the Dativ: neuter [[ein]] → [[einem]].', '[[seit]] takes the Akkusativ.', 'Time words never change.'],
+      '[[seit einem Jahr]], [[seit einer Woche]]; [[in der Stadt]] (wo? → Dativ).']
+  ];
+  L[5] = {
+    pool: () => E5.map((_, k) => 'M3.5:e' + k),
+    make(ids) {
+      const id = ids[0], d = E5[+id.split(':e')[1]];
+      return { id, kind: 'eval', prompt: d[3] || 'Which sentence is correct, and why?',
+        sentences: U.shuffle(d[0].map((t, k) => ({ text: '[[' + t + ']]', ok: k === 0 }))),
+        reasons: U.shuffle(d[1].map((t, k) => ({ text: t, ok: k === 0 }))), why: d[2] };
+    }
+  };
+
+  /* ---------- 6 Create: build a sentence; the check is structural ----------
+     tiles: "text:role" (roles subj, verb, phrase); slots: typed noun phrases. The verb is
+     element 2; the subject comes first or straight after the verb; a slot with "after"
+     follows that tile directly. Each slot is checked for preposition, article, adjective
+     ending and noun form. Weak nouns are left out here (see the brief on colloquial forms). */
+  const C6 = [
+    { en: 'Say: I see the dog.', tiles: 'ich:subj sehe:verb', slots: [{ en: 'the dog', job: 'what I see', art: 'der', noun: 'Hund', c: 'akk' }] },
+    { en: 'Say: The man gives the child an apple.', tiles: 'gibt:verb', slots: [{ en: 'the man', job: 'who gives', art: 'der', noun: 'Mann', c: 'nom', subj: 1 }, { en: 'the child', job: 'who receives', art: 'der', noun: 'Kind', c: 'dat' }, { en: 'an apple', job: 'what is given', art: 'ein', noun: 'Apfel', c: 'akk' }] },
+    { en: 'Say: I give my sister a flower.', tiles: 'ich:subj gebe:verb', slots: [{ en: 'my sister', job: 'who receives', art: 'mein', noun: 'Schwester', c: 'dat' }, { en: 'a flower', job: 'what is given', art: 'ein', noun: 'Blume', c: 'akk' }] },
+    { en: 'Say: We go into the garden.', tiles: 'wir:subj gehen:verb', slots: [{ en: 'into the garden', job: 'wohin?', prep: 'in', art: 'der', noun: 'Garten', c: 'akk' }] },
+    { en: 'Say: The cat is sleeping in the garden.', tiles: 'die_Katze:subj schläft:verb', slots: [{ en: 'in the garden', job: 'wo?', prep: 'in', art: 'der', noun: 'Garten', c: 'dat' }] },
+    { en: 'Say: I go to school.', tiles: 'ich:subj gehe:verb', slots: [{ en: 'to school', job: 'with zu', prep: 'zu', art: 'der', noun: 'Schule', c: 'dat' }] },
+    { en: 'Say: He comes out of the house.', tiles: 'er:subj kommt:verb', slots: [{ en: 'out of the house', job: 'with aus', prep: 'aus', art: 'der', noun: 'Haus', c: 'dat' }] },
+    { en: 'Say: The letter is for my brother.', tiles: 'der_Brief:subj ist:verb', slots: [{ en: 'for my brother', job: 'with für', prep: 'für', art: 'mein', noun: 'Bruder', c: 'akk' }] },
+    { en: 'Say: I put the lamp on the table.', tiles: 'ich:subj stelle:verb', slots: [{ en: 'the lamp', job: 'what I put', art: 'der', noun: 'Lampe', c: 'akk' }, { en: 'on the table', job: 'wohin?', prep: 'auf', art: 'der', noun: 'Tisch', c: 'akk' }] },
+    { en: 'Say: The lamp is standing on the table.', tiles: 'die_Lampe:subj steht:verb', slots: [{ en: 'on the table', job: 'wo?', prep: 'auf', art: 'der', noun: 'Tisch', c: 'dat' }] },
+    { en: 'Say: I have a new car.', tiles: 'ich:subj habe:verb', slots: [{ en: 'a new car', job: 'what I have', art: 'ein', adj: 'neu', noun: 'Auto', c: 'akk' }] },
+    { en: 'Say: The old man sees the little girl.', tiles: 'sieht:verb', slots: [{ en: 'the old man', job: 'who sees', art: 'der', adj: 'alt', noun: 'Mann', c: 'nom', subj: 1 }, { en: 'the little girl', job: 'who is seen', art: 'der', adj: 'klein', noun: 'Mädchen', c: 'akk' }] },
+    { en: 'Say: We play with the children.', tiles: 'wir:subj spielen:verb', slots: [{ en: 'with the children', job: 'with mit', prep: 'mit', art: 'der', noun: 'Kind', pl: 1, c: 'dat' }] },
+    { en: 'Say: I buy red flowers.', tiles: 'ich:subj kaufe:verb', slots: [{ en: 'red flowers', job: 'what I buy', art: '', adj: 'rot', noun: 'Blume', pl: 1, c: 'akk' }] },
+    { en: 'Say: She travels with old friends.', tiles: 'sie:subj reist:verb', slots: [{ en: 'with old friends', job: 'with mit', prep: 'mit', art: '', adj: 'alt', noun: 'Freund', pl: 1, c: 'dat' }] },
+    { en: 'Say: That is my teacher\'s car.', tiles: 'das:subj ist:verb das_Auto:phrase', slots: [{ en: 'of my teacher', job: 'whose car? wessen?', art: 'mein', noun: 'Lehrer', c: 'gen', after: 't2' }] },
+    { en: 'Say: He is waiting at the station.', tiles: 'er:subj wartet:verb', slots: [{ en: 'at the station', job: 'wo?', prep: 'an', art: 'der', noun: 'Bahnhof', c: 'dat' }] },
+    { en: 'Say: I give the teacher a good book.', tiles: 'ich:subj gebe:verb', slots: [{ en: 'the teacher', job: 'who receives', art: 'der', noun: 'Lehrer', c: 'dat' }, { en: 'a good book', job: 'what is given', art: 'ein', adj: 'gut', noun: 'Buch', c: 'akk' }] },
+    { en: 'Say: We go into the museum.', tiles: 'wir:subj gehen:verb', slots: [{ en: 'into the museum', job: 'wohin?', prep: 'in', art: 'der', noun: 'Museum', c: 'akk' }] },
+    { en: 'Say: I do not have a dog.', tiles: 'ich:subj habe:verb', slots: [{ en: 'no dog', job: 'what I do not have', art: 'kein', noun: 'Hund', c: 'akk' }] },
+    { en: 'Say: The children come out of school.', tiles: 'die_Kinder:subj kommen:verb', slots: [{ en: 'out of school', job: 'with aus', prep: 'aus', art: 'der', noun: 'Schule', c: 'dat' }] },
+    { en: 'Say: My brother lives in a small house.', tiles: 'wohnt:verb', slots: [{ en: 'my brother', job: 'who lives there', art: 'mein', noun: 'Bruder', c: 'nom', subj: 1 }, { en: 'in a small house', job: 'wo?', prep: 'in', art: 'ein', adj: 'klein', noun: 'Haus', c: 'dat' }] }
+  ];
+  const SLOT_IDS = ['A', 'B', 'C'];
+  function tilesOf(t) {
+    return t.tiles.split(' ').map((x, k) => { const q = x.split(':'); return { id: 't' + k, text: q[0].replace(/_/g, ' '), role: q[1] }; });
+  }
+  function slotLabel(s) {
+    const n = C.noun(s.noun), g = C.gOf(n, s.pl), parts = [];
+    if (s.prep) parts.push('[[' + s.prep + ']]');
+    if (s.art && s.art !== 'der') parts.push('[[' + C.article(s.art, g, 'nom') + ']]');
+    if (s.adj) parts.push('[[' + s.adj + ']]');
+    parts.push(s.art === 'der' ? '[[' + lemma(n.id, s.pl) + ']]' : '[[' + (s.pl ? n.pl : n.id) + ']] (' + C.G_NAME[g] + ')');
+    return s.en + ' (' + s.job + '): ' + parts.join(' + ') + (s.art ? '' : ', no article');
+  }
+  function model(t) {
+    const tiles = tilesOf(t);
+    // canonical order: subject, verb, then the rest in the order given
+    const subj = tiles.filter(x => x.role === 'subj')[0], verb = tiles.filter(x => x.role === 'verb')[0];
+    const subjSlot = t.slots.filter(s => s.subj)[0];
+    const out = [subj ? subj.text : C.phrase(subjSlot).text, verb.text];
+    tiles.filter(x => x.role === 'phrase').forEach(x => { out.push(x.text); t.slots.filter(s => s.after === x.id).forEach(s => out.push(C.phrase(s).text)); });
+    t.slots.filter(s => !s.subj && !s.after).forEach(s => out.push(C.phrase(s).text));
+    return capS(out.join(' ')) + '.';
+  }
+
+  /* one typed noun phrase -> { status: correct|near|wrong|empty, problems } */
+  function checkPhrase(s, value) {
+    const ph = C.phrase(s), j = U.judge(value, ph.accept), probs = [];
+    if (j.status === 'correct') return { status: 'correct', problems: [] };
+    if (j.status === 'near') return { status: 'near', suggestion: j.suggestion, problems: [] };
+    if (j.status === 'empty') return { status: 'empty', problems: ['Type "' + s.en + '" in its box.'] };
+    const n = C.noun(s.noun), g = ph.g, F = U.fold;
+    let toks = U.norm(value).split(' ');
+    if (s.prep) {
+      if (C.CONTR[toks[0]]) {
+        toks = C.CONTR[toks[0]].concat(toks.slice(1));
+      }
+      if (F(toks[0]) !== F(s.prep)) { probs.push('Start with the preposition [[' + s.prep + ']].'); return { status: 'wrong', problems: probs }; }
+      toks = toks.slice(1);
+    }
+    const want = [];
+    if (ph.art) want.push('art');
+    if (s.adj) want.push('adj');
+    want.push('noun');
+    if (toks.length !== want.length) {
+      probs.push(!s.art && toks.length === want.length + 1 ? 'No article here: the task has none, so the adjective shows the case: [[' + ph.text + ']].' : 'Expected ' + want.map(w => ({ art: 'article', adj: 'adjective', noun: 'noun' })[w]).join(' + ') + (s.prep ? ' after the preposition' : '') + ': [[' + ph.text + ']].');
+      return { status: 'wrong', problems: probs };
+    }
+    const at = w => toks[want.indexOf(w)];
+    if (ph.art && F(at('art')) !== F(ph.art)) probs.push('Article: ' + C.caseWhy(s.c, s.prep) + ' ' + C.artWhy(s.art, g, s.c));
+    if (s.adj) {
+      const a = at('adj');
+      if (F(a).indexOf(F(s.adj)) !== 0) probs.push('Use the adjective [[' + s.adj + ']].');
+      else if (F(a) !== F(ph.adj)) probs.push('Adjective ending: ' + C.adjWhy(s.art, g, s.c) + ' So: [[' + ph.adj + ']].');
+    }
+    if (!C.nounForms(n, s.c, s.pl).some(f => F(f) === F(at('noun')))) {
+      const nw = C.nounWhy(n, s.c, s.pl);
+      probs.push(nw ? 'Noun: ' + nw : 'The noun is [[' + C.nounForm(n, s.c, s.pl) + ']] here.');
+    }
+    if (!probs.length) probs.push('Check the spelling: [[' + ph.text + ']].');
+    return { status: 'wrong', problems: probs };
+  }
+
+  /* answer = { line: [tile or slot ids], values: { A, B, C } } */
+  function checkBuild(t, answer) {
+    const tiles = tilesOf(t), line = answer.line.slice(), vals = answer.values || {}, problems = [];
+    const slots = t.slots.map((s, k) => Object.assign({ id: SLOT_IDS[k] }, s));
+    let near = null;
+    const all = tiles.map(x => x.id).concat(slots.map(s => s.id));
+    const missing = all.filter(x => line.indexOf(x) < 0);
+    if (missing.length) problems.push('Use every tile once: ' + missing.map(x => { const tl = tiles.filter(y => y.id === x)[0]; return tl ? '[[' + tl.text + ']]' : 'the "' + slots.filter(s => s.id === x)[0].en + '" box'; }).join(', ') + '.');
+    const verb = tiles.filter(x => x.role === 'verb')[0];
+    const subj = (tiles.filter(x => x.role === 'subj')[0] || {}).id || (slots.filter(s => s.subj)[0] || {}).id;
+    const iV = line.indexOf(verb.id);
+    if (iV >= 0 && iV !== 1) problems.push('The conjugated verb [[' + verb.text + ']] is the second element of a German main clause.');
+    else if (iV === 1 && line[0] !== subj && line.indexOf(subj) >= 0 && line[2] !== subj) problems.push('When something other than the subject comes first, the subject follows the verb directly.');
+    slots.filter(s => s.after).forEach(s => {
+      const i = line.indexOf(s.id), j = line.indexOf(s.after);
+      if (i >= 0 && j >= 0 && i !== j + 1) problems.push('The owner (Genitiv) follows its noun directly: [[' + tiles.filter(x => x.id === s.after)[0].text + ' ' + C.phrase(s).text + ']].');
+    });
+    slots.forEach(s => {
+      const r = checkPhrase(s, vals[s.id]);
+      if (r.status === 'near') near = near || r.suggestion;
+      problems.push.apply(problems, r.problems);
+    });
+    const status = problems.length ? 'wrong' : (near ? 'near' : 'correct');
+    const why = slots.map(s => {
+      const g = C.gOf(C.noun(s.noun), s.pl);
+      return '[[' + C.phrase(s).text + ']]: ' + join([C.caseWhy(s.c, s.prep), s.adj ? C.adjWhy(s.art, g, s.c) : '']);
+    }).join(' ');
+    return { status, problems, suggestion: near, model: '[[' + model(t) + ']]', why };
+  }
+
+  L[6] = {
+    pool: () => C6.map((_, k) => 'M3.6:c' + k),
+    make(ids) {
+      const id = ids[0], t = C6[+id.split(':c')[1]];
+      const slotList = t.slots.map((s, k) => ({ id: SLOT_IDS[k], label: slotLabel(s), empty: '[' + s.en + ']' }));
+      return { id, kind: 'build',
+        prompt: t.en + ' Type each noun phrase in the right case, then put the tiles in order.',
+        tiles: U.shuffle(tilesOf(t).map(x => ({ id: x.id, text: x.text, role: x.role }))),
+        slotList,
+        checkedFor: 'Checked for structure (article form for the case, adjective ending, preposition + case, noun ending, verb in position 2), not style.',
+        check: answer => checkBuild(t, answer),
+        why: '' };
+    }
+  };
+
+  C.levels = L;
+  C.levelBlurbs = {
+    1: 'Recall articles, genders and preposition cases.',
+    2: 'Choose why it is den, dem or des.',
+    3: 'Write the article, noun or ending in a sentence.',
+    4: 'Sort phrases by case, wo / wohin, who shows it.',
+    5: 'Pick the correct sentence and the reason.',
+    6: 'Build sentences with the right case forms.'
+  };
+  C._create = { C6, checkBuild, checkPhrase, model, tilesOf, slotLabel };
+  C._E5 = E5;
+  C._U2 = U2;
+})(LF);
+
 /* js/lang/de/pack.js */
 /* The German language pack: everything the shell needs to know about German.
    A future language supplies an object of the same shape (LF.pack). */
@@ -2695,7 +3569,7 @@ const LF = {};
     chars: ['ä', 'ö', 'ü', 'ß', 'Ä', 'Ö', 'Ü'],
     asciiHint: 'ae / oe / ue / ss',
     intro: [
-      'Immersion courses such as Rosetta Stone teach German by exposure: you hear [[er fährt]] and [[ihr fahrt]] and are left to work out why they differ. Language Frames spells out the grammar "why": each form sits in a frame of persons and tenses, with the endings marked and the rule behind each change explained.',
+      'Immersion courses such as Rosetta Stone teach German by exposure: you hear [[er fährt]] and [[ihr fahrt]], or [[den Mann]] and [[dem Mann]], and are left to work out why they differ. Language Frames spells out the grammar "why": each form sits in a frame (persons × tenses, cases × genders), with the endings marked and the rule behind each change explained.',
       'English interface, levels A1 to B1. Start anywhere on the map: higher levels are suggested, never locked. Your progress stays on this device.'
     ],
 
@@ -2761,12 +3635,12 @@ const LF = {};
     },
 
     /* further frames the shell renders as a matrix view (rows × columns, entries per cell) */
-    matrices: [families()],
+    matrices: [families(), cases()],
 
     modules: [
       { id: 'M1', title: 'Verb grid', blurb: 'Persons × tenses: [[Präsens]], [[Präteritum]], [[Perfekt]], [[Futur I]].', levels: DE.levels, blurbs: DE.levelBlurbs },
       { id: 'M2', title: 'Prefixes & word families', blurb: 'Why [[ich stehe … auf]] splits and [[ich verstehe]] does not.', frame: 'families', frameLabel: 'Open the word families', levels: DE.m2.levels, blurbs: DE.m2.levelBlurbs },
-      { id: 'M3', title: 'Cases', soon: true },
+      { id: 'M3', title: 'Cases', blurb: 'Why [[den Mann]] but [[dem Mann]]: four cases, articles, prepositions, adjective endings.', frame: 'cases', frameLabel: 'Open the case tables', levels: DE.m3.levels, blurbs: DE.m3.levelBlurbs },
       { id: 'M4', title: 'Word order', soon: true }
     ]
   };
@@ -2850,6 +3724,102 @@ const LF = {};
       defaultEntry: 'aufstehen'
     };
   }
+
+  /* M3 case tables: articles, adjective endings, nouns, prepositions (cases × genders) */
+  function cases() {
+    const C = DE.m3, CN = C.CASE_NAME, capS = s => s.charAt(0).toUpperCase() + s.slice(1);
+    const SAMPLE = { m: ['Tisch', 0], f: ['Lampe', 0], n: ['Buch', 0], pl: ['Buch', 1] };
+    const G_COL = { m: 'masc.', f: 'fem.', n: 'neut.', pl: 'plural' };
+    const caseRows = () => C.CASES.map(c => ({ id: c, label: CN[c], short: CN[c].slice(0, 3) + '.', sub: C.Q[c] }));
+    const gCols = () => C.GENDERS.map(g => ({ id: g, label: G_COL[g] }));
+    // noun form split into stem + marked ending
+    const nounSegs = (n, c, pl) => {
+      const f = C.nounForm(n, c, pl), base = pl ? n.pl : n.id;
+      return f.indexOf(base) === 0 ? [f.slice(0, base.length), { t: f.slice(base.length), r: 'end' }] : [f];
+    };
+    const artSegs = (art, g, c) => {
+      const p = C.artParts(art, g, c);
+      if (!p) return [{ t: '–' }, ' '];
+      const changed = c === 'akk' && C.article(art, g, 'akk') !== C.article(art, g, 'nom');
+      return [{ t: p[0], r: 'aux' }, { t: p[1], r: changed ? 'change' : 'end' }, ' '];
+    };
+    const ARTS = { der: 'der', dieser: 'dieser', ein: 'ein', kein: 'kein', mein: 'mein' };
+    const DECL_ART = { weak: 'der', mixed: 'ein', strong: '' };
+    return {
+      id: 'cases', nav: 'Cases', kind: 'tables', title: 'Cases',
+      intro: ['English shows who does what by word order. German shows it with the article (and sometimes the noun and adjective): this is the case. [[Der Hund sieht den Mann]] and [[Den Mann sieht der Hund]] both mean "the dog sees the man". Each table below is a frame: four cases × three genders + plural, with the endings marked.'],
+      rules: [
+        { title: 'Four cases, four jobs', items: [
+          'Nominativ = the subject (wer?): [[Der Mann schläft.]]',
+          'Akkusativ = the direct object (wen? / was?): [[Ich sehe den Mann.]]',
+          'Dativ = the receiver, the indirect object (wem?): [[Ich gebe dem Mann das Buch.]]',
+          'Genitiv = the owner, mostly written (wessen?): [[das Auto des Mannes]]. In speech: [[das Auto von dem Mann]].',
+          'After a preposition, the preposition decides the case: [[mit dem Mann]], [[für den Mann]].'] },
+        { title: 'What changes', items: [
+          'Akkusativ: only the masculine changes: [[der → den]], [[ein → einen]]. [[die, das]] and plural [[die]] stay.',
+          'Dativ: [[-m]] for masculine and neuter ([[dem, einem]]), [[-r]] for feminine ([[der, einer]]), [[-n]] for the plural ([[den]]), and the plural noun gets -n too: [[den Kindern]] (not after -n or -s: [[den Frauen, den Autos]]).',
+          'Genitiv: [[-s]] for masculine and neuter ([[des, eines]]) plus -s or -es on the noun ([[des Mannes]]); [[-r]] for feminine and plural ([[der]]).',
+          'Weak nouns (n-declension) add -en or -n in every form but the Nominativ singular: [[der Student → den Studenten]], [[der Herr → den Herrn]].'] },
+        { title: 'Adjective endings: the shortcut', items: [
+          'If the article already shows the case and gender, the adjective takes -e or -en: [[der alte Mann]], [[einen alten Mann]].',
+          'If it does not (no ending on [[ein]], or no article), the adjective shows it: [[ein alter Mann]], [[ein neues Auto]], [[rote Blumen]].',
+          'When in doubt, -en: every Dativ, every Genitiv, every plural after an article, and the masculine Akkusativ.'] }
+      ],
+      legend: [
+        { r: 'end', sample: 'em', label: 'Ending that shows case and gender (color + underline)' },
+        { r: 'change', sample: 'en', label: 'Highlighted: the masculine Akkusativ (the only change from the Nominativ), or an adjective that shows the case because the article does not' },
+        { r: 'aux', sample: 'd', label: 'Article (bold)' }
+      ],
+      sections: [
+        { id: 'articles', title: 'Article frames', choiceLabel: 'Article:', intro: 'der-words: [[der, dieser]] (also [[jeder, welcher]]). ein-words: [[ein, kein, mein]] (also [[dein, sein, ihr, unser, euer]]).',
+          choices: Object.keys(ARTS).map(a => ({ id: a, label: ARTS[a] })),
+          caption: a => 'Article frame: [[' + a + ']] (sample nouns [[Tisch, Lampe, Buch, Bücher]])',
+          rowHeader: 'Case', rows: caseRows, columns: gCols,
+          cell: (a, c, g) => artSegs(a, g, c).concat(nounSegs(C.noun(SAMPLE[g][0]), c, SAMPLE[g][1])),
+          notes: a => [
+            C.ART_KIND[a] === 'der' ? 'der-words all end like [[der]]: [[dieser, diesen, diesem, dieses]] ↔ [[der, den, dem, des]].' : 'ein-words have no ending in three places: masculine Nominativ ([[' + C.article(a, 'm', 'nom') + ' Tisch]]) and neuter Nominativ and Akkusativ ([[' + C.article(a, 'n', 'nom') + ' Buch]]). Everywhere else they end like [[der]]: [[' + a + 'em]] ↔ [[dem]].',
+            a === 'ein' ? '[[ein]] has no plural: [[Bücher]] with no article, or [[keine Bücher]], [[meine Bücher]].' : 'Plural: [[' + C.article(a, 'pl', 'nom') + ', ' + C.article(a, 'pl', 'akk') + ', ' + C.article(a, 'pl', 'dat') + ', ' + C.article(a, 'pl', 'gen') + ']], and the noun adds -n in the Dativ: [[' + C.article(a, 'pl', 'dat') + ' Büchern]].',
+            'Only the masculine changes in the Akkusativ ([[' + (C.article(a, 'm', 'nom') || 'ein') + ' → ' + C.article(a, 'm', 'akk') + ']]); the Genitiv adds -s or -es to masculine and neuter nouns ([[des Tisches, des Buches]]).'] },
+        { id: 'adjectives', title: 'Adjective endings', choiceLabel: 'Table:',
+          intro: 'One frame per table, with [[neu]] (new). Weak = after der-words, mixed = after ein-words, strong = no article.',
+          choices: [{ id: 'weak', label: 'Weak' }, { id: 'mixed', label: 'Mixed' }, { id: 'strong', label: 'Strong' }],
+          caption: d => capS(C.DECL_NAME[d]) + ': endings of [[neu]]',
+          rowHeader: 'Case', rows: caseRows, columns: gCols,
+          cell: (d, c, g) => {
+            const art = DECL_ART[d] === 'ein' && g === 'pl' ? 'mein' : DECL_ART[d], a = art ? C.article(art, g, c) : '';
+            return (a ? [{ t: a, r: 'aux' }, ' '] : []).concat(['neu', { t: C.adjEnd(art, g, c), r: C.artShows(art, g, c) || (!art && c === 'gen' && (g === 'm' || g === 'n')) ? 'end' : 'change' }]);
+          },
+          notes: d => ({
+            weak: ['The article shows everything, so the adjective has only two endings: -e in the Nominativ singular and the feminine and neuter Akkusativ, -en everywhere else.', 'Also after [[dieser, jeder, welcher]] and after [[alle]] in the plural.'],
+            mixed: ['Like the weak table, except where [[ein]] has no ending (masculine Nominativ, neuter Nominativ and Akkusativ): there the adjective shows it: [[ein neuer Tisch]], [[ein neues Buch]].', 'Also after [[kein, mein, dein, sein, ihr, unser, euer]]. [[ein]] has no plural, so the plural column uses [[meine]].'],
+            strong: ['No article: the adjective takes the ending the der-word would have: [[der → neuer]], [[dem → neuem]], [[die → neue]].', 'One exception: masculine and neuter Genitiv take -en ([[neuen]]), because the noun already shows the case with -s.', 'Used with plurals and with nouns without an article: [[neue Bücher]], [[mit großem Garten]].']
+          })[d] },
+        { id: 'nouns', title: 'Nouns: the four cases', choiceLabel: 'Noun:', select: true, defaultChoice: 'Mann',
+          intro: 'Each noun has a gender: learn it with its article. The noun itself changes in only three places: Genitiv singular (-s, -es), Dativ plural (-n), and all of the weak (n-declension) nouns.',
+          choices: C.nouns.map(n => ({ id: n.id, label: C.G_ART[n.g] + ' ' + n.id + ' (' + n.en + ')' })),
+          caption: id => '[[' + C.G_ART[C.noun(id).g] + ' ' + id + ']] (' + C.noun(id).en + ', ' + C.G_NAME[C.noun(id).g] + (C.noun(id).weak ? ', weak noun' : '') + ')',
+          rowHeader: 'Case', rows: caseRows, columns: () => [{ id: 'sg', label: 'Singular' }, { id: 'pl', label: 'Plural' }],
+          cell: (id, c, num) => { const n = C.noun(id), pl = num === 'pl'; return artSegs('der', C.gOf(n, pl), c).concat(nounSegs(n, c, pl)); },
+          notes: id => {
+            const n = C.noun(id), out = ['Gender clue: ' + n.tend], also = n.variants['sg.gen'] ? ' (also [[des ' + n.variants['sg.gen'].join(', des ') + ']]: both are correct)' : '';
+            if (n.weak) out.push('Weak noun (n-declension): [[' + n.sg[1] + ']] in every case but the Nominativ singular' + (n.id === 'Name' ? ', Genitiv [[des Namens]]' : '') + '. In casual speech the ending is sometimes dropped; written German keeps it.');
+            else if (n.g !== 'f' && n.id !== 'Herz') out.push('Genitiv singular: [[des ' + n.sg[3] + ']]' + also + '. Masculine and neuter nouns add -s or -es.');
+            out.push(/[ns]$/.test(n.pl) ? 'Dativ plural: [[den ' + n.plf[2] + ']], no extra -n (the plural already ends in -' + n.pl.slice(-1) + ').' : 'Dativ plural: [[den ' + n.plf[2] + ']], with -n.');
+            return out;
+          } },
+        { id: 'preps', title: 'Prepositions by case',
+          intro: 'Each preposition decides the case of the noun after it. Two-way prepositions: Akkusativ for movement to a place (wohin?), Dativ for a location (wo?).',
+          caption: () => 'Prepositions and the case they take',
+          rowHeader: 'Case', rows: () => [{ id: 'akk', label: 'Akkusativ' }, { id: 'dat', label: 'Dativ' }, { id: 'wechsel', label: 'Two-way', sub: 'wohin? / wo?' }, { id: 'gen', label: 'Genitiv', sub: 'written' }],
+          columns: () => [{ id: 'list', label: 'Prepositions' }, { id: 'ex', label: 'Examples' }],
+          cell: (x, row, col) => [col === 'list' ? C.PREPS[row].join(', ') : { akk: 'für meinen Bruder, durch den Garten', dat: 'mit dem Zug, seit einem Jahr', wechsel: 'Ich lege das Buch auf den Tisch. Das Buch liegt auf dem Tisch.', gen: 'während der Nacht, wegen des Kindes' }[row]],
+          notes: () => [
+            'Contractions (the normal form): [[im = in dem, ins = in das, am = an dem, ans = an das, zum = zu dem, zur = zu der, beim = bei dem, vom = von dem]].',
+            'Verb pairs for two-way prepositions: [[legen / liegen, stellen / stehen, setzen / sitzen, hängen / hängen]]: the first moves something (Akkusativ), the second says where it is (Dativ).',
+            'After [[wegen, trotz, während, statt]] you will often hear the Dativ in speech ([[wegen dem Kind]]). It is common and widely accepted; formal writing uses the Genitiv.'] }
+      ]
+    };
+  }
 })(LF);
 
 /* js/shell/app.js */
@@ -2900,7 +3870,7 @@ const LF = {};
     if (v === 'map') mapView();
     else if (v === 'grid') LF.frame.view(app, pack, gridState);
     else if (v === 'progress') progressView();
-    else if (matrixOf(v)) LF.matrix.view(app, pack, matrixOf(v), matrixState[v]);
+    else if (matrixOf(v)) (matrixOf(v).kind === 'tables' ? LF.tables.view : LF.matrix.view)(app, pack, matrixOf(v), matrixState[v]);
     if (focus) { const h = app.querySelector('h2'); if (h) h.focus(); }
   }
 
