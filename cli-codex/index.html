@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <!-- tool4that:head -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-SSxpCMz9Qn5s3erlJvVagsAGga0efWlOjVplEkqdn10=' 'sha256-qiPhWgEV8Yp4Rt/O7FA3gyMWXDnwENborV9hQGXXCIk='; style-src 'unsafe-inline'; img-src data:; font-src data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-K1D7vLrBO7Mt8oI8ok6J6VqoLQPvwgFr51Q3NQEM3XY=' 'sha256-qiPhWgEV8Yp4Rt/O7FA3gyMWXDnwENborV9hQGXXCIk='; style-src 'unsafe-inline'; img-src data:; font-src data:; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="description" content="Every command in the cybersecurity course on Windows, Linux, FreeBSD, and Cisco IOS in one place. Type a command or a task to see what it does, its options and arguments, every lesson, drill, and lab that uses it, the expected answers behind a reveal, and its vendor documentation. The Checklist map lists each Cyber PUG checklist step with its commands&#x27; first lesson, drills, and Range checks.">
 <link rel="canonical" href="https://freeapp4that.store/cli-codex/">
@@ -170,8 +170,16 @@ a.chip{color:var(--accent)}
 /* CLI backup: the command-line way to do a window's jobs when the window will not open */
 .bkw{margin:.2rem 0 .55rem;font-size:var(--t-md)}
 .bk{margin:0 0 .4rem;padding:0!important;list-style:none}
-.bk>li{margin:0 0 .65rem;padding-left:.6rem;border-left:3px solid var(--tra)}
-.bk .bt{display:block;font-weight:650}
+/* the section folds as a whole, and each job folds by itself; a folded job shows its label and how many lines it holds */
+.bkd>summary{margin:1.1rem 0 .3rem;padding-top:.6rem;border-top:1px solid var(--rule);cursor:pointer}
+.bkd>summary h3{display:inline;margin:0;padding:0;border:0}
+.bka{margin:.1rem 0 .45rem}
+.bka .linkish{margin-left:0;padding:.35rem 0;font-size:var(--t-md)}
+.bk>li{margin:0 0 .2rem;padding-left:.6rem;border-left:3px solid var(--tra)}
+.bj>summary{padding:.35rem 0;font-weight:650;cursor:pointer}
+.bj>summary .ct{margin-left:.4rem;font-size:var(--t-xs);font-weight:600;color:var(--muted);white-space:nowrap}
+.bj[open]{margin-bottom:.55rem}
+.bj[open]>summary{padding-bottom:.1rem}
 .bk .ln{display:block;margin:.2rem 0 0}
 .bk .ln code{font-weight:600}
 .bk .cx{display:block;font-size:var(--t-sm);color:var(--muted)}
@@ -467,6 +475,9 @@ var GATHER={"defense-ladder-v1":"t4t.done.defense-ladder","lockdown-drills-windo
   var M = C.clm && Array.isArray(C.clm.steps) && C.pug ? C.clm : null;
   var MSYS = M ? M.sys.map(function (s) { return s[0]; }) : [];
   S.view = M && prefs.view === 'map' ? 'map' : 'cmds';
+  /* CLI backup folding: the section starts open with its jobs folded; the reader's last choice for each is kept */
+  S.bkSec = !(Array.isArray(prefs.bk) && prefs.bk[0] === 0);
+  S.bkAll = Array.isArray(prefs.bk) && prefs.bk[1] === 1;
   S.msys = MSYS.indexOf(prefs.msys) >= 0 ? prefs.msys : (MSYS[0] || '');
   S.mp = [1, 2, 3].indexOf(prefs.mp) >= 0 ? prefs.mp : 1;
   var wide = window.matchMedia('(min-width: 900px)');
@@ -754,10 +765,12 @@ var GATHER={"defense-ladder-v1":"t4t.done.defense-ladder","lockdown-drills-windo
     // ahead of the places: a window's CLI backup, then the commands that check a change
     var bk = BK[f.id], inBk = {};
     if (bk) {
-      d.appendChild(el('h3', {text: 'CLI backup: if this window won’t open'}));
-      d.appendChild(el('p', {cls: 'bkw', text: bk.why || 'Each job below is done from PowerShell or Command Prompt in place of the window.'}));
-      d.appendChild(el('ul', {cls: 'bk'}, bk.tasks.map(function (t) {
-        var kids = [el('span', {cls: 'bt', text: t.t})];
+      var sec = el('details', {cls: 'bkd', open: S.bkSec ? '' : null}, [el('summary', null, [el('h3', {text: 'CLI backup: if this window won’t open'})])]);
+      d.appendChild(sec);
+      sec.appendChild(el('p', {cls: 'bkw', text: bk.why || 'Each job below is done from PowerShell or Command Prompt in place of the window.'}));
+      if (bk.tasks.length > 1) sec.appendChild(el('p', {cls: 'bka'}, [el('button', {cls: 'linkish', type: 'button', 'data-bkall': '1', 'aria-expanded': String(S.bkAll), text: bkAllText()})]));
+      sec.appendChild(el('ul', {cls: 'bk'}, bk.tasks.map(function (t) {
+        var kids = [el('summary', null, [t.t, el('span', {cls: 'ct', text: '(' + plural(t.lines.length, 'line', 'lines') + ')'})])];
         t.lines.forEach(function (x) {
           var to = x.id && x.id !== f.id ? C.byId[x.id] : null;
           if (to) inBk[x.id] = true;
@@ -766,11 +779,11 @@ var GATHER={"defense-ladder-v1":"t4t.done.defense-ladder","lockdown-drills-windo
           if (x.w) kids.push(el('span', {cls: 'cx', text: x.w}));
         });
         if (t.n) kids.push(el('span', {cls: 'bn'}, [el('b', {text: 'Note: '}), t.n]));
-        return el('li', null, kids);
+        return el('li', null, [el('details', {cls: 'bj', open: S.bkAll || bk.tasks.length === 1 ? '' : null}, kids)]);
       })));
       if (bk.see_also && bk.see_also !== f.id && C.byId[bk.see_also]) {
-        d.appendChild(el('p', {cls: 'how', text: 'The same jobs, in more depth:'}));
-        d.appendChild(cmdChips([bk.see_also]));
+        sec.appendChild(el('p', {cls: 'how', text: 'The same jobs, in more depth:'}));
+        sec.appendChild(cmdChips([bk.see_also]));
       }
     }
     var vf = (f.verify || []).filter(function (id) { return C.byId[id] && !inBk[id]; });
@@ -948,7 +961,7 @@ var GATHER={"defense-ladder-v1":"t4t.done.defense-ladder","lockdown-drills-windo
       // the details card takes the system of the command it shows
       if (shown && OS_SYS[shown.os]) det.setAttribute('data-t4t-sys', OS_SYS[shown.os]); else det.removeAttribute('data-t4t-sys');
     }
-    store.set(KP, {sys: S.sys, view: S.view, msys: S.msys, mp: S.mp});
+    savePrefs();
     return back;
   }
   /* the map scrolls inside its panel on wide screens and with the page on narrow ones; leaving it keeps the place */
@@ -1019,6 +1032,16 @@ var GATHER={"defense-ladder-v1":"t4t.done.defense-ladder","lockdown-drills-windo
     render();
   }
 
+  function savePrefs() { store.set(KP, {sys: S.sys, view: S.view, msys: S.msys, mp: S.mp, bk: [S.bkSec ? 1 : 0, S.bkAll ? 1 : 0]}); }
+  function bkAllText() { return S.bkAll ? 'Collapse all jobs' : 'Expand all jobs'; }
+  // folding the CLI backup section by its heading is remembered (toggle does not bubble, so it is caught on the way down)
+  document.addEventListener('toggle', function (e) {
+    var t = e.target;
+    if (!t || !t.classList || !t.classList.contains('bkd') || t.open === S.bkSec) return;
+    S.bkSec = t.open;
+    Array.prototype.forEach.call(document.querySelectorAll('details.bkd'), function (x) { if (x.open !== S.bkSec) x.open = S.bkSec; });
+    savePrefs();
+  }, true);
   document.addEventListener('click', function (e) {
     if (!e.target.closest) return;
     // a command in the Checklist map opens its entry in place (a modified click still opens a new tab)
@@ -1050,6 +1073,13 @@ var GATHER={"defense-ladder-v1":"t4t.done.defense-ladder","lockdown-drills-windo
       if (!wide.matches && S.cmd === d.cmd && b.classList.contains('it')) { S.cmd = null; mark(S.q ? 'q=' + encodeURIComponent(S.q) : ''); render(); refocus('.it[data-cmd="' + d.cmd + '"]'); return; }
       if (cliList().indexOf(C.byId[d.cmd]) < 0) { S.q = ''; $('#q').value = ''; S.sys = 'all'; S.cmdQ = ''; }
       selectCmd(d.cmd, b.classList.contains('bkgo'));   // from a CLI backup line, Back returns to the window
+      return;
+    }
+    if (d.bkall) {
+      S.bkAll = !S.bkAll;
+      Array.prototype.forEach.call(document.querySelectorAll('details.bj'), function (x) { x.open = S.bkAll; });
+      Array.prototype.forEach.call(document.querySelectorAll('[data-bkall]'), function (x) { x.textContent = bkAllText(); x.setAttribute('aria-expanded', String(S.bkAll)); });
+      savePrefs();
       return;
     }
     if (d.copycmd) { copyCmdLink(d.copycmd, b); return; }
