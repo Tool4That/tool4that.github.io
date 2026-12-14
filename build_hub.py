@@ -551,6 +551,30 @@ def series_block(s, base, lvl, colored=False):
                 + f'    <details class="more series-more"><summary>Details<span class="vh">: {e(s["title"])}</span></summary><p class="cat-note">{e(s["description"])}</p></details>\n'
                 + cards(in_series(s["slug"]), base, lvl + 1, colored))
     return head_ + f'    <p class="cat-note">{e(s["description"])}</p>\n' + cards(in_series(s["slug"]), base, lvl + 1, colored)
+# style for series_card, added only to a category page that shows one, so every other hub page keeps its bytes
+SERIES_CARD_CSS = """
+.langs { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.langs li { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; border-top: 1px solid var(--rule); padding-top: 8px; }
+.langs .lang { flex: 1 1 4em; font-weight: 700; font-size: 16px; color: var(--ink); }
+.langs .btn { padding: 6px 12px; font-size: 14px; }
+.series-card .actions { align-items: center; }
+.series-card .count { margin-left: 0; }
+"""
+def series_card(s, base, lvl):
+    """A series with "tile": true, on its category's own page: one card beside the loose tools (Chop Lab beside
+    Language Frames), naming each tool of the series with its own Open and Download, and opening the series page."""
+    ts = in_series(s["slug"])
+    pre = s["title"] + ": "
+    rows = "".join(f'<li><a class="lang" href="{base}{e(t["slug"])}/">{e(t["name"][len(pre):] if t["name"].startswith(pre) else t["name"])}</a>'
+                   f'<a class="btn" href="{base}{e(t["slug"])}/" aria-label="Open {e(t["name"])}">Open</a><a class="btn" href="{base}{e(t["file"])}" download="{e(t["download_as"])}" aria-label="Download {e(t["name"])}">Download</a></li>'
+                   for t in ts)
+    return f"""      <li class="tool series-card">
+        <div class="tool-head">{mark(s.get('icon', 'four'), 44)}<div><h{lvl} class="tool-name"><a href="{base}{e(s['slug'])}/">{e(s['title'])}</a></h{lvl}><p class="tagline">{e(s.get('line') or '')}</p></div></div>
+        <p class="desc">{e(s['description'])}</p>
+        <ul class="langs" aria-label="{e(s['title'])}">{rows}</ul>
+        <div class="actions"><a class="btn primary" href="{base}{e(s['slug'])}/">Open {e(s['title'])}</a><span class="count">{len(ts)} {e(s.get('tile_noun', 'tools'))}</span></div>
+      </li>
+"""
 # the Cyber Start briefs (cyber/briefs/, see the README), linked from the Cyber page's About; each link shows once its file is in that folder
 BRIEFS = (("cyber-start-learners.pdf", "Cyber Start for learners", "PDF"), ("cyber-start-coaches.pdf", "Cyber Start for coaches", "PDF"),
           ("cyber-start-coaches.pptx", "the coach slides to present", "PowerPoint"))
@@ -568,7 +592,7 @@ def tab_nav(c, secs):
     return ('    <nav class="tabs" aria-label="' + e(c["title"]) + ' groups"><ul>'
             + "".join(f'<li><a href="#{e(sec["slug"])}">{tab_icon(sec.get("icon", ""))}<span>{e(sec["title"])}</span></a></li>' for sec in secs)
             + "</ul></nav>\n")
-def listing(c, base, lvl=2, sectioned=False, colored=False, tabbed=False):
+def listing(c, base, lvl=2, sectioned=False, colored=False, tabbed=False, tiles=False):
     """A category's tools: loose tools first (names at heading level lvl), then one group per series (heading lvl, names lvl+1).
     When sectioned, group everything under its section (heading lvl), with loose tools and series one level below.
     colored (the category's own page, when it has the site bar): compact cards with their system colors; the note
@@ -578,9 +602,14 @@ def listing(c, base, lvl=2, sectioned=False, colored=False, tabbed=False):
     secs = sections_in(c["slug"]) if sectioned else []
     if not secs:
         loose = loose_in(c["slug"])
-        out = ("" if colored else note(c)) + (cards(loose, base, lvl, colored) if loose else "")
+        # tiles (the category's own page): a series with "tile": true shows as one card in the loose tools' grid
+        tiled = [s for s in series_in(c["slug"]) if tiles and s.get("tile")]
+        if tiled:
+            out = ("" if colored else note(c)) + '    <ul class="tools">\n' + "".join(tool_card(t, base, lvl, colored) for t in loose) + "".join(series_card(s, base, lvl) for s in tiled) + "    </ul>\n"
+        else:
+            out = ("" if colored else note(c)) + (cards(loose, base, lvl, colored) if loose else "")
         for s in series_in(c["slug"]):
-            out += series_block(s, base, lvl, colored)
+            if s not in tiled: out += series_block(s, base, lvl, colored)
         return out
     out = "" if colored else note(c)
     for sec in secs:
@@ -617,11 +646,12 @@ for c in CATS:
   </div>
 </header>
 """)
-    page = head(f"{c['title']} | {cfg['name']}", c["description"], f"{SITE}/{c['slug']}/", SITE + "/og-image.png", HUB_SYS if colored else "",
+    page = head(f"{c['title']} | {cfg['name']}", c["description"], f"{SITE}/{c['slug']}/", SITE + "/og-image.png",
+                (HUB_SYS if colored else "") + (SERIES_CARD_CSS if any(s.get("tile") for s in series_in(c["slug"])) and not sections_in(c["slug"]) else ""),
                 csp_for(*([prep.NAV_HUB_SCRIPT] if colored else []), *([TABS] if tabbed else []), *([CARDS] if colored else []))) + f"""<body>{hub_nav(c["slug"], c["slug"] + "/", ("category", c["slug"]))}
 {hero}<main class="wrap">
   <section aria-label="{e(c['title'])} tools">
-{listing(c, "../", 2, sectioned=True, colored=colored, tabbed=tabbed)}  </section>
+{listing(c, "../", 2, sectioned=True, colored=colored, tabbed=tabbed, tiles=True)}  </section>
 {about(c, prep.nav_category(cfg, c["slug"])["nav_label"], briefs(c)) if colored else ""}</main>
 """ + (f"<script>{TABS}</script>\n" if tabbed else "") + (f"<script>{CARDS}</script>\n" if colored else "") + FOOT
     (ROOT / c["slug"]).mkdir(exist_ok=True)
