@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <!-- tool4that:head -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-3zApDkvdAbHbxonlH+Au+A5zm6d93eds9s8yI1Zv8oY='; style-src 'unsafe-inline'; img-src data:; font-src data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-rCUouJagjFCFb3HIJV7fkUtw20RaHpl0B9JMkC7RxVk='; style-src 'unsafe-inline'; img-src data:; font-src data:; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <link rel="canonical" href="https://freeapp4that.store/language-frames/german/">
 <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%20100%20100%27%3E%3Ctext%20y%3D%27.9em%27%20font-size%3D%2790%27%3E%F0%9F%A7%A9%3C%2Ftext%3E%3C%2Fsvg%3E">
@@ -745,6 +745,36 @@ details.ltip { margin: 0; }
 .tapline { line-height: 2.6; }
 }
 .scene.ears .bubble .line, .scene.ears .bubble .en { visibility: hidden; }
+.jlist { list-style: none; padding: 0; margin: 12px 0; display: grid; gap: 10px; max-width: 52rem; }
+.jentry { padding: 10px 14px; overflow-wrap: anywhere; }
+.jhead { margin: 0; font-size: 1rem; }
+.jopen { display: flex; width: 100%; min-height: 44px; padding: 8px 4px; margin: 0; justify-content: flex-start; text-align: left; font-weight: 700; color: var(--accent); background: transparent; border: 0; text-decoration: underline; text-underline-offset: 3px; }
+.jopen:hover { background: var(--surface2); }
+.jprompt { overflow-wrap: anywhere; }
+.jtext { margin: 6px 0; font-size: 1.05rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+.jtext.clip { display: -webkit-box; -webkit-line-clamp: 4; line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+.jcompare { display: grid; align-items: start; grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); gap: 12px; margin: 12px 0; max-width: 64rem; }
+.jcol { min-width: 0; padding: 10px 14px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); overflow-wrap: anywhere; }
+.jcol h3 { font-size: 1rem; margin: 2px 0 6px; }
+.jcol .wbox { max-width: none; }
+.jmine { border-width: 2px; border-color: var(--border); }
+.jchecks { list-style: none; padding: 0; margin: 4px 0; }
+.jchecks li { display: flex; gap: 8px; margin: 4px 0; }
+.jchecks .jmark { flex: none; width: 1.2em; font-weight: 700; text-align: center; }
+.jchecks li.off { color: var(--muted); }
+.jstatus { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.jmsg { font-weight: 600; }
+.jsave .jmsg, .jset .jmsg { min-height: 1.5em; }
+.jstatus .jmsg:empty { display: none; }
+.jwarn { padding: 8px 12px; border: 1px solid var(--border); border-left-width: 4px; border-radius: var(--r-m); background: var(--surface2); }
+.jsave .actions { margin: 10px 0 4px; }
+.yourswrap { margin-top: 12px; }
+.yours { margin-top: 8px; padding: 10px 14px; border: 1px dashed var(--border); border-radius: var(--radius); background: var(--surface); }
+.yours h3 { margin-top: 2px; }
+.jset { margin: 18px 0 6px; padding-top: 6px; border-top: 1px solid var(--line); }
+.jset h4 { margin: 4px 0; font-size: 1.05rem; }
+.jset .choice { max-width: 40rem; }
+.jreset { margin: 6px 0 10px; max-width: 40rem; }
 </style>
 </head>
 <body>
@@ -1979,6 +2009,7 @@ f.actions.appendChild(nextBtn(true));
 f.prog.value = count;
 const cs = host.querySelector('.cellstat');
 if (cs) cs.textContent = statusLine();
+if (LF.hooks.finished) LF.hooks.finished(f.fb, { item: curItem, ok, n: cur.n, cell: cur.cell, module: cur.module, card: f.card }); // plug-ins after a result (journal.js: "Make it yours")
 }
 function nearMsg(sugg, typed) {
 if (U.caseOnly(sugg, typed)) return U.el('p', null, ['Did you mean ', U.el('span', { lang, class: 'tl' }, U.marked(sugg, typed, pack.chars)), '? ', U.rich(pack.caseNote || 'Right word, but check the capital letters.', lang)]);
@@ -7226,7 +7257,7 @@ sentences: [{ text: q(L(e[0])), ok: true }, { text: q(L(e[0]).replace(e[1], e[2]
 reasons: [{ text: e[3], ok: true }, { text: e[4], ok: false }, { text: e[5], ok: false }], why: s.l[e[0]][2] });
 const re = add(6, { id: id(6, 'r'), kind: 'reply', prompt: head + s.re.task, re: s.re, model: s.re.model || L(s.re.line) });
 const w = 'w:' + s.id;
-writes[w] = { id: w, kind: 'write', prompt: s.w[0], model: s.w[1].map(L), checks: s.w[2].concat(D.checks) };
+writes[w] = { id: w, kind: 'write', prompt: s.w[0], model: s.w[1].map(L), checks: s.w[2].concat(D.checks), scene: s.id, title: s.t };
 flows[s.id] = qs.concat(tap, re, w);
 });
 SC.items = items; SC.cells = cells; SC.flow = sid => flows[sid].slice();
@@ -7285,23 +7316,6 @@ const tl = text => U.el('span', { class: 'tl', lang }, text);
 const modelEl = (text, label, listen) => { const t = tl(text), p = U.el('p', { class: 'model' }, [label === '' ? null : (label || 'Model: '), t]); if (listen) LF.hooks.example(t, text, lang); return p; };
 const list = (a, cls) => (a && a.length ? U.el('ul', { class: 'whylist' }, a.map(x => U.el('li', { class: cls || null }, U.rich(x, lang)))) : null);
 const strip = s => (s.ic && s.ic.length ? U.el('span', { class: 'icstrip', role: 'img', 'aria-label': 'Situation: ' + s.ic.join(', ') }, s.ic.map(n => LF.icon(n))) : null);
-function radios(legend, opts, name, type) {
-const fs = U.el('fieldset', { class: 'choices' }, U.el('legend', null, legend));
-const inputs = opts.map((o, k) => {
-const id = U.uid(name), inp = U.el('input', { type: type || 'radio', name, id, value: String(k) });
-fs.appendChild(U.el('label', { for: id, class: 'choice' }, [inp, U.el('span', null, U.rich(o.text, lang))]));
-return inp;
-});
-return { fs, inputs, val: () => { const c = inputs.filter(i => i.checked)[0]; return c ? +c.value : -1; } };
-}
-function keyRow(ta) {
-return U.el('div', { class: 'keys', role: 'group', 'aria-label': 'Special characters' }, (pack.chars || []).map(ch => {
-const b = U.el('button', { type: 'button', class: 'key', lang, 'aria-label': 'Insert ' + ch }, ch);
-b.addEventListener('mousedown', ev => ev.preventDefault());
-b.addEventListener('click', () => { const a = ta.selectionStart, z = ta.selectionEnd; ta.value = ta.value.slice(0, a) + ch + ta.value.slice(z); ta.focus(); ta.setSelectionRange(a + 1, a + 1); });
-return b;
-}));
-}
 LF.kinds.tapwords = { format: 'choice', render(ctx, it, api) {
 const sel = new Set(), bs = [];
 const box = U.el('div', { class: 'tapbox', role: 'group', 'aria-label': 'Words to tap' });
@@ -7356,21 +7370,22 @@ k.input.focus();
 LF.kinds.write = { format: 'produce', render(ctx, it, api) {
 const badge = api.card.previousElementSibling;
 if (badge && badge.classList.contains('badge')) badge.remove();
-const id = U.uid('wr'), ta = U.el('textarea', { id, class: 'wbox', rows: 4, lang, spellcheck: 'false' });
-U.add(api.card, [U.el('label', { for: id, class: 'flabel' }, 'Your 2–3 sentences (not graded)'), keyRow(ta), ta]);
+const ui = LF.journal.ui, w = ui.writer('Your 2–3 sentences (not graded)'), ta = w.ta;
+api.card.appendChild(w.el);
 const go = api.checkButton(() => {
 go.remove(); ta.readOnly = true;
-const box = U.el('div', { class: 'selfcheck' }, U.el('h3', null, 'Model'));
-it.model.forEach(t => box.appendChild(modelEl(t, '', true)));
-const ck = radios('Check your own text: tick what holds', it.checks.map(text => ({ text })), U.uid('ck'), 'checkbox');
-const rt = radios('How close is yours?', [{ text: 'Not yet' }, { text: 'Close' }, { text: 'Good' }], U.uid('rt'));
-U.add(box, [ck.fs, rt.fs]);
-api.card.appendChild(box);
+const sc = ui.selfCheck(it.model, it.checks);
+api.card.appendChild(sc.el);
+const src = 'Scene "' + (it.title || it.scene || '') + '"';
+const entry = () => ({ kind: 'write', src, scene: it.scene, task: it.id, prompt: it.prompt, text: ta.value, model: it.model, checks: it.checks, ticks: sc.ticks(), rate: sc.rate() });
 api.checkButton(() => {
-const r = rt.val(), n = ck.inputs.filter(i => i.checked).length;
-api.done(true, 'Self-check done' + (r >= 0 ? ': ' + ['Not yet', 'Close', 'Good'][r] : '') + '.', [n + ' of ' + it.checks.length + ' checklist points ticked.', 'Self-ratings are just for you: they never count toward mastery and are not saved.'], { record: false, scored: false });
+const r = sc.rate(), n = sc.ticks().length;
+api.done(true, 'Self-check done' + (r >= 0 ? ': ' + LF.journal.RATES[r] : '') + '.', [n + ' of ' + it.checks.length + ' checklist points ticked.',
+'Self-ratings are just for you: they never count toward mastery. They are kept only if you save this text to your journal.',
+ui.savePanel(entry, sc.el),
+ui.yours({ base: it.model.join(' '), checks: it.checks, src: 'Make it yours · ' + src, task: 'y:' + it.id, scene: it.scene })], { record: false, scored: false });
 }).textContent = 'Finish';
-ck.inputs[0].focus();
+sc.focus();
 });
 go.textContent = 'Compare with the model';
 ta.focus();
@@ -7480,6 +7495,429 @@ const go = btn('Read the scene', started ? '' : 'ghost', () => { pending = s; ct
 root.appendChild(U.el('section', { class: 'card tcard' }, [U.el('p', { class: 'kicker' }, started ? 'Scene' : 'Or read a short scene'), U.el('h3', null, s.t),
 U.el('p', { class: 'muted' }, s.en + ' Read it, then answer 4 questions (about 3 minutes).'), go]));
 });
+})(LF);
+/* js/shell/journal.js */
+(function (LF) {
+'use strict';
+const U = LF.util, S = LF.store, pack = LF.pack;
+const J = LF.journal = { CAP: 200, WARN: 190, MAX_TEXT: 3000, RATES: ['Not yet', 'Close', 'Good'] };
+J.NOT_STORED = 'Kept for this visit only: this browser\'s storage is full or blocked. Download your journal to keep a copy.';
+let key = '', list = [], stored = true, undoBuf = null, seq = 0;
+const ID = /^j[a-z0-9]{2,24}$/;
+const str = (s, n) => (typeof s === 'string' ? s.slice(0, n) : '');
+const strs = (a, n, len) => (Array.isArray(a) ? a.filter(x => typeof x === 'string' && x).slice(0, n).map(x => x.slice(0, len)) : []);
+const byAt = (a, b) => a.at - b.at;
+function cleanEntry(x) {
+if (!x || typeof x !== 'object' || !ID.test(x.id) || typeof x.at !== 'number' || !isFinite(x.at) || !U.isDay(x.d)) return null;
+const e = { id: x.id, at: x.at, d: x.d, kind: x.kind === 'yours' ? 'yours' : 'write', src: str(x.src, 120), task: str(x.task, 160), prompt: str(x.prompt, 400), text: str(x.text, J.MAX_TEXT) };
+if (U.isDay(x.ed)) e.ed = x.ed;
+['scene', 'cell', 'item', 'prev'].forEach(k => { const v = str(x[k], 120); if (v) e[k] = v; });
+const pre = str(x.pre, J.MAX_TEXT);
+if (pre) e.pre = pre;
+e.model = strs(x.model, 8, 400);
+e.checks = strs(x.checks, 12, 300);
+e.ticks = Array.isArray(x.ticks) ? x.ticks.filter((k, i, a) => Number.isInteger(k) && k >= 0 && k < e.checks.length && a.indexOf(k) === i).sort((a, b) => a - b) : [];
+e.rate = Number.isInteger(x.rate) && x.rate >= 0 && x.rate < J.RATES.length ? x.rate : -1;
+return e;
+}
+J.clean = function (raw) {
+if (!raw || typeof raw !== 'object' || raw.v !== 1 || !Array.isArray(raw.e)) return [];
+const seen = {}, out = [];
+raw.e.forEach(x => { const c = cleanEntry(x); if (c && !seen[c.id]) { seen[c.id] = 1; out.push(c); } });
+return out.sort(byAt).slice(-J.CAP);
+};
+const storage = () => { try { return typeof window !== 'undefined' && window.localStorage ? window.localStorage : null; } catch (e) { return null; } };
+function write() {
+try {
+const ls = storage();
+if (!ls) throw new Error('no storage');
+ls.setItem(key, JSON.stringify({ v: 1, e: list }));
+stored = true;
+} catch (e) { stored = false; }
+return stored;
+}
+J.init = function (k) {
+key = k; list = []; undoBuf = null; stored = true;
+let raw = null;
+try { const ls = storage(); if (!ls) throw new Error('no storage'); raw = ls.getItem(k); } catch (e) { stored = false; return list; }
+if (raw) { try { list = J.clean(JSON.parse(raw)); } catch (e) { list = []; } }
+return list;
+};
+J.key = () => key;
+J.stored = () => stored;
+J.count = () => list.length;
+J.all = () => list.slice().reverse(); // newest first
+J.get = id => list.filter(e => e.id === id)[0] || null;
+J.warning = function (dropped) {
+if (dropped) return 'Your journal is full (' + J.CAP + ' entries), so the oldest entry, from ' + dropped.d + ', was dropped to make room. Download your journal to keep everything.';
+if (list.length >= J.WARN) return 'Your journal holds ' + list.length + ' of ' + J.CAP + ' entries. When it is full, each new entry drops the oldest one. Download your journal to keep a copy.';
+return '';
+};
+J.add = function (f) {
+const last = list.length ? list[list.length - 1].at : 0;
+const e = cleanEntry(Object.assign({}, f, { id: 'j' + Date.now().toString(36) + (seq++ % 1296).toString(36), at: Math.max(Date.now(), last + 1), d: U.isDay(f && f.d) ? f.d : U.today() }));
+if (!e || !e.text.trim()) return null;
+let dropped = null;
+while (list.length >= J.CAP) dropped = list.shift();
+list.push(e);
+return { entry: e, stored: write(), dropped, warn: J.warning(dropped) };
+};
+J.update = function (id, p) {
+const k = list.findIndex(e => e.id === id);
+if (k < 0 || !p) return null;
+const x = Object.assign({}, list[k]);
+if (typeof p.text === 'string' && p.text !== x.text) { x.text = p.text; x.ed = U.today(); }
+if (p.ticks) x.ticks = p.ticks;
+if (p.rate != null) x.rate = p.rate;
+const e = cleanEntry(x);
+if (!e || !e.text.trim()) return null;
+list[k] = e;
+return { entry: e, stored: write() };
+};
+J.remove = function (id) {
+const e = J.get(id);
+if (!e) return null;
+list = list.filter(x => x !== e);
+undoBuf = [e];
+return { entry: e, stored: write() };
+};
+J.clear = function () {
+const n = list.length;
+if (n) undoBuf = list;
+list = [];
+return { n, stored: write() };
+};
+J.canUndo = () => !!(undoBuf && undoBuf.length);
+J.undo = function () {
+if (!J.canUndo()) return null;
+const back = undoBuf.filter(e => !J.get(e.id));
+undoBuf = null;
+list = list.concat(back).sort(byAt).slice(-J.CAP);
+return { entries: back, stored: write() };
+};
+J.fileName = (name, day) => 'language-frames-' + String(name || 'journal').toLowerCase().replace(/[^a-z0-9]+/g, '-') + '-journal-' + (day || U.today()) + '.txt';
+J.exportText = function (o) {
+o = o || {};
+const all = J.all(), L = [];
+L.push('Language Frames: my ' + (o.name || '') + ' writing journal');
+L.push('Downloaded on ' + (o.day || U.today()) + ' from this browser. ' + U.plural('entry', all.length, 'entries') + ', newest first.');
+L.push('Never graded: the model and the checklist are there to compare with.');
+all.forEach(e => {
+L.push('', '========================================');
+L.push(e.d + (e.src ? ' · ' + e.src : '') + (e.ed ? ' (edited ' + e.ed + ')' : ''));
+if (e.prompt) L.push('Task: ' + U.plain(e.prompt));
+L.push('', 'My text:', e.text);
+if (e.model.length) { L.push('', e.kind === 'yours' ? 'I started from:' : 'Model:'); e.model.forEach(m => L.push('  ' + U.plain(m))); }
+if (e.checks.length) {
+L.push('', 'Checklist (' + e.ticks.length + ' of ' + e.checks.length + ' ticked):');
+e.checks.forEach((c, k) => L.push('  [' + (e.ticks.indexOf(k) >= 0 ? 'x' : ' ') + '] ' + U.plain(c)));
+}
+if (e.rate >= 0) L.push('My rating: ' + J.RATES[e.rate]);
+});
+return L.join('\n') + '\n';
+};
+if (!pack) return;
+J.init('language-frames.' + pack.code + '.journal.v1');
+if (typeof document === 'undefined') return;
+const lang = pack.code, ROUTE = '#/frame/journal';
+const btn = (label, cls, fn, attrs) => { const b = U.el('button', Object.assign({ type: 'button', class: 'btn ' + (cls || '') }, attrs), label); b.addEventListener('click', fn); return b; };
+const fmtDay = d => { const p = String(d).split('-'); try { return new Date(+p[0], +p[1] - 1, +p[2], 12).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }); } catch (e) { return d; } };
+J.fmtDay = fmtDay;
+let sayEl = null, sayT = 0;
+J.say = function (text) {
+if (!sayEl || !document.body.contains(sayEl)) { sayEl = U.el('div', { class: 'sr', role: 'status', 'aria-live': 'polite', 'data-journal-say': '' }); document.body.appendChild(sayEl); }
+sayEl.textContent = '';
+clearTimeout(sayT);
+sayT = setTimeout(() => { sayEl.textContent = text; }, 60);
+};
+J.download = function () {
+const url = URL.createObjectURL(new Blob([J.exportText({ name: pack.name })], { type: 'text/plain;charset=utf-8' }));
+const a = U.el('a', { href: url, download: J.fileName(pack.name), class: 'sr' }, 'download');
+document.body.appendChild(a);
+a.click();
+a.remove();
+setTimeout(() => URL.revokeObjectURL(url), 4000);
+return J.fileName(pack.name);
+};
+function radios(legend, opts, name, type) {
+const fs = U.el('fieldset', { class: 'choices' }, U.el('legend', null, legend));
+const inputs = opts.map((o, k) => {
+const id = U.uid(name), inp = U.el('input', { type: type || 'radio', name, id, value: String(k) });
+fs.appendChild(U.el('label', { for: id, class: 'choice' }, [inp, U.el('span', null, U.rich(o.text, lang))]));
+return inp;
+});
+return { fs, inputs, val: () => { const c = inputs.filter(i => i.checked)[0]; return c ? +c.value : -1; } };
+}
+function keyRow(ta) {
+return U.el('div', { class: 'keys', role: 'group', 'aria-label': 'Special characters' }, (pack.chars || []).map(ch => {
+const b = U.el('button', { type: 'button', class: 'key', lang, 'aria-label': 'Insert ' + ch }, ch);
+b.addEventListener('mousedown', ev => ev.preventDefault());
+b.addEventListener('click', () => {
+if (ta.readOnly) return;
+const a = ta.selectionStart, z = ta.selectionEnd;
+ta.value = ta.value.slice(0, a) + ch + ta.value.slice(z);
+ta.focus(); ta.setSelectionRange(a + ch.length, a + ch.length);
+ta.dispatchEvent(new Event('input'));
+});
+return b;
+}));
+}
+const textP = (text, cls) => U.el('p', { class: 'jtext ' + (cls || ''), lang }, text);
+const ui = J.ui = { keyRow, radios };
+ui.writer = function (label, value) {
+const id = U.uid('wr'), ta = U.el('textarea', { id, class: 'wbox', rows: 4, lang, spellcheck: 'false', maxlength: J.MAX_TEXT });
+if (value) ta.value = value;
+return { el: U.el('div', { class: 'writer' }, [U.el('label', { for: id, class: 'flabel' }, label), keyRow(ta), ta]), ta };
+};
+ui.selfCheck = function (model, checks, head) {
+const box = U.el('div', { class: 'selfcheck' }, U.el('h3', null, head || 'Model'));
+model.forEach(t => { const s = U.el('span', { class: 'tl', lang }, U.plain(t)); box.appendChild(U.el('p', { class: 'model' }, s)); LF.hooks.example(s, U.plain(t), lang); });
+const ck = checks.length ? radios('Check your own text: tick what holds', checks.map(text => ({ text })), U.uid('ck'), 'checkbox') : null;
+const rt = radios('How close is yours?', J.RATES.map(text => ({ text })), U.uid('rt'));
+U.add(box, [ck && ck.fs, rt.fs]);
+return { el: box, rate: rt.val, ticks: () => (ck ? ck.inputs.map((x, k) => (x.checked ? k : -1)).filter(k => k >= 0) : []), focus: () => (ck ? ck.inputs[0] : rt.inputs[0]).focus() };
+};
+ui.savePanel = function (get, watch, onOpen) {
+const msg = U.el('p', { class: 'small jmsg' });
+const wrap = U.el('div', { class: 'jsave' });
+if (!String(get().text || '').trim()) { wrap.appendChild(U.el('p', { class: 'muted small' }, 'Nothing written, so there is nothing to save to your journal.')); return wrap; }
+let saved = null;
+const tell = t => { msg.textContent = t; J.say(t); };
+const b = btn('Save to my journal', 'jsavebtn', () => {
+if (saved) { J.remove(saved.id); saved = null; b.textContent = 'Save to my journal'; tell('Removed from your journal.'); return; }
+save(false);
+});
+function save(auto) {
+const r = J.add(get());
+if (!r) { tell('Nothing to save: the text is empty.'); return; }
+saved = r.entry;
+b.textContent = 'Remove from my journal';
+tell((auto ? 'Saved to your journal automatically.' : 'Saved to your journal.') + (r.stored ? '' : ' ' + J.NOT_STORED) + (r.warn ? ' ' + r.warn : ''));
+}
+const open = onOpen ? btn('Open my journal', 'ghost', onOpen) : U.el('a', { href: ROUTE, class: 'btn ghost' }, 'Open my journal');
+U.add(wrap, [U.el('div', { class: 'actions wrap' }, [b, open]), msg]);
+if (watch) watch.addEventListener('change', () => { if (saved) { const g = get(), r = J.update(saved.id, { ticks: g.ticks, rate: g.rate }); if (r) saved = r.entry; } });
+if (S.pref('journalAuto') === true) save(true);
+return wrap;
+};
+ui.yours = function (o, onOpen) {
+const pid = U.uid('yours'), panel = U.el('section', { class: 'yours', id: pid, hidden: true, 'aria-labelledby': pid + '-h' });
+const opener = btn('Make it yours (not scored)', 'yoursbtn', () => {
+panel.hidden = false;
+opener.setAttribute('aria-expanded', 'true');
+opener.remove();
+w.ta.focus();
+w.ta.setSelectionRange(w.ta.value.length, w.ta.value.length);
+}, { 'aria-expanded': 'false', 'aria-controls': pid });
+const prompt = 'Make it yours: change one thing so the sentence is true for you.';
+const w = ui.writer('Your version (not graded)', o.base);
+const hint = U.el('p', { class: 'small jmsg', 'aria-live': 'polite' });
+U.add(panel, [U.el('h3', { id: pid + '-h' }, 'Make it yours'),
+U.el('p', null, 'Now change one thing so the sentence is true for you: a person, a place, a time or a detail. Not scored.'),
+U.el('p', { class: 'model' }, ['You start from: ', U.el('span', { class: 'tl', lang }, o.base)]), w.el, hint]);
+const go = btn('Compare', 'primary', () => {
+if (U.norm(w.ta.value) === U.norm(o.base)) { hint.textContent = 'This is still the sentence you started from: change one thing to make it yours.'; w.ta.focus(); return; }
+if (!w.ta.value.trim()) { hint.textContent = 'Write your version first.'; w.ta.focus(); return; }
+hint.textContent = '';
+go.parentNode.remove();
+w.ta.readOnly = true;
+const sc = ui.selfCheck([o.base], o.checks || [], 'The sentence you started from');
+const get = () => ({ kind: 'yours', src: o.src, task: o.task, scene: o.scene, cell: o.cell, item: o.item, prompt, pre: o.base, text: w.ta.value, model: [o.base], checks: o.checks || [], ticks: sc.ticks(), rate: sc.rate() });
+U.add(panel, [sc.el, U.el('p', { class: 'muted small' }, 'Not graded: only you compare, with the sentence you started from and the checklist.'), ui.savePanel(get, sc.el, onOpen)]);
+sc.focus();
+});
+panel.appendChild(U.el('div', { class: 'actions' }, go));
+return U.el('div', { class: 'yourswrap' }, [opener, panel]);
+};
+LF.on('finished', (fb, x) => {
+if (!fb || !x || x.n !== 6 || !x.ok || !x.item || x.item.relearn || x.item.kind === 'write') return;
+const pv = x.card && x.card.querySelector('.preview'), inp = x.card && x.card.querySelector('input.tin');
+const base = ((pv && pv.textContent) || (inp && inp.value) || '').trim();
+if (!base) return;
+const D = LF.sceneData;
+fb.appendChild(ui.yours({ base, checks: D && D.checks ? D.checks : [], src: 'Make it yours · ' + (x.module ? x.module.title + ' · ' : '') + LF.LEVELS[5], task: 'y:' + x.item.id, cell: x.cell || (x.module ? x.module.id + '.6' : ''), item: x.item.id }));
+});
+const remember = st => { try { history.replaceState(st, ''); } catch (e) { /* no history api: the list opens */ } };
+const privacy = () => U.el('p', { class: 'muted small' }, 'Your writing stays in this browser (storage key ' + J.key() + ') and is never sent anywhere.' + (J.stored() ? '' : ' Storage is full or blocked here: entries last until you close the page, so download them to keep them.'));
+const rateText = e => (e.rate >= 0 ? 'Your rating: ' + J.RATES[e.rate] : 'Not rated');
+const focusEl = el => { if (el) { try { el.focus({ preventScroll: false }); } catch (e) { el.focus(); } } };
+function exportBtn(status) {
+return btn('Download my journal (.txt)', '', () => {
+if (!J.count()) { status('Your journal is empty: nothing to download yet.'); return; }
+status('Saved ' + J.download() + ' to your downloads.');
+});
+}
+function listView(root, note) {
+remember(null);
+U.clear(root);
+const h = U.el('h2', { tabindex: '-1' }, 'Writing journal');
+root.appendChild(h);
+root.appendChild(U.el('p', { class: 'intro' }, 'Your own sentences from the scenes and from "Make it yours", newest first. Never graded: open one to see it beside the model and the checklist, edit it, or write it again.'));
+root.appendChild(privacy());
+const msg = U.el('p', { class: 'small jmsg' });
+const status = t => { msg.textContent = t; J.say(t); };
+const top = U.el('div', { class: 'jstatus' }, msg);
+root.appendChild(top);
+let focus = null;
+if (note) {
+msg.textContent = note.text;
+J.say(note.text);
+if (note.undo && J.canUndo()) {
+focus = btn('Undo', '', () => { const r = J.undo(); const back = r ? r.entries : []; const t = back.length === 1 ? 'Entry restored.' : U.plural('entry', back.length, 'entries') + ' restored.'; listView(root, { text: t + (r && !r.stored ? ' ' + J.NOT_STORED : ''), focusId: back.length ? back[0].id : null }); });
+top.appendChild(focus);
+}
+}
+const warn = J.warning();
+if (warn) root.appendChild(U.el('p', { class: 'jwarn' }, [U.icon('info'), ' ', warn]));
+const all = J.all();
+if (!all.length) {
+root.appendChild(U.el('p', { class: 'jempty' }, 'Nothing saved yet. After a scene\'s writing task, or after "Make it yours" when you have built a sentence at the Create level, choose "Save to my journal".'));
+if (LF.views.scenes) root.appendChild(U.el('p', null, U.el('a', { href: '#/frame/scenes', class: 'btn' }, 'Open the scenes')));
+} else {
+root.appendChild(U.el('p', { class: 'muted small' }, U.plural('entry', all.length, 'entries') + '.'));
+root.appendChild(U.el('ul', { class: 'jlist' }, all.map(e => {
+const ob = btn(e.src + ' · ' + fmtDay(e.d), 'jopen', () => entryView(root, e.id), { 'data-id': e.id });
+if (note && note.focusId === e.id) focus = ob;
+return U.el('li', { class: 'card jentry' }, [U.el('h3', { class: 'jhead' }, ob),
+e.prompt ? U.el('p', { class: 'muted small jprompt' }, U.rich(e.prompt, lang)) : null,
+textP(e.text, 'clip'), U.el('p', { class: 'small muted' }, rateText(e) + (e.ed ? ' · edited ' + fmtDay(e.ed) : ''))]);
+})));
+}
+root.appendChild(U.el('div', { class: 'actions wrap' }, [exportBtn(status), U.el('a', { href: '#/progress', class: 'btn ghost' }, 'Journal settings')]));
+if (focus) focusEl(focus); else if (note) focusEl(h);
+return h;
+}
+function checklist(e) {
+if (!e.checks.length) return null;
+return U.el('ul', { class: 'jchecks' }, e.checks.map((c, k) => {
+const on = e.ticks.indexOf(k) >= 0;
+return U.el('li', { class: on ? 'on' : 'off' }, [U.el('span', { class: 'jmark', 'aria-hidden': 'true' }, on ? '✓' : '–'), U.el('span', { class: 'sr' }, on ? 'Ticked: ' : 'Not ticked: '), U.el('span', null, U.rich(c, lang))]);
+}));
+}
+function modelCol(e) {
+const col = U.el('section', { class: 'jcol', 'aria-label': e.kind === 'yours' ? 'The sentence you started from' : 'Model' }, U.el('h3', null, e.kind === 'yours' ? 'You started from' : 'Model'));
+e.model.forEach(t => { const s = U.el('span', { class: 'tl', lang }, U.plain(t)); col.appendChild(U.el('p', { class: 'model' }, s)); LF.hooks.example(s, U.plain(t), lang); });
+if (e.checks.length) U.add(col, [U.el('h3', null, 'Checklist (' + e.ticks.length + ' of ' + e.checks.length + ' ticked)'), checklist(e)]);
+return col;
+}
+function entryView(root, id, note) {
+const e = J.get(id);
+if (!e) return listView(root);
+remember({ lfJournal: id });
+U.clear(root);
+root.appendChild(U.el('div', { class: 'runbar' }, btn('← All entries', 'ghost', () => listView(root, { text: '' }))));
+const h = U.el('h2', { tabindex: '-1' }, e.src || 'Journal entry');
+root.appendChild(h);
+root.appendChild(U.el('p', { class: 'muted' }, fmtDay(e.d) + (e.ed ? ' · edited ' + fmtDay(e.ed) : '') + ' · ' + rateText(e)));
+if (e.prompt) root.appendChild(U.el('p', { class: 'jprompt' }, U.rich(e.prompt, lang)));
+const msg = U.el('p', { class: 'small jmsg' });
+const mine = U.el('section', { class: 'jcol jmine', 'aria-label': 'Your text' }, [U.el('h3', null, 'Your text'), textP(e.text)]);
+const cols = [mine, modelCol(e)];
+const prev = e.prev && J.get(e.prev);
+if (prev) cols.push(U.el('section', { class: 'jcol', 'aria-label': 'Your earlier attempt' }, [U.el('h3', null, 'Earlier attempt, ' + fmtDay(prev.d)), textP(prev.text)]));
+root.appendChild(U.el('div', { class: 'jcompare' + (cols.length > 2 ? ' three' : '') }, cols));
+const edit = btn('Edit', '', () => editMode());
+const again = btn('Write it again', 'primary', () => againView(root, e.id));
+const del = btn('Delete', 'danger', () => {
+const r = J.remove(e.id);
+listView(root, { text: 'Entry deleted.' + (r && !r.stored ? ' ' + J.NOT_STORED : ''), undo: true });
+});
+const acts = U.el('div', { class: 'actions wrap' }, [again, edit, del]);
+root.appendChild(acts);
+root.appendChild(msg);
+function editMode() {
+const w = ui.writer('Edit your text', e.text);
+U.clear(mine);
+const save = btn('Save changes', 'primary', () => {
+if (!w.ta.value.trim()) { msg.textContent = 'The text is empty: write something, or delete the entry instead.'; J.say(msg.textContent); w.ta.focus(); return; }
+const r = J.update(e.id, { text: w.ta.value });
+entryView(root, e.id, { text: 'Changes saved.' + (r && !r.stored ? ' ' + J.NOT_STORED : ''), focus: 'edit' });
+});
+const cancel = btn('Cancel', 'ghost', () => entryView(root, e.id, { text: 'Edit cancelled: nothing changed.', focus: 'edit' }));
+U.add(mine, [U.el('h3', null, 'Your text'), w.el, U.el('div', { class: 'actions' }, [save, cancel])]);
+acts.hidden = true;
+w.ta.focus();
+}
+if (note && note.text) { msg.textContent = note.text; J.say(note.text); }
+focusEl(note && note.focus === 'edit' ? edit : h);
+return h;
+}
+function againView(root, id) {
+const e = J.get(id);
+if (!e) return listView(root);
+remember({ lfJournal: id, again: 1 });
+U.clear(root);
+root.appendChild(U.el('div', { class: 'runbar' }, btn('← Back to the entry', 'ghost', () => entryView(root, e.id))));
+const h = U.el('h2', { tabindex: '-1' }, 'Write it again');
+root.appendChild(h);
+if (e.prompt) root.appendChild(U.el('p', { class: 'jprompt' }, U.rich(e.prompt, lang)));
+root.appendChild(U.el('p', { class: 'muted small' }, 'Your earlier text stays beside the box. Write a new version, then compare both with the ' + (e.kind === 'yours' ? 'sentence you started from' : 'model') + ' and the checklist. Not graded.'));
+const w = ui.writer('Your new attempt (not graded)', e.pre || '');
+const hint = U.el('p', { class: 'small jmsg', 'aria-live': 'polite' });
+const newCol = U.el('section', { class: 'jcol', 'aria-label': 'Your new attempt' }, [U.el('h3', null, 'New attempt'), w.el, hint]);
+root.appendChild(U.el('div', { class: 'jcompare' }, [U.el('section', { class: 'jcol', 'aria-label': 'Your earlier text' }, [U.el('h3', null, 'Earlier, ' + fmtDay(e.d)), textP(e.text)]), newCol]));
+const go = btn('Compare with the ' + (e.kind === 'yours' ? 'start' : 'model'), 'primary', () => {
+if (!w.ta.value.trim()) { hint.textContent = 'Write your new attempt first.'; w.ta.focus(); return; }
+hint.textContent = '';
+go.parentNode.remove();
+w.ta.readOnly = true;
+const sc = ui.selfCheck(e.model, e.checks, e.kind === 'yours' ? 'The sentence you started from' : 'Model');
+const get = () => ({ kind: e.kind, src: e.src, task: e.task, scene: e.scene, cell: e.cell, item: e.item, prompt: e.prompt, pre: e.pre, text: w.ta.value, model: e.model, checks: e.checks, ticks: sc.ticks(), rate: sc.rate(), prev: e.id });
+U.add(root, [sc.el, ui.savePanel(get, sc.el, () => listView(root, { text: '' }))]);
+sc.focus();
+});
+root.appendChild(U.el('div', { class: 'actions' }, go));
+w.ta.focus();
+return h;
+}
+J.view = listView; J.entryView = entryView; J.againView = againView;
+LF.views.journal = { title: 'Writing journal', icon: 'book', blurb: 'Your own sentences from the scenes and "Make it yours": saved in this browser only, never graded.', render(root) {
+const st = history.state || {}, e = st.lfJournal && J.get(st.lfJournal);
+if (e && st.again) againView(root, e.id); else if (e) entryView(root, e.id); else listView(root);
+} };
+LF.on('settings', root => {
+const hid = U.uid('jset'), msg = U.el('p', { class: 'small jmsg' });
+const status = t => { msg.textContent = t; J.say(t); };
+const cid = U.uid('jauto'), auto = U.el('input', { type: 'checkbox', id: cid, checked: S.pref('journalAuto') === true });
+auto.addEventListener('change', () => { S.pref('journalAuto', auto.checked ? true : null); status(auto.checked ? 'Your writing will be saved to your journal automatically.' : 'Saving automatically is off: you choose "Save to my journal" for each text.'); });
+let armed = false;
+const del = btn('Delete my journal', 'danger', () => {
+if (!J.count()) { status('Your journal is already empty.'); return; }
+if (!armed) { armed = true; del.textContent = 'Press again to delete ' + U.plural('entry', J.count(), 'entries'); status('This deletes every text in your journal in this browser. Download it first if you want a copy.'); return; }
+armed = false;
+const r = J.clear();
+del.textContent = 'Delete my journal';
+count.textContent = countText();
+status('Journal deleted (' + U.plural('entry', r.n, 'entries') + ').' + (r.stored ? '' : ' ' + J.NOT_STORED));
+const undo = btn('Undo', '', () => { const u = J.undo(); undo.remove(); count.textContent = countText(); status(u ? U.plural('entry', u.entries.length, 'entries') + ' restored.' : 'Nothing to restore.'); del.focus(); });
+msg.after(undo);
+undo.focus();
+});
+const countText = () => (J.count() ? 'Your journal: ' + U.plural('entry', J.count(), 'entries') + '.' : 'Your journal is empty.');
+const count = U.el('p', null, countText());
+root.appendChild(U.el('section', { class: 'jset', 'aria-labelledby': hid }, [U.el('h4', { id: hid }, 'Writing journal'), count,
+U.el('label', { for: cid, class: 'choice' }, [auto, U.el('span', null, 'Save my writing automatically (off: you choose for each text)')]),
+U.el('div', { class: 'actions wrap' }, [U.el('a', { href: ROUTE, class: 'btn' }, 'Open my journal'), exportBtn(status), del]), msg,
+U.el('p', { class: 'muted small' }, 'Your writing stays in this browser (storage key ' + J.key() + ') and is never sent anywhere. Nothing is kept unless you choose "Save to my journal" or switch on saving automatically. Reset progress asks whether to keep the journal.' + (J.stored() ? '' : ' Storage is full or blocked here: the journal lasts until you close the page.'))]));
+setTimeout(resetChoice, 0); // the Your data section is added after this hook
+});
+function resetChoice() {
+const reset = document.querySelector('#app .data .btn.danger'), sec = reset && reset.closest('.data');
+if (!sec || sec.querySelector('.jreset')) return;
+const keep = radios('When I reset progress', [{ text: 'Keep my writing journal' }, { text: 'Delete my writing journal too' }], U.uid('jr'));
+keep.inputs[0].checked = true;
+keep.fs.classList.add('jreset');
+(reset.parentNode.parentNode === sec ? reset.parentNode : reset).after(keep.fs);
+sec.addEventListener('click', ev => {
+if (!reset.contains(ev.target)) return;
+const erase = /again/i.test(reset.textContent), both = keep.val() === 1;
+if (erase && both) J.clear();
+setTimeout(() => {
+const m = document.querySelector('#app .data .status');
+if (m) m.textContent += ' ' + (erase ? (both ? 'Your writing journal was deleted too.' : 'Your writing journal was kept.') : (both ? 'Your writing journal will be deleted too.' : 'Your writing journal is kept.'));
+}, 0);
+}, true);
+}
 })(LF);
 /* js/shell/app.js */
 (function (LF) {
