@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <!-- tool4that:head -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-JfuDqmIAoIA6TsFTg8tFarG7Vm9xvnnUc92NdjTg/YM='; style-src 'unsafe-inline'; img-src data:; font-src data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-jOw8W6WZZKbEi6HGZ58OXuDGDSUz3pZjyK774QGa528='; style-src 'unsafe-inline'; img-src data:; font-src data:; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <link rel="canonical" href="https://freeapp4that.store/language-frames/spanish/">
 <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%20100%20100%27%3E%3Ctext%20y%3D%27.9em%27%20font-size%3D%2790%27%3E%F0%9F%A7%A9%3C%2Ftext%3E%3C%2Fsvg%3E">
@@ -277,6 +277,7 @@ td.soon { color: var(--soon); font-style: italic; background: var(--surface2); }
 .choices.inline { display: flex; flex-wrap: wrap; gap: 0 var(--sp-2); }
 .choices.inline legend { width: 100%; }
 .row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0; }
+.row[hidden] { display: none; }
 .lbl { font-weight: 600; min-width: 4.5em; }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; list-style: none; margin: 0; padding: 0; }
 .chip { border: 1px solid var(--border); border-radius: 99px; padding: 4px 12px; background: var(--surface); }
@@ -1496,7 +1497,7 @@ return U.el('tr', null, tds);
 const cap = U.el('caption', null, [group.label + ': ', U.el('span', { lang }, entry.label), ' (' + entry.gloss + ')']);
 const t = U.el('table', { class: 'grid' }, [cap, U.el('thead', null, U.el('tr', null, head)), U.el('tbody', null, body)]);
 const notes = group.rows.filter(r => f.rowNotes && f.rowNotes[r.id]).map(r => U.el('p', { class: 'rownote' }, U.rich(f.rowNotes[r.id], lang)));
-const wrapAttrs = cols.length > 2 ? { class: 'gridwrap', tabindex: '0', role: 'region', 'aria-label': group.label + ' table, all tenses' } : { class: 'gridwrap' };
+const wrapAttrs = cols.length > 2 ? { class: 'gridwrap', tabindex: '0', role: 'region', 'aria-label': group.label + ' table, all ' + (f.columnNoun || 'tense') + 's' } : { class: 'gridwrap' };
 return U.el('div', wrapAttrs, [t].concat(notes));
 };
 LF.frame.view = function (host, pack, st) {
@@ -1508,7 +1509,8 @@ host.appendChild(U.el('h2', { id: 'grid-h', tabindex: '-1' }, f.title));
 const avail = f.columns.filter(c => c.available);
 const wide = !window.matchMedia || window.matchMedia('(min-width: 700px)').matches;
 if (!st.col || (st.col !== 'all' && !avail.some(c => c.id === st.col))) st.col = wide ? 'all' : avail[0].id;
-const tsw = U.el('div', { class: 'seg-switch', role: 'group', 'aria-label': 'Tense' });
+const colNoun = f.columnNoun || 'tense';
+const tsw = U.el('div', { class: 'seg-switch', role: 'group', 'aria-label': U.cap(colNoun) });
 avail.map(c => ({ id: c.id, label: c.label, lang })).concat([{ id: 'all', label: 'All ' + avail.length }]).forEach((c, k) => {
 const b = U.el('button', { type: 'button', class: 'btn tog', 'data-col': c.id, 'aria-pressed': String(st.col === c.id), lang: c.lang }, c.label);
 b.addEventListener('click', () => {
@@ -1520,7 +1522,7 @@ if (again) again.focus();
 tsw.appendChild(b);
 });
 const soon = f.columns.filter(c => !c.available);
-const tenseRow = [U.el('span', { class: 'lbl' }, 'Tense:'), tsw];
+const tenseRow = [U.el('span', { class: 'lbl' }, U.cap(colNoun) + ':'), tsw];
 if (soon.length) tenseRow.push(U.el('ul', { class: 'chips', 'aria-label': 'Coming soon' }, soon.map(c => U.el('li', { class: 'chip soon' }, [U.el('span', { lang }, c.label), ' (coming soon)']))));
 host.appendChild(U.el('div', { class: 'row' }, tenseRow));
 const shown = st.col === 'all' ? avail : avail.filter(c => c.id === st.col);
