@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <!-- tool4that:head -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-8tQg5cj/CtvBrPEOcOxiN9OC2NCIwVSSRNFBphu6Tro='; style-src 'unsafe-inline'; img-src data:; font-src data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-VcmNo9blnibDH0FY/qwPljTtBdZzq5xOeA5Jy04D+ho='; style-src 'unsafe-inline'; img-src data:; font-src data:; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <link rel="canonical" href="https://freeapp4that.store/language-frames/german/">
 <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%20100%20100%27%3E%3Ctext%20y%3D%27.9em%27%20font-size%3D%2790%27%3E%F0%9F%A7%A9%3C%2Ftext%3E%3C%2Fsvg%3E">
@@ -777,6 +777,7 @@ const U = LF.util = {};
 LF.kinds = LF.kinds || {};
 LF.views = LF.views || {};
 LF.hooks = LF.hooks || {};
+LF.routes = LF.routes || {};
 ['example', 'settings', 'today', 'gridRow'].forEach(h => { if (typeof LF.hooks[h] !== 'function') LF.hooks[h] = function () {}; });
 LF.on = function (name, fn) {
 const prev = LF.hooks[name];
@@ -793,15 +794,30 @@ U.norm = s => String(s == null ? '' : s).replace(/\s+/g, ' ').trim().toLowerCase
 U.foldPairs = [];
 U.setFold = pairs => { U.foldPairs = pairs.slice(); };
 U.fold = s => { let t = U.norm(s); U.foldPairs.forEach(p => { t = t.split(p[0]).join(p[1]); }); return t; };
-U.judge = function (input, accepts, strip) {
-const n = U.norm(input);
+U.caseMatters = false;
+U.setCase = on => { U.caseMatters = !!on; };
+const keepCase = s => String(s == null ? '' : s).replace(/\s+/g, ' ').trim();
+function caseOk(typed, want, initial) {
+if (typed === want) return true;
+return initial !== false && typed.slice(1) === want.slice(1) && typed.charAt(0).toLowerCase() === want.charAt(0).toLowerCase();
+}
+U.judge = function (input, accepts, strip, o) {
+const n = U.norm(input), raw = keepCase(input), initial = o && o.initial;
 if (!n) return { status: 'empty' };
-const cands = [n];
-(strip || []).forEach(w => { const p = U.norm(w) + ' '; if (n.indexOf(p) === 0) cands.push(n.slice(p.length)); });
+const cands = [[n, raw, initial]];
+(strip || []).forEach(w => { const p = U.norm(w) + ' '; if (n.indexOf(p) === 0) cands.push([n.slice(p.length), raw.slice(p.length), false]); });
 const acc = accepts.map(U.norm);
-for (const c of cands) { const k = acc.indexOf(c); if (k >= 0) return { status: 'correct', match: accepts[k] }; }
+let caseMiss = null;
 for (const c of cands) {
-const f = U.fold(c);
+for (let k = 0; k < acc.length; k++) {
+if (acc[k] !== c[0]) continue;
+if (!U.caseMatters || caseOk(c[1], keepCase(accepts[k]), c[2])) return { status: 'correct', match: accepts[k] };
+if (!caseMiss) caseMiss = { status: 'near', suggestion: accepts[k], reason: 'case' };
+}
+}
+if (caseMiss) return caseMiss;
+for (const c of cands) {
+const f = U.fold(c[0]);
 for (let k = 0; k < acc.length; k++) if (U.fold(acc[k]) === f) return { status: 'near', suggestion: accepts[k] };
 }
 return { status: 'wrong' };
@@ -851,15 +867,17 @@ return e;
 const ICON = { ok: 'M3.5 8.5l3 3 6-7', bad: 'M4 4l8 8M12 4l-8 8', info: 'M8 7v5M8 4.2v.1' };
 U.icon = (name, cls) => U.svg('svg', { class: 'ico ' + (cls || ''), viewBox: '0 0 16 16', width: 16, height: 16, 'aria-hidden': 'true', focusable: 'false' },
 U.svg('path', { d: ICON[name] || ICON.info, fill: 'none', stroke: 'currentColor', 'stroke-width': 2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }));
+U.caseOnly = (sugg, typed) => typed != null && keepCase(typed) !== String(sugg) && U.norm(typed) === U.norm(sugg);
 U.marked = function (sugg, typed, specials) {
 const f = document.createDocumentFragment(), s = String(sugg), t = typed == null ? null : U.norm(typed);
 const sp = (specials || []).map(c => c.toLowerCase());
 const same = t != null && t.length === s.length;
+const raw = typed == null ? null : keepCase(typed), caseOnly = raw != null && raw !== s && raw.toLowerCase() === s.toLowerCase();
 let run = '';
 const flush = () => { if (run) { f.appendChild(document.createTextNode(run)); run = ''; } };
 for (let k = 0; k < s.length; k++) {
 const c = s.charAt(k), lc = c.toLowerCase();
-if (same ? lc !== t.charAt(k) : sp.indexOf(lc) >= 0) { flush(); f.appendChild(U.el('mark', { class: 'fix' }, c)); }
+if (caseOnly ? c !== raw.charAt(k) : same ? lc !== t.charAt(k) : sp.indexOf(lc) >= 0) { flush(); f.appendChild(U.el('mark', { class: 'fix' }, c)); }
 else run += c;
 }
 flush();
@@ -874,23 +892,30 @@ U.clear = e => { while (e.firstChild) e.removeChild(e.firstChild); return e; };
 const S = LF.store = {};
 const U = LF.util;
 const ID = /^[\p{L}\p{N}._:\/ -]{1,120}$/u;
-const ROUTE = /^#\/(today|map|frames|progress|review|run\/[A-Za-z0-9]{1,8}\.[1-6]|frame\/[a-z][a-z0-9-]{0,30})$/;
+const ROUTE = /^#\/(today|map|frames|progress|review|run\/[A-Za-z0-9]{1,8}\.[1-6]|frame\/[a-z][a-z0-9-]{0,30}|[a-z]{1,20}\/[A-Za-z0-9-]{1,40})$/;
+const LEARN = /^[A-Za-z0-9]{1,8}\.[1-6]#\d{1,2}$/;
 const PREF = /^[A-Za-z][\w.-]{0,30}$/;
 const prefOk = v => typeof v === 'boolean' || (typeof v === 'number' && isFinite(v)) || (typeof v === 'string' && /^[\p{L}\p{N} ._:,()\/+-]{0,80}$/u.test(v));
 const BOX = S.BOX = [0, 1, 3, 7, 16, 35];
-S.NEW_PER_DAY = 10;
+S.NEW_PER_DAY = 12;
+S.DUE_SHOWN = 40;
+S.dueLabel = n => (n > S.DUE_SHOWN ? S.DUE_SHOWN + '+' : String(n));
+S.LOAD_LOW = 30;
+S.LOAD_HIGH = 60;
 let key = null, state = blank(), pools = {};
-function blank() { return { v: 1, m: 2, theme: 'auto', items: {}, cells: {}, prefs: {}, last: '', nd: { d: '', n: 0 } }; }
+function blank() { return { v: 1, m: 3, theme: 'auto', items: {}, cells: {}, prefs: {}, last: '', nd: { d: '', n: 0 }, rv: { d: '', n: 0 }, learn: [] }; }
 const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
 const day = s => (U.isDay(s) ? s : '');
 const int = (x, lo, hi) => Math.max(lo, Math.min(hi, x | 0));
 function clean(p) {
 if (!p || typeof p !== 'object' || p.v !== 1 || !p.items || typeof p.items !== 'object' || !p.cells || typeof p.cells !== 'object') return null;
-const out = blank(), today = U.today(), old = p.m !== 2;
+const out = blank(), today = U.today(), old = p.m !== 2 && p.m !== 3, m2 = p.m === 2;
 if (p.theme === 'light' || p.theme === 'dark') out.theme = p.theme;
 if (p.prefs && typeof p.prefs === 'object') Object.keys(p.prefs).slice(0, 40).forEach(k => { if (PREF.test(k) && prefOk(p.prefs[k])) out.prefs[k] = p.prefs[k]; });
 if (typeof p.last === 'string' && ROUTE.test(p.last)) out.last = p.last;
-if (p.nd && day(p.nd.d)) out.nd = { d: p.nd.d, n: int(p.nd.n, 0, 999) };
+if (p.nd && day(p.nd.d) && typeof p.nd.n === 'number' && isFinite(p.nd.n)) out.nd = { d: p.nd.d, n: Math.round(1e6 * Math.max(0, Math.min(999, p.nd.n))) / 1e6 };
+if (p.rv && day(p.rv.d)) out.rv = { d: p.rv.d, n: int(p.rv.n, 0, 9999) };
+if (Array.isArray(p.learn)) out.learn = p.learn.filter(k => typeof k === 'string' && LEARN.test(k)).slice(0, 300);
 Object.keys(p.items).forEach(k => {
 const it = p.items[k];
 if (!ID.test(k) || k.indexOf(':') < 1 || k === '__proto__' || !it || !Array.isArray(it.r)) return;
@@ -907,6 +932,12 @@ o.d = day(t) ? U.addDays(t, BOX[o.b]) : today;
 }
 if (it.k === 'c' || it.k === 'p') o.k = it.k;
 if (it.p === 1) o.p = 1;
+if (day(it.ld)) o.ld = it.ld;
+if (day(it.pd)) o.pd = it.pd;
+if (p.m !== 3 && r[r.length - 1] === 1 && day(t)) {
+if (!o.ld) o.ld = t;
+if (!o.pd && o.p && o.k !== 'c') o.pd = t;
+}
 });
 Object.keys(p.cells).forEach(k => {
 const c = p.cells[k];
@@ -915,11 +946,33 @@ const o = out.cells[k] = { first: typeof c.first === 'string' ? c.first.slice(0,
 if (day(c.c0)) o.c0 = c.c0;
 if (day(c.c1)) o.c1 = c.c1;
 if (c.rs === true) o.rs = true;
+if (day(c.dd)) { o.dd = c.dd; o.dn = int(c.dn, 0, 1e6); o.dk = int(c.dk, 0, o.dn); }
+if (day(c.dc)) o.dc = c.dc;
+if (day(c.dp) && o.dc) o.dp = c.dp;
 });
 if (old) migrate(out, today);
+if (m2) Object.keys(out.cells).forEach(cid => {
+if (out.cells[cid].rs || !strongM2(out, cid)) return;
+out.cells[cid].rs = true;
+dueNow(out, cid, today);
+});
 return out;
 }
 S.clean = clean;
+const dueNow = (st, cid, today) => Object.keys(st.items).forEach(k => { if (k.indexOf(cid + ':') === 0 && st.items[k].d > today) st.items[k].d = today; });
+function strongM2(st, cid) {
+let n = 0, ok = 0, distinct = 0, choice = 0, produce = 0, prod = false;
+Object.keys(st.items).forEach(k => {
+if (k.indexOf(cid + ':') !== 0) return;
+const it = st.items[k];
+distinct++; n += it.r.length; ok += it.r.reduce((a, b) => a + b, 0);
+if (it.k === 'c') choice++; else if (it.k === 'p') produce++;
+if (it.p) prod = true;
+});
+if (!prod && !produce && choice) prod = Object.keys(st.items).some(k => k.indexOf(cid.split('.')[0] + '.') === 0 && st.items[k].p);
+const c = st.cells[cid], need = Math.min(6, pools[cid] || 6);
+return n >= Math.min(12, need * 3) && distinct >= need && ok / n >= 0.8 && !!(c.c0 && c.c1 && U.days(c.c0, c.c1) >= 3) && !(choice > produce && !prod);
+}
 function migrate(st, today) {
 Object.keys(st.cells).forEach(cid => {
 const c = st.cells[cid], pre = cid + ':';
@@ -936,7 +989,7 @@ if (!c.c1 || it.t > c.c1) c.c1 = it.t;
 });
 if (n >= 8 && ok / n >= 0.8 && c.later) {
 c.rs = true;
-Object.keys(st.items).forEach(k => { if (k.indexOf(pre) === 0 && st.items[k].d > today) st.items[k].d = today; });
+dueNow(st, cid, today);
 }
 });
 }
@@ -966,9 +1019,26 @@ S.save();
 return value;
 };
 S.setPools = p => { pools = p || {}; };
+let twins = {};
+S.setTwins = t => { twins = t || {}; };
+S.twin = function (cid) {
+if (own(twins, cid)) return twins[cid];
+const m = /^(.+)\.([1-6])$/.exec(cid);
+return m && m[2] !== '3' && m[2] !== '6' ? m[1] + '.3' : null;
+};
 S.cellOf = id => id.slice(0, id.indexOf(':'));
 S.item = id => state.items[id] || null;
-S.newToday = d => (state.nd.d === (d || U.today()) ? state.nd.n : 0);
+S.newToday = d => (state.nd.d === (d || U.today()) ? Math.round(1e4 * state.nd.n) / 1e4 : 0);
+S.learnSeen = k => state.learn.indexOf(k) >= 0;
+S.learnDone = function (k) { if (LEARN.test(k) && state.learn.indexOf(k) < 0) { state.learn.push(k); S.save(); } };
+S.reviewedToday = d => (state.rv.d === (d || U.today()) ? state.rv.n : 0);
+S.load = d => S.reviewedToday(d) + S.due(d).length;
+S.newAllowance = function (d) {
+const L = S.load(d), cap = L <= S.LOAD_LOW ? S.NEW_PER_DAY : L >= S.LOAD_HIGH ? 0 : Math.round(S.NEW_PER_DAY * (S.LOAD_HIGH - L) / (S.LOAD_HIGH - S.LOAD_LOW));
+return Math.max(0, cap - S.newToday(d));
+};
+const boxFor = g => { let k = 0; while (k < 5 && BOX[k + 1] <= g) k++; return k; };
+S.boxFor = boxFor;
 S.record = function (id, ok, o) {
 o = typeof o === 'string' ? { day: o } : o || {};
 if (o.scored === false) return;
@@ -977,34 +1047,54 @@ let it = state.items[id];
 if (!it) {
 it = state.items[id] = { r: [], t: '', b: 0, d: d };
 if (state.nd.d !== d) state.nd = { d: d, n: 0 };
-state.nd.n++;
+if (!/^L\./.test(id)) state.nd.n = Math.round(1e6 * (state.nd.n + (o.cost == null ? 1 : Math.max(0, +o.cost || 0)))) / 1e6;
+}
+const gap = day(it.t) ? U.days(it.t, d) : 0;
+if (it.b >= 1 && !(it.d > d) && !/^L\./.test(id)) {
+if (state.rv.d !== d) state.rv = { d: d, n: 0 };
+state.rv.n++;
 }
 it.r.push(ok ? 1 : 0);
 if (it.r.length > 3) it.r = it.r.slice(-3);
 it.t = d;
 if (!ok) it.b = 1;
-else if (!(it.d > d)) it.b = Math.min(5, (it.b || 0) + 1);
+else if (!(it.d > d)) it.b = Math.min(5, Math.max((it.b || 0) + 1, it.b ? boxFor(gap) : 0));
 else it.b = Math.max(1, it.b || 0);
 it.d = U.addDays(d, BOX[it.b]);
 it.k = o.format === 'choice' ? 'c' : 'p';
-if (ok && it.k === 'p') it.p = 1;
+if (ok) it.ld = d;
+if (ok && it.k === 'p') { it.p = 1; it.pd = d; }
 const cid = S.cellOf(id);
 const c = state.cells[cid] || (state.cells[cid] = { first: d, later: false, n: 0 });
 if (!c.first) c.first = d;
 c.n = (c.n || 0) + 1;
 if (ok && d !== c.first) c.later = true;
 if (ok) { if (!c.c0 || d < c.c0) c.c0 = d; if (!c.c1 || d > c.c1) c.c1 = d; }
+if (c.c0 && U.days(c.c0, d) >= 3) {
+if (c.dd !== d) { c.dd = d; c.dn = 0; c.dk = 0; }
+c.dn++;
+if (ok) c.dk++;
+const pre = cid + ':';
+let right = 0;
+Object.keys(state.items).forEach(k => { if (k.indexOf(pre) === 0 && state.items[k].ld === d) right++; });
+if (right >= checkItems(cid) && c.dk / c.dn >= 0.75) { if (c.dc !== d) { if (c.dc) c.dp = c.dc; c.dc = d; } }
+else if (c.dc === d) { if (c.dp) c.dc = c.dp; else delete c.dc; delete c.dp; }
+}
 S.save();
 };
+const needItems = cid => Math.min(6, pools[cid] || 6);
+const checkItems = cid => Math.min(4, needItems(cid));
 S.due = function (d) {
 d = d || U.today();
 return Object.keys(state.items).filter(k => { const it = state.items[k]; return it.b >= 1 && it.d <= d && !/^L\./.test(k); });
 };
-S.RULE = 'Strong = at least 12 results over 6 different items, 80% or more correct, with correct answers on two days at least 3 days apart (and one typed answer where a level is mostly multiple choice).';
+S.RULE = 'Strong = at least 12 results over 6 different items, 80% or more correct, then a check 3 or more days later: 4 different items right on one day (75% of that day\'s answers or more), including one typed answer on this topic.';
 S.cellStats = function (cid, today) {
 today = today || U.today();
-let n = 0, correct = 0, missed = 0, distinct = 0, due = 0, choice = 0, produce = 0, prodOk = false;
-const pre = cid + ':';
+let n = 0, correct = 0, missed = 0, distinct = 0, due = 0, choice = 0, produce = 0;
+const pre = cid + ':', c = state.cells[cid];
+const late = d => !!(c && c.c0 && d && U.days(c.c0, d) >= 3);
+let prodOk = false;
 Object.keys(state.items).forEach(k => {
 if (k.indexOf(pre) !== 0) return;
 const it = state.items[k], r = it.r;
@@ -1014,31 +1104,27 @@ correct += r.reduce((a, b) => a + b, 0);
 if (r[r.length - 1] === 0) missed++;
 if (it.b >= 1 && it.d <= today) due++;
 if (it.k === 'c') choice++; else if (it.k === 'p') produce++;
-if (it.p) prodOk = true;
+if (late(it.pd)) prodOk = true;
 });
-if (!prodOk && !produce && choice) {
-const mpre = cid.split('.')[0] + '.';
-prodOk = Object.keys(state.items).some(k => k.indexOf(mpre) === 0 && state.items[k].p);
-}
-const c = state.cells[cid];
+const choiceCell = choice > produce, tw = S.twin(cid);
+if (choiceCell && !prodOk && tw) prodOk = Object.keys(state.items).some(k => k.indexOf(tw + ':') === 0 && late(state.items[k].pd));
 const pct = n ? Math.round(100 * correct / n) : 0;
-const needItems = Math.min(6, pools[cid] || 6), needN = Math.min(12, needItems * 3);
-const spaced = !!(c && c.c0 && c.c1 && U.days(c.c0, c.c1) >= 3);
-const choiceCell = choice > produce;
+const need = needItems(cid), needN = Math.min(12, need * 3);
+const checked = !!(c && c.dc);
 const missing = [];
 if (n < needN) missing.push(U.plural('more result', needN - n));
-if (distinct < needItems) missing.push(U.plural('more different item', needItems - distinct));
+if (distinct < need) missing.push(U.plural('more different item', distinct ? need - distinct : need));
 if (n && correct / n < 0.8) missing.push('80% or more correct');
-if (!spaced) missing.push('correct answers on two days at least 3 days apart');
-if (choiceCell && !prodOk) missing.push('one correct typed answer');
+if (!checked) missing.push('a check 3 or more days after your first right answer: ' + U.plural('different item', checkItems(cid)) + ' right on one day');
+if (choiceCell && !prodOk) missing.push('one typed answer on this topic, 3 or more days after your first right answer');
 const strong = n > 0 && !missing.length;
-const recheck = !strong && !!(c && c.rs) && n >= 8 && correct / n >= 0.8;
-const level = n === 0 ? 'explore' : strong || recheck ? 'strong' : 'revisit';
+const recheck = !strong && !!(c && c.rs);
+const level = n === 0 ? 'explore' : strong ? 'strong' : 'revisit';
 const fading = strong && !!(c && c.c1) && U.days(c.c1, today) > 35;
-return { n, correct, pct, missed, level, attempts: c ? c.n : 0, later: !!(c && c.later), distinct, due, recheck, fading, spaced, missing };
+return { n, correct, pct, missed, level, attempts: c ? c.n : 0, later: !!(c && c.later), distinct, due, recheck, fading, spaced: checked, checked, missing };
 };
-S.label = st => (st.level === 'explore' ? 'Explore' : st.level === 'revisit' ? 'Revisit'
-: st.recheck ? 'Strong (recheck due)' : st.fading ? 'Strong · fading' : st.due ? 'Strong · due' : 'Strong');
+S.label = st => (st.level === 'explore' ? 'New' : st.level === 'revisit' ? (st.recheck ? 'Due for a check' : 'Practising')
+: st.fading ? 'Strong · fading' : st.due ? 'Strong · due' : 'Strong');
 })(LF);
 /* js/shell/keys.js */
 (function (LF) {
@@ -1554,23 +1640,73 @@ td.appendChild(b);
 (function (LF) {
 'use strict';
 const U = LF.util, S = LF.store;
-const SESSION = 8, REVIEW_MAX = 15, REVIEW_MIN = 10;
+const SESSION = 8, REVIEW_MAX = 15, REVIEW_MIN = 10, AGAIN_MAX = 2;
 LF.runner = {};
 LF.LEVELS = ['Remember', 'Understand', 'Apply', 'Analyze', 'Evaluate', 'Create'];
 const reduced = () => window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-function order(level, exclude) {
-const missed = [], fresh = [], seen = [];
-level.pool().forEach(id => {
+const STAGE_KNOWN = 6;
+const stagesFor = cell => { const c = cell && LF.pack && LF.pack.stages && LF.pack.stages.cells; return (c && c[cell]) || null; };
+function stageOf(st, id) { for (let k = 0; k < st.length; k++) if (st[k].test(id)) return k; return st.length - 1; }
+const everRight = it => !!it && (!!it.ld || it.r.indexOf(1) >= 0);
+function stageState(st, pool) {
+const size = st.map(() => 0), known = st.map(() => 0);
+pool.forEach(id => { const k = stageOf(st, id); size[k]++; if (everRight(S.item(id))) known[k]++; });
+let cur = st.length - 1;
+for (let k = 0; k < st.length; k++) if (known[k] < Math.min(STAGE_KNOWN, size[k])) { cur = k; break; }
+return { cur, size, known };
+}
+function stagedFresh(st, fresh, pool) {
+const cur = stageState(st, pool).cur, now = [], early = [];
+fresh.forEach(id => { const k = stageOf(st, id); if (k === cur) now.push(id); else if (k < cur) early.push(id); });
+const coreFirst = list => { const c = [], r = []; U.shuffle(list).forEach(id => { const g = st[stageOf(st, id)]; (g.core && g.core(id) ? c : r).push(id); }); return c.concat(r); };
+const a = coreFirst(now), b = coreFirst(early), out = [];
+while (a.length || b.length) { if (a.length) out.push(a.shift()); if (a.length) out.push(a.shift()); if (b.length) out.push(b.shift()); }
+return out;
+}
+LF.runner.stage = function (cell, level) {
+const st = stagesFor(cell);
+if (!st) return null;
+const k = stageState(st, level.pool()).cur;
+return { index: k, of: st.length, title: st[k].title };
+};
+function learnFor(cell, level, id) {
+const st = stagesFor(cell);
+if (!st || S.item(id)) return null;
+const k = stageOf(st, id), key = cell + '#' + (k + 1);
+if (!st[k].learn || S.learnSeen(key)) return null;
+if (stageState(st, level.pool()).known[k] > 0) return null;
+return { key, k, of: st.length, stage: st[k] };
+}
+LF.runner.learnFor = learnFor;
+function order(level, exclude, o) {
+o = o || {};
+const today = o.day || U.today(), pool = level.pool(), st = stagesFor(o.cell);
+const missed = [], due = [], fresh = [], seen = [];
+pool.forEach(id => {
 if (exclude.has(id)) return;
 const it = S.item(id);
 if (!it) fresh.push(id);
 else if (it.r[it.r.length - 1] === 0) missed.push(id);
+else if (it.b >= 1 && it.d <= today) due.push(id);
 else seen.push(id);
 });
 const old = U.shuffle(seen).sort((a, b) => (S.item(a).t < S.item(b).t ? -1 : S.item(a).t > S.item(b).t ? 1 : 0));
-return U.shuffle(missed).concat(U.shuffle(fresh), old);
+due.sort((a, b) => { const x = S.item(a), y = S.item(b); return x.d < y.d ? -1 : x.d > y.d ? 1 : x.b - y.b; });
+return U.shuffle(missed).concat(due, (st ? stagedFresh(st, fresh, pool) : U.shuffle(fresh)).slice(0, newRoom(level, today, o)), old);
 }
 LF.runner.order = order;
+function newRoom(level, today, o) {
+if (o && o.overflow) return Infinity;
+const per = level.batch ? 3 : 1;
+return Math.max(0, Math.floor(S.newAllowance(today) * per + 1e-9));
+}
+LF.runner.capReached = day => S.newAllowance(day || U.today()) < 1;
+function plan(level, used, day, cell) {
+const ids = order(level, used, { day, cell });
+if (ids.length) return { ids, overflow: false };
+return { ids: order(level, used, { day, cell, overflow: true }), overflow: true };
+}
+LF.runner.plan = (level, day, cell) => plan(level, new Set(), day, cell).ids.slice(0, SESSION);
 function joinField(fd) {
 const a = fd.accept[0], acc = fd.accept.map(U.norm), before = fd.before || '', after = fd.after || '';
 const last = before.split(' ').pop();
@@ -1579,6 +1715,58 @@ const glueA = !!after && /^[-.,!?;:]/.test(after);
 return (before ? before + (glueB ? '' : ' ') : '') + a + (after ? (glueA ? '' : ' ') + after : '');
 }
 LF.runner.expected = item => item.answer || item.fields.map(joinField).join(' / ');
+const refFor = (pack, item) => (pack.stages && pack.stages.ref ? pack.stages.ref(item.id) : null);
+const segText = list => list.map(x => (typeof x === 'string' ? x : x.t || '')).join('').replace(/\s+/g, ' ').trim();
+const rowsOf = pack => { const out = []; pack.frame.rowGroups.forEach(g => g.rows.forEach(r => out.push(r))); return out; };
+function splitForm(list) {
+let k = list.length - 1;
+while (k >= 0 && !(list[k].r === 'end' && list[k].t)) k--;
+return k < 0 ? null : { stem: segText(list.slice(0, k)), end: list[k].t, change: list.slice(0, k).some(x => x.r === 'change') };
+}
+LF.runner.diagnose = function (pack, item, fd, typed) {
+const ref = refFor(pack, item);
+if (pack.stages && pack.stages.diagnose) { const d = pack.stages.diagnose(item, typed, ref); if (d) return d; }
+if (!ref) return null;
+const f = pack.frame, rows = rowsOf(pack), row = rows.filter(r => r.id === ref.row)[0];
+const col = f.columns.filter(c => c.id === ref.col)[0];
+if (!row || !col) return null;
+let t = U.norm(typed);
+(fd.strip || []).forEach(w => { const p = U.norm(w) + ' '; if (t.indexOf(p) === 0) t = t.slice(p.length); });
+const cellOf2 = (r, c) => f.cell(ref.entry, r, c);
+const tgt = cellOf2(ref.row, ref.col), want = U.norm(segText(tgt)), sp = splitForm(tgt);
+const who = r => '[[' + r.label + ']]';
+const ending = ref.ending && sp && t.length <= sp.end.length + 1;
+for (const r of rows) {
+if (r.id === ref.row) continue;
+const o = cellOf2(r.id, ref.col), os = splitForm(o);
+if (ending ? os && U.norm(os.end) === t && U.norm(os.end) !== U.norm(sp.end) : U.norm(segText(o)) === t && t !== want) {
+return (ending ? '[[-' + os.end + ']] is the ending for ' : 'That is the form for ') + who(r) + '. The task asks for ' + who(row) + '.';
+}
+}
+for (const c of f.columns) {
+if (c.id === ref.col || !c.available) continue;
+if (U.norm(segText(cellOf2(ref.row, c.id))) === t) return 'That is the [[' + c.label + ']]. The task asks for the [[' + col.label + ']].';
+}
+if (ending) return null;
+if (U.fold(t) === U.fold(want)) return 'The letters are right, but an accent or umlaut is missing or extra.';
+const tw = t.split(' '), ww = want.split(' ');
+if (tw.length > 1 && tw.slice().sort().join(' ') === ww.slice().sort().join(' ')) return 'The right words, but in the wrong order.';
+if (tgt.some(x => x.r === 'aux') && ww.length > 1) {
+const rest = ww.slice(1).join(' '), tAux = tw[0], tRest = tw.slice(1).join(' ');
+if (tRest === rest && tAux !== ww[0]) return 'The ' + (ref.col === 'futur1' ? 'infinitive' : 'second part') + ' is right; check the helper verb for ' + who(row) + '.';
+if (tAux === ww[0] && tRest !== rest) return 'The helper verb is right; check the ' + (rest.split(' ').length > 1 ? 'rest' : 'second part') + '.';
+return null;
+}
+if (sp && sp.stem) {
+const st = U.norm(sp.stem), en = U.norm(sp.end);
+const changesElsewhere = rows.some(r => r.id !== ref.row && cellOf2(r.id, ref.col).some(x => x.r === 'change' && x.t));
+const stems = rows.map(r => { const o = splitForm(cellOf2(r.id, ref.col)); return o ? U.norm(o.stem) : ''; });
+const tStem = t.slice(0, t.length - en.length);
+if (t.slice(-en.length) === en && tStem !== st && (stems.indexOf(tStem) >= 0 || U.norm(ref.entry).indexOf(tStem) === 0)) return 'The ending [[-' + sp.end + ']] is right; check the stem: ' + (sp.change ? 'this verb changes its stem here.' : changesElsewhere ? 'the stem changes in other persons, but not for ' + who(row) + '.' : 'it is the stem of the infinitive.');
+if (t.indexOf(st) === 0 && t !== want) return 'The stem is right; check the ending for ' + who(row) + '.';
+}
+return null;
+};
 function cells(pack) {
 const out = [];
 pack.modules.filter(m => !m.soon).forEach(m => LF.LEVELS.forEach((_, k) => { if (m.levels[k + 1]) out.push({ module: m, n: k + 1, level: m.levels[k + 1], cell: m.id + '.' + (k + 1) }); }));
@@ -1605,10 +1793,10 @@ return [{ cell: g.c.cell, ids: lv.pick ? lv.pick(all) : all.slice(0, lv.batch) }
 });
 const steps = [];
 for (let k = 0; steps.length < REVIEW_MAX && lists.some(l => l.length > k); k++) lists.forEach(l => { if (l[k] && steps.length < REVIEW_MAX) steps.push(l[k]); });
-let room = Math.min(REVIEW_MIN - steps.length, S.NEW_PER_DAY - S.newToday(day));
+let room = Math.min(REVIEW_MIN - steps.length, Math.floor(S.newAllowance(day)));
 if (steps.length && room > 0) {
 const started = cells(pack).filter(c => !c.level.batch && S.cellStats(c.cell).level !== 'explore');
-const fresh = started.map(c => U.shuffle(c.level.pool().filter(id => !S.item(id))).map(id => ({ cell: c.cell, ids: [id] })));
+const fresh = started.map(c => order(c.level, new Set(), { day, cell: c.cell, overflow: true }).filter(id => !S.item(id) && !learnFor(c.cell, c.level, id)).map(id => ({ cell: c.cell, ids: [id] })));
 for (let k = 0; room > 0 && fresh.some(l => l.length > k); k++) fresh.forEach(l => { if (l[k] && room > 0) { steps.push(l[k]); room--; } });
 }
 return steps;
@@ -1618,34 +1806,117 @@ const pack = ctx.pack, lang = pack.code, queue = ctx.queue || null;
 const all = cells(pack);
 if (!queue && ctx.module && ctx.module.levels && !all.some(c => c.module === ctx.module)) all.push({ module: ctx.module, n: ctx.n, level: ctx.module.levels[ctx.n], cell: ctx.cell || ctx.module.id + '.' + ctx.n });
 const cellOf = id => all.filter(c => c.cell === id)[0];
-const total = queue ? queue.length : SESSION;
+const home = queue ? null : all.filter(c => c.module === ctx.module && c.n === ctx.n)[0];
+const plugMod = !!home && !pack.modules.some(m => m === home.module);
 const used = new Set(), before = {};
-let count = 0, right = 0, up = 0, back = 0, cur = null;
+let total = queue ? queue.length : SESSION, overflow = plugMod;
+let count = 0, right = 0, up = 0, back = 0, cur = null, qi = 0;
+let again = [], extra = 0, curItem = null, curIds = [], unscored = 0;
+function sizeSession() {
+if (!home || plugMod) return;
+const p = plan(home.level, new Set(), undefined, home.cell);
+overflow = p.overflow;
+total = home.level.batch ? SESSION : Math.min(SESSION, p.ids.length) || SESSION;
+}
+sizeSession();
+function capNote() {
+if (queue || plugMod || !LF.runner.capReached() || !cur.level.pool().some(id => !S.item(id))) return null;
+const met = S.newToday() >= S.NEW_PER_DAY ? 'You have met ' + U.plural('new form', Math.floor(S.newToday())) + ' today'
+: 'Reviews come first today (' + S.dueLabel(S.due().length) + ' due), so no new forms for now';
+return overflow ? met + '. This level is new to you, so this round starts it anyway.' : met + ': this round strengthens forms you have seen' + (total < SESSION ? ' (' + U.plural('form', total) + ', none new).' : '.');
+}
 function statusLine() {
 const s = S.cellStats(cur.cell);
 return S.label(s) + (s.n ? ' · ' + s.pct + '% of the last ' + U.plural('result', s.n) : '') + (s.missed ? ' · ' + s.missed + ' to revisit' : '');
 }
-function record(id, ok, format) {
+function record(id, ok, format, o) {
+if (curItem && curItem.relearn) return; // asked again in the session: not scored
 const it = S.item(id), b0 = it ? it.b : 0;
-S.record(id, ok, { format });
-if (S.item(id).b > b0) up++;
+S.record(id, ok, { format, cost: o && o.cost });
+if (ok && S.item(id).b > b0) up++;
 if (!ok) back++;
 }
+function scheduleAgain() {
+if (ctx.title || !curItem || curItem.relearn || curIds.length !== 1 || !R[curItem.kind] || curItem.kind === 'sort' || extra >= AGAIN_MAX) return;
+again.push({ at: count + 3, cell: cur.cell, ids: curIds.slice() });
+extra++;
+total++;
+}
 function pickIds(level) {
-let ids = order(level, used);
-if (!ids.length) { used.clear(); ids = order(level, used); }
+let ids = order(level, used, { overflow, cell: cur.cell });
+if (!ids.length) { used.clear(); ids = order(level, used, { overflow, cell: cur.cell }); }
 ids = level.pick ? level.pick(ids) : ids.slice(0, level.batch || 1);
 ids.forEach(id => used.add(id));
 return ids;
 }
 function next() {
 if (count >= total) return summary();
-const q = queue ? queue[count] : null;
+const natural = total - count - again.length;
+const a = again.filter(x => x.at <= count + 1 || natural <= 0)[0];
+if (a) {
+again.splice(again.indexOf(a), 1);
+cur = cellOf(a.cell);
+count++;
+const item = cur.level.make(a.ids);
+item.relearn = true;
+unscored++;
+curIds = a.ids;
+return render(item);
+}
+const q = queue ? queue[qi++] : null;
 cur = q ? cellOf(q.cell) : cur || all.filter(c => c.module === ctx.module && c.n === ctx.n)[0];
 if (!cur) { count++; return next(); }
 count++;
 if (!before[cur.cell]) before[cur.cell] = S.label(S.cellStats(cur.cell));
-render(cur.level.make(q && q.ids ? q.ids : pickIds(cur.level)));
+const ids = q && q.ids ? q.ids : pickIds(cur.level);
+curIds = ids;
+const lc = queue ? null : learnFor(cur.cell, cur.level, ids[0]);
+if (lc) learnCard(lc, () => render(cur.level.make(ids)));
+else render(cur.level.make(ids));
+}
+function learnCard(lc, go) {
+U.clear(host);
+LF.keys.reset();
+host.setAttribute('data-item', 'learn');
+const L = lc.stage.learn;
+const end = U.el('button', { type: 'button', class: 'btn ghost endbtn', 'aria-label': 'End session' }, '✕ End');
+end.addEventListener('click', ctx.onExit);
+host.appendChild(U.el('div', { class: 'runbar' }, [end, U.el('progress', { max: total, value: count - 1, 'aria-label': 'Session progress' }), U.el('span', { class: 'muted count' }, 'Learn')]));
+host.appendChild(U.el('h2', { id: 'run-h', tabindex: '-1' }, 'Learn: ' + lc.stage.title));
+host.appendChild(U.el('p', { class: 'muted cellstat' }, cur.module.title + ' · ' + cur.n + ' ' + LF.LEVELS[cur.n - 1] + ' · step ' + (lc.k + 1) + ' of ' + lc.of + ' · a quick look before practice, not scored'));
+const card = U.el('section', { class: 'card item learncard', 'aria-labelledby': 'run-h' });
+if (L.rule) card.appendChild(U.el('p', { class: 'prompt' }, U.rich(L.rule, lang)));
+card.appendChild(excerpt(L));
+host.appendChild(card);
+Array.prototype.forEach.call(card.querySelectorAll('.prompt .tl'), t => LF.hooks.example(t, t.textContent, lang));
+const got = U.el('button', { type: 'button', class: 'btn primary', 'data-learn': 'go' }, 'Got it: practise');
+const skip = U.el('button', { type: 'button', class: 'btn', 'data-learn': 'skip' }, 'Skip');
+const done = () => { S.learnDone(lc.key); go(); };
+got.addEventListener('click', done);
+skip.addEventListener('click', done);
+host.appendChild(U.el('div', { class: 'actbar' }, U.el('div', { class: 'actions' }, [got, skip])));
+if (LF.frame && LF.frame.align) LF.frame.align(card);
+window.scrollTo(0, 0);
+host.querySelector('#run-h').focus();
+}
+function excerpt(L) {
+const box = U.el('div', { class: 'learnframe' }), f = pack.frame;
+if (L.entries && LF.frame && LF.frame.table) {
+const col = f.columns.filter(c => c.id === L.col);
+const line = f.skeletonFor ? f.skeletonFor([L.col], L.entries[0]) : null;
+if (line) box.appendChild(U.el('p', { class: 'skeleton small' }, U.rich(line, lang)));
+if (col.length) L.entries.forEach(e => box.appendChild(U.el('div', { class: 'pair' }, f.rowGroups.map(g => LF.frame.table(pack, e, g, col)))));
+} else if (L.matrix && LF.matrix && LF.matrix.segs) {
+const mx = (pack.matrices || []).filter(m => m.id === L.matrix)[0], sec = mx && (mx.sections || []).filter(x => x.id === L.section)[0];
+if (sec) {
+const ch = L.choice, cols = sec.columns(ch), rows = sec.rows(ch).filter(r => !L.rows || L.rows.indexOf(r.id) >= 0);
+const cap = typeof sec.caption === 'function' ? sec.caption(ch) : sec.caption || sec.title || '';
+const head = U.el('tr', null, [U.el('th', { scope: 'col' }, sec.rowHeader || '')].concat(cols.map(c => U.el('th', { scope: 'col', lang }, c.label))));
+const body = rows.map(r => U.el('tr', null, [U.el('th', { scope: 'row', lang }, r.label)].concat(cols.map(c => U.el('td', null, LF.matrix.segs(sec.cell(ch, r.id, c.id), lang, mx.roles))))));
+box.appendChild(U.el('div', { class: 'gridwrap' }, U.el('table', { class: 'grid' }, [U.el('caption', null, U.rich(cap, lang)), U.el('thead', null, head), U.el('tbody', null, body)])));
+}
+}
+return box;
 }
 function frameFor(item) {
 U.clear(host);
@@ -1654,13 +1925,17 @@ const end = U.el('button', { type: 'button', class: 'btn ghost endbtn', 'aria-la
 end.addEventListener('click', ctx.onExit);
 const prog = U.el('progress', { max: total, value: count - 1, 'aria-label': 'Session progress' });
 host.appendChild(U.el('div', { class: 'runbar' }, [end, prog, U.el('span', { class: 'muted count' }, count + ' / ' + total)]));
-host.appendChild(U.el('h2', { id: 'run-h', tabindex: '-1' }, (queue ? 'Review · ' : '') + cur.module.title + ' · ' + cur.n + ' ' + LF.LEVELS[cur.n - 1]));
+host.appendChild(U.el('h2', { id: 'run-h', tabindex: '-1' }, (queue ? (ctx.title || 'Review') + ' · ' : '') + cur.module.title + ' · ' + cur.n + ' ' + LF.LEVELS[cur.n - 1]));
 host.appendChild(U.el('p', { class: 'muted cellstat' }, statusLine()));
-if (cur.n === 6) host.appendChild(U.el('p', { class: 'badge' }, 'Checked for structure, not style'));
+if (item.relearn) host.appendChild(U.el('p', { class: 'badge again' }, 'Again, from memory (not scored)'));
+const cn = capNote();
+if (cn) host.appendChild(U.el('p', { class: 'muted small capnote' }, cn));
+if (cur.n === 6 && item.kind !== 'write') host.appendChild(U.el('p', { class: 'badge' }, 'Checked for structure, not style'));
 const card = U.el('section', { class: 'card item', 'aria-labelledby': 'run-h' });
 card.appendChild(U.el('p', { class: 'prompt' }, U.rich(item.prompt, lang)));
 host.appendChild(card);
-const fb = U.el('div', { class: 'feedback', role: 'status', 'aria-live': 'polite', tabindex: '-1' });
+const fbId = U.uid('fbt');
+const fb = U.el('div', { class: 'feedback', tabindex: '-1', 'aria-labelledby': fbId, 'data-title': fbId });
 const actions = U.el('div', { class: 'actions' });
 const bar = U.el('div', { class: 'actbar' }, actions);
 host.appendChild(fb);
@@ -1674,7 +1949,7 @@ if (f.card.querySelector('input.tin') && LF.keys.letters(pack).length) f.bar.ins
 function feedback(fb, kind, title, parts) {
 U.clear(fb);
 fb.className = 'feedback show ' + kind;
-fb.appendChild(U.el('p', { class: 'fbtitle' }, [U.icon(kind === 'ok' ? 'ok' : kind === 'bad' ? 'bad' : 'info'), title]));
+fb.appendChild(U.el('p', { class: 'fbtitle', id: fb.getAttribute('data-title') }, [U.icon(kind === 'ok' ? 'ok' : kind === 'bad' ? 'bad' : 'info'), title]));
 parts.filter(Boolean).forEach(p => fb.appendChild(typeof p === 'string' ? U.el('p', null, U.rich(p, lang)) : p));
 Array.prototype.forEach.call(fb.querySelectorAll('.tl'), t => LF.hooks.example(t, t.textContent, lang));
 show(fb);
@@ -1692,7 +1967,8 @@ nx.addEventListener('click', next);
 return nx;
 }
 function finish(f, ok, title, parts) {
-if (ok) right++;
+if (ok && !(curItem && curItem.relearn)) right++;
+if (!ok) scheduleAgain();
 feedback(f.fb, ok ? 'ok' : 'bad', title, parts);
 U.clear(f.actions);
 const k = f.bar.querySelector('.keys');
@@ -1703,6 +1979,7 @@ const cs = host.querySelector('.cellstat');
 if (cs) cs.textContent = statusLine();
 }
 function nearMsg(sugg, typed) {
+if (U.caseOnly(sugg, typed)) return U.el('p', null, ['Did you mean ', U.el('span', { lang, class: 'tl' }, U.marked(sugg, typed, pack.chars)), '? ', U.rich(pack.caseNote || 'Right word, but check the capital letters.', lang)]);
 return U.el('p', null, ['Did you mean ', U.el('span', { lang, class: 'tl' }, U.marked(sugg, typed, pack.chars)),
 '? Type the real letters (' + LF.keys.letters(pack).join(' ') + '): use the letter keys. ' + (pack.nearNote || (pack.asciiHint || '') + ' is not counted as correct.')]);
 }
@@ -1715,6 +1992,25 @@ return b;
 const field = (fd, onEnter) => LF.keys.field({ label: fd.label, lang, before: fd.before, after: fd.after, size: fd.size, onEnter, accept: fd.accept });
 const expectedOf = LF.runner.expected;
 const R = {};
+const refOf = item => refFor(pack, item);
+const diagnose = (item, fd, typed) => LF.runner.diagnose(pack, item, fd, typed);
+function miniFrame(item) {
+const ref = refOf(item), f = pack.frame;
+if (!ref || !LF.frame || !LF.frame.table) return null;
+const col = f.columns.filter(c => c.id === ref.col);
+if (!col.length || !pack.lexicon.entries.some(e => e.id === ref.entry)) return null;
+const pair = U.el('div', { class: 'pair minigrid' }, f.rowGroups.map(g => {
+const t = LF.frame.table(pack, ref.entry, g, col), k = g.rows.findIndex(r => r.id === ref.row);
+const tr = k >= 0 ? t.querySelectorAll('tbody tr')[k] : null;
+if (tr) {
+tr.setAttribute('aria-current', 'true');
+const td = tr.querySelector('td:last-child'), form = td && td.querySelector('.form');
+if (form) { const m = U.el('mark', { class: 'fix' }); td.insertBefore(m, form); m.appendChild(form); td.appendChild(U.el('span', { class: 'sr' }, ' (the form you needed)')); }
+}
+return t;
+}));
+return U.el('div', { class: 'miniframe' }, [U.el('p', { class: 'small' }, ['The ', U.el('span', { lang }, col[0].label), ' of ', U.el('span', { lang }, ref.entry), ': the form you needed is marked.']), pair]);
+}
 R.type = function (item) {
 const f = frameFor(item);
 const skl = item.skeletonLine || (item.skeleton != null ? pack.frame.skeletonLine : null);
@@ -1727,13 +2023,13 @@ return { fd, input: k.input };
 });
 keyRow(f);
 let done = false;
-const judge = () => fields.map(x => U.judge(x.input.value, x.fd.accept, x.fd.strip));
+const judge = () => fields.map(x => U.judge(x.input.value, x.fd.accept, x.fd.strip, { initial: !x.fd.before || /[.!?¡¿]\s*$/.test(x.fd.before) }));
 function go() {
 if (done) return;
 const res = judge();
 if (res.some(r => r.status === 'empty')) { feedback(f.fb, 'info', 'Type an answer first.', []); return; }
 if (res.every(r => r.status === 'correct' || r.status === 'near') && res.some(r => r.status === 'near')) {
-feedback(f.fb, 'info', 'Almost: check the special letters.', res.map((r, k) => (r.status === 'near' ? nearMsg(r.suggestion, fields[k].input.value) : null)));
+feedback(f.fb, 'info', res.some(r => r.status === 'near' && r.reason !== 'case') ? 'Almost: check the special letters.' : 'Almost: check the capital letters.', res.map((r, k) => (r.status === 'near' ? nearMsg(r.suggestion, fields[k].input.value) : null)));
 return; // not counted; the learner can fix it
 }
 done = true;
@@ -1741,12 +2037,19 @@ const ok = res.every(r => r.status === 'correct');
 record(item.id, ok, 'produce');
 const expected = expectedOf(item);
 if (ok) { fields.forEach(x => { x.input.readOnly = true; }); finish(f, true, 'Correct.', [item.why]); return; }
-finish(f, false, 'Not quite.', ['Answer: [[' + expected + ']]', item.why]);
-retry();
+const diag = fields.length === 1 ? diagnose(item, fields[0].fd, fields[0].input.value) : null;
+const ref = refOf(item);
+const rule = ref && pack.frame.skeletonFor ? pack.frame.skeletonFor([ref.col], ref.entry) : item.skeletonLine || null;
+const ans = U.el('details', { class: 'answer' }, [U.el('summary', null, 'Show the answer'),
+U.el('p', null, ['Answer: ', U.el('strong', { lang, class: 'tl' }, expected)]), item.why ? U.el('p', null, U.rich(item.why, lang)) : null, miniFrame(item)]);
+ans.addEventListener('toggle', () => { if (ans.open && LF.frame && LF.frame.align) LF.frame.align(ans); });
+finish(f, false, 'Not quite.', [diag ? U.el('p', { class: 'diag' }, U.rich(diag, lang)) : null, rule && rule !== skl ? U.el('p', { class: 'skeleton small' }, U.rich(rule, lang)) : null, ans]);
+retry(ans);
 }
-function retry() {
-const note = U.el('p', { class: 'retry' }, 'Now type it once correctly (not scored).');
-f.fb.appendChild(note);
+function retry(ans) {
+let misses = 0;
+const note = U.el('p', { class: 'retry' }, 'Now type it again from memory (not scored). Stuck? Open "Show the answer".');
+f.fb.insertBefore(note, f.fb.children[1] || null); // the instruction is read first
 fields.forEach(x => { x.input.value = ''; });
 keyRow(f);
 U.clear(f.actions);
@@ -1756,9 +2059,15 @@ f.actions.appendChild(again);
 f.actions.appendChild(skip);
 const go2 = () => {
 const res = judge();
-if (res.some(r => r.status === 'empty')) { note.textContent = 'Type the answer from above first (not scored).'; return; }
-if (!res.every(r => r.status === 'correct' || r.status === 'near')) { note.textContent = 'Not yet: compare with the answer above and try again, or go on.'; return; }
+if (res.some(r => r.status === 'empty')) { note.textContent = 'Type the answer first (not scored).'; return; }
+if (!res.every(r => r.status === 'correct' || r.status === 'near')) {
+misses++;
+if (misses >= 2) { ans.open = true; note.textContent = 'Not yet. The answer is open below: type it once, then go on.'; }
+else note.textContent = 'Not yet: try once more, or open "Show the answer".';
+return;
+}
 note.textContent = 'Typed correctly. Not scored: your result above stays as it was.';
+ans.open = true;
 fields.forEach(x => { x.input.readOnly = true; });
 const k = f.bar.querySelector('.keys');
 if (k) k.remove();
@@ -1769,6 +2078,7 @@ nx.focus();
 };
 onEnter = go2;
 again.addEventListener('click', go2);
+show(f.fb); // the key row made the sticky bar taller: measure again
 }
 checkBtn(f, go);
 fields[0].input.focus();
@@ -1801,10 +2111,42 @@ if (k < 0) { feedback(f.fb, 'info', 'Choose an answer first.', []); return; }
 b.disabled = true;
 const ok = item.options[k].ok;
 record(item.id, ok, 'choice');
-markChoices(g, item.options);
-finish(f, ok, ok ? 'Correct.' : 'Not quite.', [item.why]);
+if (ok) { markChoices(g, item.options); finish(f, true, 'Correct.', [item.why]); return; }
+repick(f, [{ g, opts: item.options }], 'Not quite.', [item.why]);
 });
 };
+function repick(f, groups, title, parts) {
+const open = [];
+groups.forEach(x => {
+const k = x.g.val();
+if (k >= 0 && x.opts[k].ok) { markChoices(x.g, x.opts); return; } // this part was right
+open.push(x);
+x.g.inputs.forEach((inp, j) => {
+if (j !== k) return;
+inp.checked = false; inp.disabled = true;
+inp.parentNode.classList.add('wrong');
+inp.parentNode.appendChild(U.el('span', { class: 'tag bad' }, [U.icon('bad'), ' your choice']));
+});
+});
+finish(f, false, title, parts);
+const note = U.el('p', { class: 'retry' }, 'Now choose the correct answer (not scored).');
+f.fb.insertBefore(note, f.fb.children[1] || null);
+U.clear(f.actions);
+const again = U.el('button', { type: 'button', class: 'btn primary' }, 'Check again');
+f.actions.appendChild(again);
+f.actions.appendChild(nextBtn(false));
+again.addEventListener('click', () => {
+if (open.some(x => x.g.val() < 0)) { note.textContent = 'Choose an answer first (not scored).'; return; }
+const all = open.every(x => x.opts[x.g.val()].ok);
+open.forEach(x => markChoices(x.g, x.opts));
+note.textContent = all ? 'Right. Not scored: your result above stays as it was.' : 'Not this one either: the correct answer is marked.';
+U.clear(f.actions);
+const nx = nextBtn(true);
+f.actions.appendChild(nx);
+nx.focus();
+});
+show(f.fb);
+}
 R.eval = function (item) {
 const f = frameFor(item);
 const g1 = radios('1. Which sentence is correct?', item.sentences, U.uid('s'));
@@ -1817,10 +2159,9 @@ if (a < 0 || r < 0) { feedback(f.fb, 'info', 'Choose a sentence and a reason fir
 b.disabled = true;
 const ok = item.sentences[a].ok && item.reasons[r].ok;
 record(item.id, ok, 'choice');
-markChoices(g1, item.sentences);
-markChoices(g2, item.reasons);
 const half = !ok && (item.sentences[a].ok || item.reasons[r].ok) ? (item.sentences[a].ok ? 'Right sentence, but not the right reason.' : 'Right reason, but not the right sentence.') : null;
-finish(f, ok, ok ? 'Correct: sentence and reason.' : 'Not quite.', [half, item.why]);
+if (ok) { markChoices(g1, item.sentences); markChoices(g2, item.reasons); finish(f, true, 'Correct: sentence and reason.', [item.why]); return; }
+repick(f, [{ g: g1, opts: item.sentences }, { g: g2, opts: item.reasons }], 'Not quite.', [half, item.why]);
 });
 };
 function draggable(el, o) {
@@ -1861,7 +2202,6 @@ const bank = U.el('div', { class: 'bank', role: 'group', 'aria-label': U.cap(car
 const bins = U.el('div', { class: 'bins' });
 const live = U.el('p', { class: 'sr', 'aria-live': 'polite' });
 f.card.appendChild(bank);
-f.card.appendChild(U.el('p', { class: 'muted' }, 'Select a ' + cardN + ', then choose its ' + binN + ' (or drag it there). Choose a placed ' + cardN + ' to move it again.'));
 f.card.appendChild(bins);
 f.card.appendChild(live);
 function put(cid, binId) {
@@ -1911,7 +2251,7 @@ const b = checkBtn(f, () => {
 if (item.cards.some(c => !place[c.id])) { feedback(f.fb, 'info', 'Place every ' + cardN + ' first.', []); return; }
 done = true; b.disabled = true;
 let n = 0;
-item.cards.forEach(c => { const ok = place[c.id] === c.bin; if (ok) n++; record(c.id, ok, 'produce'); });
+item.cards.forEach(c => { const ok = place[c.id] === c.bin; if (ok) n++; record(c.id, ok, 'choice', { cost: 1 / 3 }); }); // sorting is classifying, never a typed answer
 draw();
 const all2 = n === item.cards.length;
 const list = U.el('ul', { class: 'whylist' }, item.cards.map(c => { const ok = place[c.id] === c.bin; return U.el('li', { class: ok ? 'ok' : 'bad' }, [U.icon(ok ? 'ok' : 'bad'), ' ', U.rich(c.why, lang)]); }));
@@ -1932,7 +2272,7 @@ const tiles = item.tiles.map(t => ({ id: t.id, role: t.role, label: () => t.text
 const T = id => tiles.filter(t => t.id === id)[0];
 const bank = U.el('div', { class: 'bank', role: 'group', 'aria-label': 'Tiles: choose to add to the sentence' });
 const sent = U.el('ol', { class: 'sentence', 'aria-label': 'Your sentence, in order', 'aria-describedby': U.uid('hint') });
-const hint = U.el('p', { class: 'muted small', id: sent.getAttribute('aria-describedby') }, 'Tap a tile in your sentence to move or remove it. Keyboard: ← → move it, Delete removes it.');
+const hint = U.el('p', { class: 'muted small', id: sent.getAttribute('aria-describedby') }, ['Tap a tile in your sentence to move or remove it.', U.el('span', { class: 'kbdhint' }, ' Keyboard: ← → move it, Delete removes it.')]);
 const tools = U.el('div', { class: 'tiletools', role: 'group', 'aria-label': 'Selected tile' });
 const preview = U.el('p', { class: 'preview', lang });
 const live = U.el('p', { class: 'sr', 'aria-live': 'polite' });
@@ -2031,7 +2371,7 @@ if (done) return;
 const values = {};
 slotFields.forEach(s => { values[s.d.id] = s.k.input.value; });
 const r = item.check({ line: line.slice(), values, finite: val('V'), end: val('E') });
-if (r.status === 'near') { feedback(f.fb, 'info', 'Almost: check the special letters.', [nearMsg(r.suggestion, r.typed)]); return; }
+if (r.status === 'near') { feedback(f.fb, 'info', U.caseOnly(r.suggestion, r.typed) ? 'Almost: check the capital letters.' : 'Almost: check the special letters.', [nearMsg(r.suggestion, r.typed)]); return; }
 if (r.status === 'informal') { feedback(f.fb, 'info', r.title || 'Heard in speech, but not the standard written order.', (r.informal || []).concat('Not counted: change the order and check again.')); return; }
 done = true; b.disabled = true; sel = null;
 slotFields.forEach(s => { s.k.input.readOnly = true; });
@@ -2050,6 +2390,7 @@ else { const t0 = bank.querySelector('button'); if (t0) t0.focus(); }
 function plugin(item) {
 const K = LF.kinds[item.kind];
 const f = frameFor(item);
+f.card.setAttribute('data-kind', item.kind); // a plug-in kind, named for tests and styles
 if (!K) {
 f.card.appendChild(U.el('p', null, 'This kind of item is not available in this version.'));
 f.actions.appendChild(nextBtn(true));
@@ -2070,7 +2411,7 @@ if (over) return;
 over = true;
 o = o || {};
 if (o.record !== false && o.scored !== false) record(item.id, ok, o.format || fmt);
-if (o.scored === false) { feedback(f.fb, 'info', title || 'Done.', parts || []); U.clear(f.actions); f.actions.appendChild(nextBtn(true)); f.prog.value = count; return; }
+if (o.scored === false) { unscored++; feedback(f.fb, 'info', title || 'Done.', parts || []); U.clear(f.actions); f.actions.appendChild(nextBtn(true)); f.prog.value = count; return; }
 finish(f, ok, title || (ok ? 'Correct.' : 'Not quite.'), parts || []);
 }
 };
@@ -2086,16 +2427,18 @@ api.done(!!r.ok, r.title, r.parts);
 }
 }
 function render(item) {
+curItem = item;
 if (R[item.kind]) R[item.kind](item); else plugin(item);
 window.scrollTo(0, 0);
+if (!host.contains(document.activeElement)) { const h = host.querySelector('#run-h'); if (h) { try { h.focus({ preventScroll: true }); } catch (e) { h.focus(); } } }
 }
 function summary() {
 U.clear(host);
 LF.keys.reset();
 host.setAttribute('data-item', 'summary');
-const title = queue ? 'Review' : cur.module.title + ' · ' + LF.LEVELS[cur.n - 1];
+const title = queue ? ctx.title || 'Review' : cur.module.title + ' · ' + LF.LEVELS[cur.n - 1];
 host.appendChild(U.el('h2', { id: 'run-h', tabindex: '-1' }, 'Session done: ' + title));
-host.appendChild(U.el('p', null, right + ' of ' + U.plural('item', total) + ' fully correct.'));
+host.appendChild(U.el('p', null, right + ' of ' + U.plural('item', total - unscored) + ' fully correct.' + (extra ? ' ' + U.plural('missed item', extra) + ' asked again from memory (not scored).' : '')));
 const changes = Object.keys(before).map(cid => {
 const now = S.label(S.cellStats(cid)), c = cellOf(cid);
 return c && now !== before[cid] ? U.el('li', null, c.module.title + ' · ' + c.n + ' ' + LF.LEVELS[c.n - 1] + ': ' + before[cid] + ' → ' + now) : null;
@@ -2105,21 +2448,31 @@ sec.appendChild(changes.length ? U.el('ul', null, changes) : U.el('p', null, 'No
 if (up) sec.appendChild(U.el('p', null, U.plural('item', up) + ' moved to a longer review interval.'));
 if (back) sec.appendChild(U.el('p', null, U.plural('missed item', back) + ' will come back tomorrow.'));
 const tom = LF.runner.dueCount(pack, U.addDays(U.today(), 1));
-sec.appendChild(U.el('p', { class: 'strongtxt' }, U.plural('item', tom) + ' due tomorrow.'));
+sec.appendChild(U.el('p', { class: 'strongtxt' }, (tom > S.DUE_SHOWN ? S.dueLabel(tom) + ' items' : U.plural('item', tom)) + ' due tomorrow.'));
 host.appendChild(sec);
 if (!queue) host.appendChild(U.el('p', { class: 'muted' }, statusLine()));
 host.appendChild(U.el('p', { class: 'muted small' }, S.RULE + ' Missed items come back first.'));
 const acts = [];
+const nx = !ctx.title && nextCell(home);
+const ready = !queue && S.cellStats(cur.cell).n >= 8;
 if (!queue) {
-const again = U.el('button', { type: 'button', class: 'btn primary' }, 'Another round');
-again.addEventListener('click', () => { count = 0; right = 0; up = 0; back = 0; next(); });
+const again = U.el('button', { type: 'button', class: 'btn' + (ready && nx ? '' : ' primary') }, 'Another round');
+again.addEventListener('click', () => { count = 0; right = 0; up = 0; back = 0; qi = 0; again2(); });
 acts.push(again);
 }
-const done = U.el('button', { type: 'button', class: 'btn' + (queue ? ' primary' : '') }, 'Done');
+if (nx) acts.push(U.el('a', { href: '#/run/' + nx.cell, class: 'btn' + (ready || queue ? ' primary' : ''), 'data-next': nx.cell }, 'Next: ' + nx.module.title + ' · ' + nx.n + ' ' + LF.LEVELS[nx.n - 1]));
+const done = U.el('button', { type: 'button', class: 'btn' + (queue && !nx ? ' primary' : '') }, 'Done');
 done.addEventListener('click', ctx.onExit);
 acts.push(done);
 host.appendChild(U.el('div', { class: 'actions' }, acts));
 host.querySelector('#run-h').focus();
+}
+function again2() { again = []; extra = 0; unscored = 0; sizeSession(); next(); }
+function nextCell(here) {
+const list = cells(pack), sug = LF.map && LF.map.suggest ? LF.map.suggest(pack) : null;
+if (sug && !(here && sug.module === here.module && sug.n === here.n)) return list.filter(c => c.module === sug.module && c.n === sug.n)[0] || null;
+const k = here ? list.findIndex(c => c.cell === here.cell) : -1;
+return list.slice(k + 1).concat(list.slice(0, Math.max(0, k))).filter(c => S.cellStats(c.cell).level !== 'strong')[0] || null;
 }
 next();
 const h = host.querySelector('#run-h');
@@ -2132,7 +2485,7 @@ if (h && !host.querySelector('input:focus, button:focus')) h.focus();
 const U = LF.util, S = LF.store;
 LF.map = {};
 const GLYPH = LF.map.GLYPH = { explore: '○', revisit: '◐', strong: '●' };
-LF.map.KEY = '○ Explore = not tried yet. ◐ Revisit = tried, not yet secure. ● Strong. The bar shows recent accuracy; the mark is 80%.';
+LF.map.KEY = '○ New = not tried yet. ◐ Practising = tried, not yet secure. ● Strong. The bar shows recent accuracy; the mark is 80%.';
 LF.map.suggest = function (pack) {
 let firstOpen = null, pick = null;
 pack.modules.filter(m => !m.soon).some(m => LF.LEVELS.some((_, k) => {
@@ -6110,6 +6463,91 @@ notes: ch => (ch === 'kn' ? [C.KN_RULE, '[[kein]] takes the endings of [[ein]] (
 };
 }
 })(LF);
+/* js/lang/de/stages.js */
+(function (LF) {
+'use strict';
+const DE = LF.de, C = DE.m3 || {};
+const has = list => { const s = {}; list.forEach(x => { s[x] = 1; }); return x => s[x] === 1; };
+const parts = id => id.split(':');
+const CORE = has(['sein', 'haben', 'werden', 'können', 'müssen', 'wollen', 'sollen', 'dürfen', 'mögen', 'wissen', 'machen', 'sagen', 'geben',
+'kommen', 'gehen', 'sehen', 'fahren', 'nehmen', 'finden', 'stehen', 'bleiben', 'sprechen', 'lesen', 'essen', 'schreiben', 'spielen', 'lernen',
+'wohnen', 'kaufen', 'arbeiten', 'brauchen', 'bringen', 'denken', 'kennen', 'trinken', 'schlafen', 'helfen']);
+const REGULAR = has(['sein', 'haben'].concat(DE.verbs.filter(v => v.cls === 'weak' && !v.sep).map(v => v.inf)));
+const PAST_FIRST = has(['sein', 'haben', 'werden'].concat(DE.verbs.filter(v => v.cls === 'modal').map(v => v.inf)));
+const TENSES = has(['praesens', 'praeteritum', 'perfekt', 'futur1']);
+const PREPS = C.PREPS || { akk: [], dat: [], wechsel: [], gen: [] };
+const prep = c => { const h = has(PREPS[c] || []); return id => { const p = parts(id); return p[1] === 'p' && h(p[2]); }; };
+const m13 = (tense, verbs) => id => { const p = parts(id); return p.length === 4 && TENSES(p[2]) && p[2] === tense && (!verbs || verbs(p[1])); };
+const m13core = id => CORE(parts(id)[1]);
+const cells = {
+'M1.1': [
+{ title: 'Präsens endings', test: id => /^M1\.1:(skel|end):/.test(id),
+learn: { entries: ['machen'], col: 'praesens', rule: 'A regular verb keeps its stem ([[mach-]]) and adds an ending for the person: [[-e, -st, -t]] in the singular, [[-en, -t, -en]] in the plural.' } },
+{ title: 'Perfekt: haben + Partizip II', test: id => /^M1\.1:(aux|pp):/.test(id),
+learn: { entries: ['machen'], col: 'perfekt', rule: 'Perfekt = a form of [[haben]] (or [[sein]]) + the Partizip II at the end. Weak verbs build it as [[ge-]] + stem + [[-t]]: [[gemacht]].' } },
+{ title: 'Präteritum of weak verbs', test: id => /^M1\.1:prt:/.test(id),
+learn: { entries: ['machen'], col: 'praeteritum', rule: 'Weak Präteritum: stem + [[-te-]] + the person ending. ich and er/sie/es are the same: [[ich machte, er machte]].' } },
+{ title: 'Futur I: werden + infinitive', test: id => /^M1\.1:fut:/.test(id),
+learn: { entries: ['machen'], col: 'futur1', rule: 'Futur I = a form of [[werden]] + the infinitive, which does not change: [[ich werde machen]].' } },
+{ title: 'Polite forms and commands', test: id => /^M1\.1:(k2|imp):/.test(id),
+learn: { entries: ['haben', 'machen'], col: 'hoeflich', rule: 'Polite requests use the Konjunktiv II: [[hätte, wäre, könnte, möchte]] for haben, sein and the modal verbs, [[würde]] + infinitive for most other verbs.' } }
+],
+'M1.3': [
+{ title: 'Präsens: regular verbs, sein and haben', test: m13('praesens', REGULAR), core: m13core,
+learn: { entries: ['machen', 'sein'], col: 'praesens', rule: 'Regular verbs: stem + ending ([[-e, -st, -t]] | [[-en, -t, -en]]). [[sein]] and [[haben]] are irregular: learn them as whole forms.' } },
+{ title: 'Präsens: vowel change and modal verbs', test: m13('praesens'), core: m13core,
+learn: { entries: ['fahren', 'können'], col: 'praesens', rule: 'Some strong verbs change their stem vowel in du and er/sie/es only: [[du fährst, er fährt]], but [[wir fahren]]. Modal verbs have their own singular, with no ending for ich and er/sie/es: [[ich kann, er kann]].' } },
+{ title: 'Perfekt', test: m13('perfekt'), core: m13core,
+learn: { entries: ['machen', 'fahren'], col: 'perfekt', rule: 'Perfekt = [[haben]] or [[sein]] + Partizip II at the end. [[sein]] goes with movement or a change of state ([[ich bin gefahren]]); most verbs take [[haben]] ([[ich habe gemacht]]).' } },
+{ title: 'Präteritum of sein, haben and the modal verbs', test: m13('praeteritum', PAST_FIRST),
+learn: { entries: ['sein', 'können'], col: 'praeteritum', rule: 'In speech, [[sein]], [[haben]] and the modal verbs use the Präteritum as their normal past: [[ich war, ich hatte, ich konnte]]. Modal verbs lose their umlaut: [[können → konnte]].' } },
+{ title: 'Präteritum of all verbs', test: m13('praeteritum'), core: m13core,
+learn: { entries: ['machen', 'fahren'], col: 'praeteritum', rule: 'Weak verbs add [[-te-]] ([[ich machte]]). Strong verbs change the stem and add no ending for ich and er/sie/es ([[ich fuhr, er fuhr]]).' } },
+{ title: 'Futur I', test: m13('futur1'),
+learn: { entries: ['fahren'], col: 'futur1', rule: 'Futur I = a form of [[werden]] + the infinitive at the end: [[ich werde fahren]].' } },
+{ title: 'Polite forms and commands', test: id => /^M1\.3:(k2|imp):/.test(id),
+learn: { entries: ['haben', 'fahren'], col: 'hoeflich', rule: 'Polite forms (Konjunktiv II): [[hätte, wäre, könnte, möchte]] for haben, sein and the modal verbs; [[würde]] + infinitive for most other verbs.' } }
+],
+'M3.1': [
+{ title: 'Nominativ and Akkusativ', test: id => /^M3\.1:(q:(nom|akk)$|g:|a:[^:]+:[^:]+:(nom|akk)$|pr:[^:]+:akk$)/.test(id) || prep('akk')(id),
+learn: { matrix: 'cases', section: 'articles', choice: 'der', rows: ['nom', 'akk'], rule: 'Nominativ = the subject, Akkusativ = the direct object. In the Akkusativ only the masculine changes: [[der → den]], [[ein → einen]].' } },
+{ title: 'Dativ', test: id => /^M3\.1:(q:dat$|a:[^:]+:[^:]+:dat$|pr:[^:]+:dat$|k:|n:[^:]+:datpl$)/.test(id) || prep('dat')(id),
+learn: { matrix: 'cases', section: 'articles', choice: 'der', rows: ['nom', 'akk', 'dat'], rule: 'Dativ = the receiver: [[Ich gebe dem Mann das Buch.]] [[-m]] for masculine and neuter ([[dem]]), [[-r]] for feminine ([[der]]), [[-n]] for the plural ([[den]]).' } },
+{ title: 'Two-way prepositions', test: prep('wechsel'),
+learn: { matrix: 'cases', section: 'preps', rows: ['wechsel'], rule: 'Two-way prepositions take the Akkusativ for movement to a place (wohin?) and the Dativ for a location (wo?).' } },
+{ title: 'Genitiv', test: id => /^M3\.1:(q:gen$|a:[^:]+:[^:]+:gen$|n:[^:]+:gen$)/.test(id) || prep('gen')(id),
+learn: { matrix: 'cases', section: 'articles', choice: 'der', rows: ['nom', 'gen'], rule: 'Genitiv = the owner, mostly written: [[das Auto des Mannes]]. Masculine and neuter nouns add -s or -es.' } },
+{ title: 'Weak nouns and the rest', test: () => false }
+],
+'M3.3': [
+{ title: 'Akkusativ in a sentence', test: id => /^M3\.3:(np:(sehen|kaufen|wo|fuer|durch|ohne):|kn:)/.test(id),
+learn: { matrix: 'cases', section: 'articles', choice: 'ein', rows: ['nom', 'akk'], rule: 'A direct object (wen? was?) is in the Akkusativ: [[Ich sehe einen Hund.]] Only the masculine changes.' } },
+{ title: 'Dativ in a sentence', test: id => /^M3\.3:(np:(geben|mit|spielen|bei|seit):|pp:(zu|bei):|pr:)/.test(id),
+learn: { matrix: 'cases', section: 'articles', choice: 'mein', rows: ['nom', 'dat'], rule: 'The receiver, and the noun after [[mit, bei, seit, zu]], is in the Dativ: [[Ich gebe meinem Bruder das Buch.]]' } },
+{ title: 'Two-way prepositions', test: id => /^M3\.3:pp:/.test(id),
+learn: { matrix: 'cases', section: 'preps', rows: ['wechsel'], rule: 'Movement to a place (wohin?): Akkusativ. A location (wo?): Dativ.' } },
+{ title: 'Genitiv', test: id => /^M3\.3:(np:auto:|adj:gen:)/.test(id),
+learn: { matrix: 'cases', section: 'articles', choice: 'der', rows: ['nom', 'gen'], rule: 'The owner is in the Genitiv: [[das Auto der Frau]], [[das Auto des Mannes]].' } },
+{ title: 'Adjective endings', test: id => /^M3\.3:adj:/.test(id),
+learn: { matrix: 'cases', section: 'adjectives', choice: 'weak', rule: 'If the article already shows the case and gender, the adjective takes -e or -en: [[der alte Mann]], [[einen alten Mann]].' } }
+]
+};
+function ref(id) {
+const p = parts(id);
+if (p[0] === 'M1.3' && p.length === 4 && TENSES(p[2])) return { entry: p[1], col: p[2], row: +p[3] };
+if (p[0] === 'M1.3' && p[1] === 'k2') return { entry: p[2], col: 'hoeflich', row: +p[3] };
+if (p[0] !== 'M1.1') return null;
+if (p[1] === 'end') return { entry: p[2], col: 'praesens', row: +p[3], ending: true };
+if (p[1] === 'prt') return { entry: p[2], col: 'praeteritum', row: +p[3], ending: true };
+if (p[1] === 'k2') return { entry: p[2], col: 'hoeflich', row: +p[3] };
+if (p[1] === 'aux') return { entry: 'machen', col: 'perfekt', row: +p[2], part: 'aux' };
+if (p[1] === 'fut') return { entry: 'machen', col: 'futur1', row: +p[2], part: 'aux' };
+return null;
+}
+LF.util.setCase(true);
+LF.pack.caseNote = 'Right word, but check the capital letter: German nouns and formal [[Sie]] / [[Ihnen]] take a capital; other words do not (except at the start of a sentence).';
+LF.pack.stages = { cells, ref, twins: { 'M4.5': 'M4.6', 'M5.2': 'M5.3', 'M5.4': 'M5.3', 'M5.5': 'M5.6' } };
+})(LF);
 /* js/lang/de/sounds.js */
 (function (LF) {
 'use strict';
@@ -7052,10 +7490,11 @@ const matrices = pack.matrices || [];
 const mods = pack.modules.filter(m => !m.soon);
 const gridState = {}, matrixState = {};
 matrices.forEach(mx => { matrixState[mx.id] = {}; });
-S.init(pack.storageKey);
 const pools = {};
 mods.forEach(m => LF.LEVELS.forEach((_, k) => { if (m.levels[k + 1]) pools[m.id + '.' + (k + 1)] = m.levels[k + 1].pool().length; }));
 S.setPools(pools);
+S.setTwins(pack.stages && pack.stages.twins);
+S.init(pack.storageKey);
 function applyTheme() {
 const t = S.get().theme;
 if (t === 'light' || t === 'dark') root.setAttribute('data-theme', t); else root.removeAttribute('data-theme');
@@ -7076,26 +7515,38 @@ const m = /^#\/([a-z]+)(?:\/([^/]+))?$/.exec(h || '');
 return m ? { name: m[1], arg: m[2] ? decodeURIComponent(m[2]) : '' } : { name: 'today', arg: '' };
 }
 function end() { if (depth > 0) history.back(); else location.replace('#/today'); }
+const BUILTIN = ['today', 'map', 'frames', 'frame', 'progress', 'run', 'review'];
+const plugRoute = name => BUILTIN.indexOf(name) < 0 && LF.routes && typeof LF.routes[name] === 'function' ? LF.routes[name] : null;
+function chrome(name) {
+body.classList.toggle('focus', name === 'run' || name === 'review');
+const pr = plugRoute(name);
+const tab = pr ? pr.tab : { run: 'map', review: 'today', frame: 'frames' }[name] || name;
+tabs.forEach(t => { if (t.getAttribute('data-tab') === tab) t.setAttribute('aria-current', 'page'); else t.removeAttribute('aria-current'); });
+}
 function render() {
 const r = parse(location.hash);
-const session = r.name === 'run' || r.name === 'review';
-body.classList.toggle('focus', session);
-const tab = { run: 'map', review: 'today', frame: 'frames' }[r.name] || r.name;
-tabs.forEach(t => { if (t.getAttribute('data-tab') === tab) t.setAttribute('aria-current', 'page'); else t.removeAttribute('aria-current'); });
+const known = ['today', 'map', 'frames', 'progress', 'review'].indexOf(r.name) >= 0 || (r.name === 'frame' && frameOf(r.arg)) || (r.name === 'run' && cellOf(r.arg)) || plugRoute(r.name);
+const name = known ? r.name : 'today';
+chrome(name);
 U.clear(app);
 app.removeAttribute('data-route');
 app.removeAttribute('data-item');
 let route = '#/' + r.name + (r.arg ? '/' + r.arg : '');
-if (r.name === 'map') mapView();
-else if (r.name === 'frames') framesView();
-else if (r.name === 'frame' && frameOf(r.arg)) frameView(r.arg);
-else if (r.name === 'progress') progressView();
-else if (r.name === 'run' && cellOf(r.arg)) { const c = cellOf(r.arg); LF.runner.start(app, { pack, module: c.module, n: c.n, onExit: end }); }
-else if (r.name === 'review') reviewView();
-else { route = '#/today'; todayView(); }
-if (/^#\/(run|frame)\//.test(route)) S.setLast(route);
+if (name === 'map') mapView();
+else if (name === 'frames') framesView();
+else if (name === 'frame') frameView(r.arg);
+else if (name === 'progress') progressView();
+else if (name === 'run') { const c = cellOf(r.arg); LF.runner.start(app, { pack, module: c.module, n: c.n, onExit: end }); }
+else if (plugRoute(name) && plugRoute(name)(app, r.arg, ctxFor())) {}
+else if (name === 'review') reviewView();
+else {
+if (location.hash && location.hash !== '#/today') history.replaceState(history.state, '', '#/today');
+if (name !== 'today') { chrome('today'); U.clear(app); }
+route = '#/today'; todayView();
+}
+if (/^#\/(run|frame)\//.test(route) || (plugRoute(name) && r.arg)) S.setLast(route);
 app.setAttribute('data-route', route);
-if (!first && !session) { window.scrollTo(0, 0); const h = app.querySelector('h2'); if (h) h.focus(); }
+if (!first && name !== 'run' && name !== 'review') { window.scrollTo(0, 0); const h = app.querySelector('h2'); if (h) h.focus(); }
 first = false;
 }
 window.addEventListener('hashchange', () => { depth++; render(); });
@@ -7119,20 +7570,36 @@ app.appendChild(det);
 app.appendChild(U.el('h2', { tabindex: '-1' }, 'Today'));
 const cnt = { strong: 0, revisit: 0, explore: 0 };
 mods.forEach(m => LF.LEVELS.forEach((_, k) => { if (m.levels[k + 1]) cnt[S.cellStats(m.id + '.' + (k + 1)).level]++; }));
-app.appendChild(U.el('p', { class: 'muted summary' }, cnt.strong + ' Strong · ' + cnt.revisit + ' Revisit · ' + cnt.explore + ' to explore · ' + due + ' due for review'));
+app.appendChild(U.el('p', { class: 'muted summary' }, cnt.strong + ' of ' + (cnt.strong + cnt.revisit + cnt.explore) + ' levels Strong · ' + (due ? U.plural('review', due).replace(/^\d+/, S.dueLabel(due)) : 'no reviews') + ' due'));
 const list = U.el('div', { class: 'today' });
 const last = S.get().last, lc = /^#\/run\//.test(last) ? cellOf(last.slice(6)) : null, lf = /^#\/frame\//.test(last) ? frameOf(last.slice(8)) : null;
-if (lc) list.appendChild(tcard('Continue', cellName(lc.module, lc.n), S.label(S.cellStats(lc.module.id + '.' + lc.n)), linkBtn(last, 'Continue', 'primary')));
-else if (lf) list.appendChild(tcard('Continue', lf.title, null, linkBtn(last, 'Open ' + lf.title, 'primary')));
-list.appendChild(due ? tcard('Review', U.plural('item', due) + ' due', 'A mix from the levels you have practised. Spaced reviews make forms stick.', linkBtn('#/review', 'Review (' + due + ' due)', lc || lf ? '' : 'primary'))
+const pm = !lc && !lf ? /^#\/([a-z]+)\/(.+)$/.exec(last) : null, pr = pm ? plugRoute(pm[1]) : null;
+const lst = lc && S.cellStats(lc.module.id + '.' + lc.n), cont = lc ? lst.level !== 'strong' : !!(lf || pr);
+let nx = sug;
+if (nx && lc && cont && nx.module === lc.module && nx.n === lc.n) nx = nextAfter(lc); // never the Continue cell twice
+const main = due ? 'review' : cont ? 'continue' : 'next';
+const contBtn = text => linkBtn(last, text, main === 'continue' ? 'primary' : '');
+if (lc && cont) list.appendChild(tcard('Continue', cellName(lc.module, lc.n), S.label(lst), contBtn('Continue')));
+else if (lf) list.appendChild(tcard('Continue', lf.title, null, contBtn('Open ' + lf.title)));
+else if (pr) { let t = ''; try { t = pr.label ? String(pr.label(pm[2]) || '') : ''; } catch (e) { t = ''; } list.appendChild(tcard('Continue', t || pm[2], null, contBtn('Continue'))); }
+const many = due > S.DUE_SHOWN;
+list.appendChild(due ? tcard('Review', (many ? S.dueLabel(due) + ' items' : U.plural('item', due)) + ' due',
+many ? 'A 10-minute review covers the most urgent; the rest wait for the next one. Spaced reviews make forms stick.' : 'A mix from the levels you have practised. Spaced reviews make forms stick.',
+linkBtn('#/review', 'Review (' + S.dueLabel(due) + ' due)', 'primary'))
 : tcard('Review', 'Nothing due right now', LF.runner.dueCount(pack, U.addDays(U.today(), 1)) + ' due tomorrow.', null));
-if (sug) list.appendChild(tcard('Suggested next', cellName(sug.module, sug.n), sug.module.blurbs && sug.module.blurbs[sug.n] ? sug.module.blurbs[sug.n] : null, linkBtn('#/run/' + sug.module.id + '.' + sug.n, 'Start')));
+if (nx) list.appendChild(tcard('Suggested next', cellName(nx.module, nx.n), nx.module.blurbs && nx.module.blurbs[nx.n] ? nx.module.blurbs[nx.n] : null, linkBtn('#/run/' + nx.module.id + '.' + nx.n, 'Start', main === 'next' ? 'primary' : '')));
 app.appendChild(list);
 app.appendChild(U.el('p', null, linkBtn('#/map', 'Open the map', 'ghost')));
 }
 const extra = U.el('div', { class: 'today-extra' });
 LF.hooks.today(extra, ctxFor());
 if (extra.firstChild) app.appendChild(extra);
+}
+function nextAfter(here) {
+const list = [];
+mods.forEach(m => LF.LEVELS.forEach((_, k) => { if (m.levels[k + 1]) list.push({ module: m, n: k + 1 }); }));
+const i = list.findIndex(c => c.module === here.module && c.n === here.n);
+return list.slice(i + 1).concat(list.slice(0, Math.max(0, i))).filter(c => S.cellStats(c.module.id + '.' + c.n).level !== 'strong')[0] || null;
 }
 function tcard(kicker, title, text, action) {
 return U.el('section', { class: 'card tcard' }, [U.el('p', { class: 'kicker' }, kicker), U.el('h3', null, title),
@@ -7141,7 +7608,6 @@ text ? U.el('p', { class: 'muted' }, U.rich(text, lang)) : null, action]);
 const ctxFor = () => ({ pack, lang, go, store: S, util: U });
 function mapView() {
 app.appendChild(U.el('h2', { tabindex: '-1' }, pack.mapHeading || 'Why ' + pack.name + ' works the way it does'));
-app.appendChild(U.el('p', { class: 'intro' }, 'Each module at six thinking levels, from remembering forms to creating sentences. Every level is open.'));
 LF.map.render(app, pack, (m, n) => go('#/run/' + m.id + '.' + n), id => go('#/frame/' + id), LF.map.suggest(pack));
 }
 function framesView() {
@@ -7171,7 +7637,7 @@ LF.runner.start(app, { pack, queue, onExit: end });
 function progressView() {
 app.appendChild(U.el('h2', { tabindex: '-1' }, 'Progress & settings'));
 const due = LF.runner.dueCount(pack), tom = LF.runner.dueCount(pack, U.addDays(U.today(), 1));
-app.appendChild(U.el('p', null, due ? U.plural('item', due) + ' due for review now. ' : 'Nothing due for review now. ' + tom + ' due by tomorrow.'));
+app.appendChild(U.el('p', null, due ? (due > S.DUE_SHOWN ? S.dueLabel(due) + ' items due for review now: a 10-minute review covers the most urgent. ' : U.plural('item', due) + ' due for review now. ') : 'Nothing due for review now. ' + S.dueLabel(tom) + ' due by tomorrow.'));
 const rows = [];
 mods.forEach(m => {
 const segs = [], stats = [];
@@ -7189,12 +7655,12 @@ const c = { strong: 0, revisit: 0, explore: 0 };
 stats.forEach(s => { c[s.level]++; });
 app.appendChild(U.el('section', { class: 'modprog' }, [U.el('h3', null, m.title),
 U.el('div', { class: 'segbar', role: 'group', 'aria-label': m.title + ': six levels' }, segs),
-U.el('p', { class: 'muted small' }, c.strong + ' Strong · ' + c.revisit + ' Revisit · ' + c.explore + ' Explore')]));
+U.el('p', { class: 'muted small' }, c.strong + ' Strong · ' + c.revisit + ' Practising · ' + c.explore + ' New')]));
 });
 app.appendChild(U.el('p', { class: 'muted small' }, S.RULE + ' ' + LF.map.KEY));
 app.appendChild(U.el('details', { class: 'fulltable' }, [U.el('summary', null, 'Full table'), U.el('div', { class: 'mapwrap' }, U.el('table', { class: 'plain' }, [
 U.el('caption', null, 'Mastery by Bloom cell'),
-U.el('thead', null, U.el('tr', null, ['Cell', 'Status', 'Recent accuracy', 'Kept results', 'Different items', 'Correct 3+ days apart', 'Due', 'Still needed for Strong'].map(h => U.el('th', { scope: 'col' }, h)))),
+U.el('thead', null, U.el('tr', null, ['Cell', 'Status', 'Recent accuracy', 'Kept results', 'Different items', 'Checked 3+ days later', 'Due', 'Still needed for Strong'].map(h => U.el('th', { scope: 'col' }, h)))),
 U.el('tbody', null, rows)]))]));
 const set = U.el('section', { class: 'settings', 'aria-labelledby': 'set-h' }, U.el('h3', { id: 'set-h' }, 'Settings'));
 const fs = U.el('fieldset', { class: 'choices inline' }, U.el('legend', null, 'Theme'));
