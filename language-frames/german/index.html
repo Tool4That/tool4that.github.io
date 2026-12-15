@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <!-- tool4that:head -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-PZJr/aEqG9AFGBW49QkqCaal0b071oQDZDPfWMhMsGY='; style-src 'unsafe-inline'; img-src data:; font-src data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-4Sj7l7FjJDEejSt2VgpmaRcTT/BcEoWBrSKi6R1TmnY='; style-src 'unsafe-inline'; img-src data:; font-src data:; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <link rel="canonical" href="https://freeapp4that.store/language-frames/german/">
 <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%20100%20100%27%3E%3Ctext%20y%3D%27.9em%27%20font-size%3D%2790%27%3E%F0%9F%A7%A9%3C%2Ftext%3E%3C%2Fsvg%3E">
@@ -1432,6 +1432,14 @@ const old = U.shuffle(seen).sort((a, b) => (S.item(a).t < S.item(b).t ? -1 : S.i
 return U.shuffle(missed).concat(U.shuffle(fresh), old);
 }
 LF.runner.order = order;
+function joinField(fd) {
+const a = fd.accept[0], acc = fd.accept.map(U.norm), before = fd.before || '', after = fd.after || '';
+const last = before.split(' ').pop();
+const glueB = !!before && (/[-¡¿]$/.test(before) || (!!last && acc.indexOf(U.norm(last + a)) >= 0));
+const glueA = !!after && /^[-.,!?;:]/.test(after);
+return (before ? before + (glueB ? '' : ' ') : '') + a + (after ? (glueA ? '' : ' ') + after : '');
+}
+LF.runner.expected = item => item.answer || item.fields.map(joinField).join(' / ');
 function cells(pack) {
 const out = [];
 pack.modules.filter(m => !m.soon).forEach(m => LF.LEVELS.forEach((_, k) => { if (m.levels[k + 1]) out.push({ module: m, n: k + 1, level: m.levels[k + 1], cell: m.id + '.' + (k + 1) }); }));
@@ -1566,6 +1574,7 @@ f.actions.appendChild(b);
 return b;
 }
 const field = (fd, onEnter) => LF.keys.field({ label: fd.label, lang, before: fd.before, after: fd.after, size: fd.size, onEnter });
+const expectedOf = LF.runner.expected;
 const R = {};
 R.type = function (item) {
 const f = frameFor(item);
@@ -1591,7 +1600,7 @@ return; // not counted; the learner can fix it
 done = true;
 const ok = res.every(r => r.status === 'correct');
 record(item.id, ok, 'produce');
-const expected = item.answer || fields.map(x => (x.fd.before ? x.fd.before + ' ' : '') + x.fd.accept[0] + (x.fd.after ? ' ' + x.fd.after : '')).join(' / ');
+const expected = expectedOf(item);
 if (ok) { fields.forEach(x => { x.input.readOnly = true; }); finish(f, true, 'Correct.', [item.why]); return; }
 finish(f, false, 'Not quite.', ['Answer: [[' + expected + ']]', item.why]);
 retry();
