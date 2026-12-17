@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <!-- tool4that:head -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-PFjMB+fSCVICrWGI6khfho5vdyWCE46Kz83IQMnSOTQ='; style-src 'unsafe-inline'; img-src data:; font-src data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-pBN4K0ug062IlhdeoqjSkBqYYnuG/yJQyg0AnpoNv7Q='; style-src 'unsafe-inline'; img-src data:; font-src data:; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <link rel="canonical" href="https://freeapp4that.store/language-frames/hawaiian/">
 <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%20100%20100%27%3E%3Ctext%20y%3D%27.9em%27%20font-size%3D%2790%27%3E%F0%9F%A7%A9%3C%2Ftext%3E%3C%2Fsvg%3E">
@@ -5505,7 +5505,8 @@ para('The content was written from the cited sources by an AI language specialis
 para('Marked B, “' + H.REVIEW_LC + '”: the persons grid, the negatives built by rule, the possessives after numbers, some word-building rows, the question melody, the friend = [[kino ʻō]] ruling, the near-miss grading of [[Maopopo au]], and all three scenes. Left out until a speaker has looked: two practice items (' + D.held.map(h => h.id).join(', ') + '), three more scenes, the word [[kalipa]] “slipper” and the number 21.'),
 U.el('p', null, [U.el('a', { href: H.REPORT }, 'Report a mistake'), ' (opens a GitHub issue form). Corrections from Hawaiian speakers are especially welcome.'])]));
 root.appendChild(U.el('section', { class: 'card' }, [U.el('h3', null, 'Spelling'),
-para('This app uses the modern spelling with the [[ʻokina]] and [[kahakō]], as the lessons it quotes, the dictionaries and Hawaiian-medium schools do. A missing mark is shown as “not yet right” because it often makes another word. Older Hawaiian writing, and the [[Niʻihau]] community today, write without these marks; that is not a mistake.')]));
+para('This app uses the modern spelling with the [[ʻokina]] and [[kahakō]], as the lessons it quotes, the dictionaries and Hawaiian-medium schools do. A missing mark is shown as “not yet right” because it often makes another word. Older Hawaiian writing, and the [[Niʻihau]] community today, write without these marks; that is not a mistake.'),
+para('Screen readers may read the Hawaiian words in an English voice.')]));
 root.appendChild(U.el('section', { class: 'card' }, [U.el('h3', null, 'Who made it'), para(H.WHO_MADE_IT),
 U.el('p', null, [U.el('a', { href: H.REPORT }, 'Report a mistake'), ' (opens a GitHub issue form).'])]));
 root.appendChild(U.el('section', { class: 'card' }, [U.el('h3', null, 'Learn more'),
@@ -5852,7 +5853,7 @@ const at = k => id => H.markerStage(id) === k;
 const sourced = id => { const p = id.split(':'), it = ITEM[p[0].split('.')[0] + '.' + p[1]]; return !it || it.c !== 'B'; };
 const LEARN = [
 { title: 'ua, ke … nei, e … ana', test: at(0), place: sourced,
-learn: { entries: ['hele'], col: 'ua', rule: 'The verb never changes: [[ua]] before it = done (with a describing word: the state has come about, [[Ua maikaʻi ka hana]] “the work is good”), [[ke … nei]] around it = happening now, [[e … ana]] = going to. Here: [[hele]] “go” with every person.' } },
+learn: { entries: ['hele'], col: 'ua', rule: 'The verb never changes: [[ua]] before it = done (with a describing word: the state has come about, [[Ua maikaʻi ka hana]] “the work is good”), [[ke … nei]] around it = happening now, [[e … ana]] = going to. Here: [[hele]] “go” with the persons met so far.' } },
 { title: 'Negatives with ʻaʻole', test: at(1), place: sourced,
 learn: { entries: ['hele'], col: 'neg_ua', rule: '[[ʻAʻole]] goes first; [[ua]] then becomes [[i]], and [[ke … nei]] becomes [[e … nei]]. A pronoun moves up next to [[ʻaʻole]]; a common noun stays after the verb; a name may do either ([[ʻAʻole i hele ʻo Kimo]] or [[ʻAʻole ʻo Kimo i hele]]).' } },
 { title: 'e, mai and no marker', test: at(2), place: sourced,
@@ -5883,42 +5884,52 @@ const path = ['M0.1', 'M0.2', 'M5.3', 'M4.1', 'M4.2', 'M4.3', 'M4.4', 'M3.1',
 'M3.3', 'M3.2', 'M3.4', 'M3.6', 'M5.5',
 'M2.1', 'M2.3', 'M2.6'];
 const modules = { M0: { rule: 'Reading only: the app has no recordings. ' + H.SOUND_LINES.kahako + ' ' + H.SOUND_LINES.okina } };
-LF.pack.stages = { cells, path, place: ['M1.3', 'M1.1', 'M1.4', 'M1.5', 'M1.6'], twins: { 'M5.2': 'M5.6' }, modules };
+const rowsTaught = function () {
+const lv = H.levels.M3 && H.levels.M3[1], f = LF.pack.frame;
+const sg = LF.runner && LF.runner.stage && lv ? LF.runner.stage('M3.1', lv) : null;
+if (!sg || sg.done || !f) return null;
+const nums = ['sg', 'du', 'pl'].slice(0, sg.index + 1), num = {};
+PRON.forEach(p => { num[p.subject] = p.number; });
+const out = [];
+f.rowGroups.forEach(g => g.rows.forEach(r => { if (g.id !== 'pron' || nums.indexOf(num[r.label]) >= 0) out.push(r.id); }));
+return out;
+};
+LF.pack.stages = { cells, path, place: ['M1.3', 'M1.1', 'M1.4', 'M1.5', 'M1.6'], twins: { 'M5.2': 'M5.6' }, modules, rowsTaught };
 })(LF);
 /* js/lang/haw/glossary.js */
 (function (LF) {
 'use strict';
 LF.glossary = [
-{ term: 'article', also: ['articles'], def: 'A small word before a noun meaning “the” or “a”. Hawaiian has two words for “the” with one thing, mostly chosen by the noun’s first sound.', ex: '[[ke keiki]]', exNote: '[[ke]] means “the” (one).' },
-{ term: 'command', def: 'A sentence that tells someone to do something, or not to do it.', ex: '[[Mai makaʻu.]]', exNote: '“Don’t be afraid.”' },
-{ term: 'common noun', also: ['common nouns', 'common-noun'], def: 'An ordinary noun for a kind of person or thing, such as a family or a teacher, as opposed to a name.', ex: '[[ʻAʻole i hele ka ʻohana i ka hale pule.]]', exNote: '“The family did not go to church”: the common noun [[ka ʻohana]] stays after the verb.' },
-{ term: 'determiner', also: ['determiners'], def: 'A word before a noun that says which one or how many, like “the”, “a”, “this”, “that” or “some”. Articles are one kind.', ex: '[[He aha kēia?]]', exNote: '“What is this?”: [[kēia]] means “this (near me)”.' },
-{ term: 'directional', also: ['directionals'], def: 'A small word after the verb that points the action toward the speaker, away, down or up. It can also change the meaning of the verb.', ex: '[[kūʻai mai]] “buy”, [[kūʻai aku]] “sell”', exNote: 'The same verb with [[mai]] (toward the speaker) and [[aku]] (away).' },
-{ term: 'doer', also: ['agent'], def: 'The person or thing that does the action. In a passive sentence the doer can be added after a word meaning “by”.', ex: '[[Ua ʻike ʻia ke koholā e nā kelamoku]]', exNote: '“The whale was seen by the sailors”: [[e nā kelamoku]] names the doer.' },
-{ term: 'doubling', also: ['reduplication', 'doubled'], def: 'Repeating a word, or part of it, to make a word with a changed or stronger meaning.', ex: '[[maʻi]] “sick” → [[maʻimaʻi]] “chronically sick”' },
-{ term: 'exclusive', def: 'A “we” that leaves out the person you are talking to.', ex: '[[mākou]] (us but not you)' },
-{ term: 'habitual', def: 'Describing something that happens regularly, as a habit. In Hawaiian a verb with no marker can have this meaning.', ex: '[[I nā lā a pau, inu ka ʻamakihi i ka wai]]', exNote: 'A daily habit, with no marker before the verb [[inu]].' },
-{ term: 'inclusive', def: 'A “we” that includes the person you are talking to.', ex: '[[kākou]] (all of us)' },
-{ term: 'intransitive', def: 'Describes an action verb that takes no object: you simply go.', ex: '[[hele]] “go”' },
-{ term: 'marker', also: ['markers', 'marker word', 'marker words', 'verb marker', 'verb markers'], def: 'A small word placed before or after the verb. It shows whether the action is done, happening now or still to come, or makes a command; the verb itself never changes.', ex: '[[Ua hele au]]', exNote: '[[Ua]] before the verb marks the action as done.' },
-{ term: 'negative', also: ['negatives'], def: 'A sentence that says “not”. In Hawaiian it starts with the word for “not”, and some markers change after it.', ex: '[[ʻAʻole i hele ʻo Kimo]]' },
-{ term: 'object', def: 'The person or thing the action is done to. In a Hawaiian action sentence it comes after the subject, with a small marker word in front.', ex: '[[Ua hānai ʻo Keani i nā manu]]', exNote: '[[nā manu]] is the object, after the marker [[i]].' },
-{ term: 'object marker', def: 'The small word in front of an object that shows it is the object. Its form depends on what follows it.', ex: '[[iā Pele, iā ʻoukou]]', exNote: 'The form used before a name or a pronoun.' },
-{ term: 'passive', def: 'A sentence about what is done to someone or something, as in “the door was opened”. The doer may be left out.', ex: '[[Ua wehe ʻia hoʻi ka ʻīpuka.]]', exNote: '“The door was indeed opened”: [[ʻia]] after the verb makes it passive.' },
-{ term: 'phrase marker', also: ['phrase markers'], def: 'A small word at the start of a phrase that shows the phrase’s job: for example “with”, “from”, “by”, or marking the object.', ex: '[[Ke noho nei mākou me lāua.]]', exNote: '[[me]] means “with”.' },
-{ term: 'plural', def: 'More than one. In Hawaiian the noun itself mostly stays the same; a word before it shows the plural.', ex: '[[kēia mau hale, he mau keiki]]', exNote: '[[mau]] shows more than one.' },
-{ term: 'possessive', also: ['possessives', 'possession'], def: 'A word that shows who something belongs to, like “my”, “your” or “his”.', ex: '[[Koʻu hale kahiko.]]', exNote: '“My old house.”' },
-{ term: 'possessive class', also: ['o-class', 'a-class'], def: 'Hawaiian possessives come in two classes. The o-class is for things you are born into, go into or wear; the a-class is for things you make, choose or control.', ex: '[[Kaʻu kaikamahine akamai.]]', exNote: '“My smart daughter”: a-class, because children are a later generation.' },
-{ term: 'prefix', def: 'A part added to the front of a word to make a related word.', ex: '[[lohe]] “hear” → [[hoʻolohe]] “listen”' },
-{ term: 'pronoun', also: ['pronouns'], def: 'A short word that stands for a person or thing, like “I”, “you”, “she” or “we”. Hawaiian pronouns also show whether one, two, or three or more people are meant.', ex: '[[kāua]] (you and I)' },
-{ term: 'question word', also: ['question words'], def: 'A word that asks for information: who, what, where, how or how many. In Hawaiian it sits where the answer would go.', ex: '[[No hea mai ʻoe?]]', exNote: '“Where are you from?”' },
-{ term: 'sentence pattern', also: ['sentence patterns'], def: 'One of the basic shapes of a Hawaiian sentence. Each pattern decides which part comes first.', ex: '[[He kumu ke kaikamahine]]', exNote: '“The girl is a teacher”: the “X is a Y” pattern, with [[He]] first.' },
-{ term: 'stative verb', also: ['stative verbs', 'state verb', 'state verbs', 'state word', 'state words'], def: 'A verb that names a state or quality, such as “to be pretty” or “to be happy”. Hawaiian uses these where English uses describing words, and they take the same markers as other verbs.', ex: '[[E maikaʻi ana kāua]]', exNote: '[[maikaʻi]] “to be good” between the markers [[E]] and [[ana]].' },
-{ term: 'subject', also: ['subjects'], def: 'The person or thing the sentence is about, usually the one doing the action. In a Hawaiian action sentence it comes after the verb.', ex: '[[Ua ʻōlelo ka malihini]] “the visitor spoke”', exNote: '[[ka malihini]] (the visitor) is the subject.' },
-{ term: 'transitive', def: 'Describes an action verb that takes an object: you eat something.', ex: '[[ʻai]] “eat”' },
-{ term: 'verb phrase', def: 'The verb together with the marker words around it.', ex: '[[E hele ana lākou]]', exNote: '[[E hele ana]]: the verb [[hele]] between its two markers.' },
-{ term: 'verbal noun', also: ['verbal nouns'], def: 'A verb used as a noun, like English “the eating” or “my dancing”.', ex: '[[koʻu hula ʻana]]', exNote: '“My dancing.”' },
-{ term: 'yes/no question', also: ['yes / no question', 'yes/no questions'], def: 'A question that can be answered with yes or no.', ex: '[[E hele ana anei ʻoe i Kailua]]', exNote: '[[anei]] after the first word marks the question.' }
+{ term: 'article', also: ['articles'], def: 'A small word before a noun meaning “the” or “a”. For “the” with one thing Hawaiian uses [[ke]] before a word starting with k, [[e]], a or [[o]], and [[ka]] before everything else, including a word starting with the [[ʻokina]]. A few nouns take [[ke]] anyway, so each noun is learnt with its article.', ex: '[[ke keiki]]', exNote: '“the child”: [[ke]] before k.', rests: 'M3.r1, M3.r2' },
+{ term: 'command', def: 'A sentence that tells someone to do something, or not to do it.', ex: '[[Mai makaʻu.]]', exNote: '“Don’t be afraid.”', rests: 'M1.r6, M1.r7' },
+{ term: 'common noun', also: ['common nouns', 'common-noun'], def: 'An ordinary noun for a kind of person or thing, such as a family or a teacher, as opposed to a name.', ex: '[[ʻAʻole e hele ana ka ʻohana i ka hale pule.]]', exNote: '“The family is not going to go to church”: after [[ʻaʻole]] the common noun [[ka ʻohana]] stays after the verb.', rests: 'M1.r10' },
+{ term: 'determiner', also: ['determiners'], def: 'A word before a noun such as “the”, “a”, “some”, “this” or “that”. Articles are one kind; the noun-phrase tables list them together.', ex: '[[Maʻemaʻe kēia mau hale.]]', exNote: '“These houses are clean”: [[kēia mau]] “these” before [[hale]].', rests: 'M3.r3; noun-phrase table “Articles and determiners”' },
+{ term: 'directional', also: ['directionals'], def: 'A small word after the verb that points the action toward the speaker, away, down or up. It can also change the meaning of the verb.', ex: '[[kūʻai mai]] “buy”, [[kūʻai aku]] “sell”', exNote: 'The same verb with [[mai]] (toward the speaker) and [[aku]] (away).', rests: 'M2.r7' },
+{ term: 'doer', also: ['agent'], def: 'The person or thing that does the action. In a passive sentence the doer can be added after a word meaning “by”.', ex: '[[Ua ʻike ʻia ke koholā e nā kelamoku]]', exNote: '“The whale was seen by the sailors”: [[e nā kelamoku]] names the doer.', rests: 'M2.r5' },
+{ term: 'doubling', also: ['reduplication', 'doubled'], def: 'Repeating a word to change or strengthen its meaning. The new meaning is learnt word by word.', ex: '[[maʻi]] “sick” → [[maʻimaʻi]] “chronically sick”', rests: 'M2.r4; word-building table “Doubled words”' },
+{ term: 'exclusive', def: 'A “we” that leaves out the person you are talking to.', ex: '[[mākou]] (us but not you)', rests: 'M3.r5' },
+{ term: 'habitual', def: 'Describing something that happens regularly, as a habit. A Hawaiian verb with no marker leaves the time to the context, and the lessons use it for habits and general facts.', ex: '[[I nā lā a pau, inu ka ʻamakihi i ka wai]]', exNote: '“Every day, the [[ʻamakihi]] drinks water”: no marker with the verb [[inu]].', rests: 'M1.r5' },
+{ term: 'inclusive', def: 'A “we” that includes the person you are talking to.', ex: '[[kākou]] (all of us)', rests: 'M3.r5' },
+{ term: 'intransitive', def: 'Describes an action verb that takes no object: you simply go. The lessons call these [[hehele]] verbs.', ex: '[[hele]] “go”', rests: 'M2.r8' },
+{ term: 'marker', also: ['markers', 'marker word', 'marker words', 'verb marker', 'verb markers'], def: 'A small word placed before or after the verb. It shows whether the action is complete, going on now or not yet complete (usually “going to”), or makes a command or suggestion; the verb itself never changes.', ex: '[[E huakaʻi ana kākou.]]', exNote: '“We are all going to travel”: [[E]] before and [[ana]] after the verb [[huakaʻi]].', rests: 'M1.r1–M1.r7' },
+{ term: 'negative', also: ['negatives'], def: 'A sentence that says “not”. In Hawaiian it starts with [[ʻaʻole]], and some markers change after it.', ex: '[[ʻAʻole i hele ka ʻohana i ka hale pule.]]', exNote: '“The family did not go to church”: [[ua]] becomes [[i]] after [[ʻaʻole]].', rests: 'M1.r8, M1.r9' },
+{ term: 'object', def: 'The person or thing the action is done to. In a Hawaiian action sentence it comes after the subject, with a small marker word in front. Courses built on [[Nā Kai ʻEwalu]] call this part the [[ʻawe]].', ex: '[[Ua hānai ʻo Keani i nā manu]]', exNote: '“[[Keani]] fed the birds”: [[nā manu]] is the object, after the marker [[i]].', rests: 'M4.r1, M3.r10; pattern parts (Ka Leo ʻŌiwi, Pukana 6)' },
+{ term: 'object marker', def: 'The small word in front of an object that shows it is the object. It has one form before an ordinary noun and another before a name or a pronoun.', ex: '[[E ʻike ana au iā ʻoukou.]]', exNote: '“I will see you guys (3+)”: [[iā]] before the pronoun [[ʻoukou]]; before an ordinary noun the marker is [[i]].', rests: 'M3.r10' },
+{ term: 'passive', def: 'A sentence about what is done to someone or something, as in “the door was opened”. The doer may be left out.', ex: '[[Ua wehe ʻia hoʻi ka ʻīpuka.]]', exNote: '“The door was indeed opened”: [[ʻia]] after the verb makes it passive.', rests: 'M2.r5' },
+{ term: 'phrase marker', also: ['phrase markers'], def: 'A small word at the start of a phrase that shows the phrase’s job: for example “with”, “from”, “by”, or marking the object.', ex: '[[Ke noho nei mākou me lāua.]]', exNote: '[[me]] means “with”.', rests: 'noun-phrase table “Small words that mark a phrase”' },
+{ term: 'plural', def: 'More than one. In Hawaiian the noun itself does not change, except a few words for people; a word before it shows the plural.', ex: '[[He mau haumāna lākou.]]', exNote: '“They are students”: [[mau]] after [[He]] shows more than one.', rests: 'M3.r3, M3.r4, M4.r3' },
+{ term: 'possessive', also: ['possessives', 'possession'], def: 'A word that shows who something belongs to, like “my”, “your” or “his”.', ex: '[[Koʻu hale kahiko.]]', exNote: '“My old house.”', rests: 'M3.r6' },
+{ term: 'possessive class', also: ['o-class', 'a-class'], def: 'Hawaiian possessives come in two classes, [[kino ʻō]] (o-class) and [[kino ʻā]] (a-class). The o-class is for things you are born into, go into or wear, body parts and elders; the a-class is for things you make, choose or control, your children and spouse, and food. The class can change the meaning.', ex: '[[Kaʻu kaikamahine akamai.]]', exNote: '“My smart daughter”: a-class, the class for your children.', rests: 'M3.r6, M3.r7' },
+{ term: 'prefix', def: 'A part added to the front of a word to make a related word.', ex: '[[lohe]] “hear” → [[hoʻolohe]] “listen”', rests: 'M2.r1' },
+{ term: 'pronoun', also: ['pronouns'], def: 'A short word that stands for a person or thing, like “I”, “you”, “she” or “we”. Hawaiian pronouns also show whether one, two, or three or more people are meant.', ex: '[[kāua]] (you and I)', rests: 'M3.r5' },
+{ term: 'question word', also: ['question words'], def: 'A word that asks for information: who, what, where, how or how many. In Hawaiian it sits where the answer would go.', ex: '[[No hea mai ʻoe?]]', exNote: '“Where are you from?”', rests: 'M4.r8 (question words)' },
+{ term: 'sentence pattern', also: ['sentence patterns'], def: 'One of the basic shapes of a Hawaiian sentence. Each pattern decides which part comes first. The lessons call them [[pepeke]].', ex: '[[He kumu ke kaikamahine]]', exNote: '“The girl is a teacher”: the “X is a Y” pattern, with [[He]] first.', rests: 'M4.r1–M4.r6; M4 introduction' },
+{ term: 'stative verb', also: ['stative verbs', 'state verb', 'state verbs', 'state word', 'state words'], def: 'A verb that names a state or quality, such as “to be pretty” or “to be happy”. Hawaiian uses these where English uses describing words, and they take the same markers as other verbs. The lessons call them [[ʻaʻano]].', ex: '[[E maikaʻi ana kāua]]', exNote: '“We two (you and I) are going to become better”: [[maikaʻi]] “to be good” between the markers [[E]] and [[ana]].', rests: 'M1.r11' },
+{ term: 'subject', also: ['subjects'], def: 'The person or thing the sentence is about, usually the one doing the action. In a Hawaiian action sentence it comes after the verb; after [[ʻaʻole]] a pronoun subject moves up in front of the verb. Courses built on [[Nā Kai ʻEwalu]] call its place the [[piko]].', ex: '[[Ua ʻōlelo ka malihini]] “the visitor spoke”', exNote: '[[ka malihini]] (the visitor) is the subject.', rests: 'M4.r1, M1.r10; pattern parts (Ka Leo ʻŌiwi, Pukana 6)' },
+{ term: 'transitive', def: 'Describes an action verb that takes an object, with [[i]] or [[iā]] in front of it: you eat something. The lessons call these [[hamani]] verbs.', ex: '[[ʻai]] “eat”', rests: 'M2.r8, M3.r10' },
+{ term: 'verb phrase', def: 'The verb together with the marker words around it. Courses built on [[Nā Kai ʻEwalu]] call its place the [[poʻo]].', ex: '[[E hoʻolohe ana au i ke kakahiaka.]]', exNote: '“I will listen in the morning”: [[E hoʻolohe ana]], the verb [[hoʻolohe]] between its two markers.', rests: 'M4.r1, M1.r4; pattern parts (Ka Leo ʻŌiwi, Pukana 6)' },
+{ term: 'verbal noun', also: ['verbal nouns'], def: 'A verb made into a noun, like English “the eating” or “my dancing”. In Hawaiian [[ʻana]] follows the verb, with an article or possessive in front.', ex: '[[koʻu hula ʻana]]', exNote: '“My dancing.”', rests: 'M2.r6' },
+{ term: 'yes/no question', also: ['yes / no question', 'yes/no questions'], def: 'A question that can be answered with yes or no. It can use the same words as the statement.', ex: '[[He loio ʻo Kalena?]]', exNote: '“Is [[Kalena]] a lawyer?”', rests: 'M1.r12 (its first sentence; the melody it describes is awaiting a speaker’s review)' }
 ];
 LF.glossaryNote = () => LF.haw && LF.haw.reviewMark
 ? LF.haw.reviewMark('These plain-English meanings were written for this app, awaiting a Hawaiian speaker’s review. The examples are quoted from the app’s lessons. Where your kumu or course explains a word differently, follow them.')
