@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <!-- tool4that:head -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-f0pKDV+acP2T/RLXE68l3R0pN7ECwc+xjZ6jUmztvmc='; style-src 'unsafe-inline'; img-src data:; font-src data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-iKCv7twEDyqegy0gC4f9sxQoTSVqMfxIMtl6JL2xL+Q='; style-src 'unsafe-inline'; img-src data:; font-src data:; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <link rel="canonical" href="https://freeapp4that.store/language-frames/spanish/">
 <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%20100%20100%27%3E%3Ctext%20y%3D%27.9em%27%20font-size%3D%2790%27%3E%F0%9F%A7%A9%3C%2Ftext%3E%3C%2Fsvg%3E">
@@ -368,6 +368,8 @@ background: var(--bg); border-top: 1px solid var(--line);
 .feedback.bad { border-color: var(--st-bad); border-style: dashed; }
 .feedback.info { border-color: var(--st-info); }
 .fbtitle { font-weight: 700; font-size: 1.08rem; display: flex; align-items: center; gap: 6px; }
+.fbtitle .ico, .rbtitle .ico { flex: 0 0 auto; }
+.fbt { min-width: 0; }
 .feedback.ok .fbtitle { color: var(--st-ok); }
 .feedback.bad .fbtitle { color: var(--st-bad); }
 .feedback.info .fbtitle .ico { color: var(--st-info); }
@@ -406,6 +408,22 @@ background: var(--bg); border-top: 1px solid var(--line);
 .chooserlbl { margin: 0 0 var(--sp-1); }
 .binrow { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 6.5rem), 1fr)); gap: 6px; }
 .binpick { padding: 4px 8px; font-size: var(--fs-s); line-height: 1.2; }
+}
+@media (max-width: 760px) and (max-height: 700px) {
+.binrow { display: flex; flex-wrap: nowrap; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x proximity; scrollbar-width: thin; padding: 2px 2px 4px; }
+.binpick { flex: 0 0 auto; max-width: 11rem; scroll-snap-align: start; }
+.binpick:focus-visible { outline-offset: -4px; }
+}
+body.focus .actbar { max-height: 50vh; max-height: 50dvh; overflow-y: auto; overscroll-behavior: contain; }
+@media (max-height: 500px) {
+body.focus .top { display: none; }
+body.focus main { padding-top: var(--sp-2); }
+.actbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
+.actbar .keys, .actbar .binchooser:not([hidden]) { flex: 1 1 12rem; min-width: 0; margin: 0; }
+.binchooser:not([hidden]) { display: flex; align-items: center; gap: var(--sp-2); }
+.binchooser .chooserlbl { flex: 0 1 auto; margin: 0; max-width: 9rem; }
+.binchooser .binrow { flex: 1 1 auto; min-width: 0; }
+.actbar .actions { flex: 0 0 auto; }
 }
 .rebuild { margin: var(--sp-2) 0 var(--sp-3); padding: var(--sp-2) var(--sp-3); border: 2px dashed var(--st-info); border-radius: var(--radius); background: var(--surface2); scroll-margin-top: var(--sp-3); }
 .rebuild.done { border-style: solid; border-color: var(--st-ok); }
@@ -1040,7 +1058,23 @@ out.cells[cid].rs = true;
 dueNow(out, cid, today);
 });
 cleanPath(out);
+const dy = cleanDay(p.dy);
+if (dy) out.dy = dy;
 return out;
+}
+const PARTS = ['review', 'focus', 'scene', 'produce'];
+const SCENE = /^[\p{L}\p{N} ’'.,!?¿¡:()-]{0,80}$/u;
+function cleanDay(x) {
+if (!x || typeof x !== 'object' || !day(x.d) || !Array.isArray(x.q)) return null;
+const q = x.q.slice(0, 40).map(s => {
+if (!s || typeof s !== 'object' || typeof s.c !== 'string' || !CELL.test(s.c) || !Array.isArray(s.i)) return null;
+const ids = s.i.filter(id => typeof id === 'string' && ID.test(id)).slice(0, 12);
+if (!ids.length || ids.length !== s.i.length) return null;
+const o = { c: s.c, i: ids, e: int(s.e, 0, 3600), k: typeof s.k === 'string' && /^[a-z]{1,20}$/.test(s.k) ? s.k : '', p: PARTS.indexOf(s.p) >= 0 ? s.p : 'review', f: s.f === 1 ? 1 : 0 };
+if (typeof s.sc === 'string' && SCENE.test(s.sc)) o.sc = s.sc;
+return o;
+}).filter(Boolean);
+return { d: x.d, n: int(x.n, 0, 999), s: int(x.s, 0, 86400), t: int(x.t, 0, 999), q };
 }
 const PATHS = ['new', 'immersion', 'known'];
 function cleanPath(out) {
@@ -1112,6 +1146,19 @@ if (arguments.length < 2) return own(state.prefs, name) ? state.prefs[name] : un
 if (value == null) delete state.prefs[name]; else if (prefOk(value)) state.prefs[name] = value;
 S.save();
 return value;
+};
+S.daily = function (today) {
+const x = state.dy;
+if (!x || x.d !== (today || U.today())) return null;
+return { n: x.n, s: x.s, t: x.t, q: x.q.map(s => Object.assign({ cell: s.c, ids: s.i.slice(), est: s.e, kind: s.k, part: s.p, fresh: s.f === 1 }, s.sc ? { scene: s.sc } : {})) };
+};
+S.setDaily = function (o, today) {
+if (!o) delete state.dy;
+else {
+const dy = cleanDay({ d: today || U.today(), n: o.n, s: o.s, t: o.t, q: (o.q || []).map(s => ({ c: s.cell, i: s.ids, e: s.est, k: s.kind, p: s.part, f: s.fresh ? 1 : 0, sc: s.scene })) });
+if (dy) state.dy = dy; else delete state.dy;
+}
+S.save();
 };
 const practised = st => !!(Object.keys(st.items).length || Object.keys(st.cells).length || st.learn.length);
 S.placement = () => ({ path: own(state.prefs, 'path') ? state.prefs.path : practised(state) ? 'known' : '', next: state.prefs['place.next'] || '', ok: String(state.prefs['place.ok'] || '').split(',').filter(Boolean) });
@@ -1404,11 +1451,12 @@ V.genderBadge = function (g) {
 const s = SHAPE[g];
 return s ? V.svg('svg', { class: 'gbadge g-' + g, viewBox: '0 0 8 8', width: 8, height: 8, 'aria-hidden': 'true', focusable: 'false' }, V.svg(s[0], s[1])) : null;
 };
-V.genderOn = () => V.pref('gender') === true;
+V.genderOn = () => !!LF.pack && LF.pack.genderColours === true && V.pref('gender') === true;
 LF.hooks = LF.hooks || {};
 const prevSettings = LF.hooks.settings;
 LF.hooks.settings = function (root) {
 if (typeof prevSettings === 'function') prevSettings(root);
+if (!LF.pack || LF.pack.genderColours !== true) return;
 const id = U.uid('gcode');
 const box = U.el('input', { type: 'checkbox', id, class: 'setcheck', 'aria-describedby': id + '-d' });
 box.checked = V.genderOn();
@@ -1994,6 +2042,13 @@ if (secs() + secs(tail) < DAILY_SEC * 0.7) focus(DAILY_FOCUS, DAILY_SEC * 0.85 -
 tail.forEach(st => steps.push(st));
 return steps;
 };
+LF.runner.dailyState = function (pack, day) {
+day = day || U.today();
+const dy = S.daily(day), all = cells(pack), finished = S.pref('daily.d') === day;
+if (!dy) return { done: finished, queue: null, prior: null };
+const queue = dy.q.filter(s => { const c = all.filter(x => x.cell === s.cell)[0]; return !!c && !!kindOf(c, s.ids); });
+return { done: finished || (dy.n > 0 && !queue.length), queue: dy.n > 0 && queue.length ? queue : null, prior: { n: dy.n, s: dy.s, t: dy.t } };
+};
 const PLACE_N = 12, PLACE_LEVELS = [1, 2, 3, 5, 4, 6], PLACE_SKIP = ['sort', 'write', 'shadow'];
 LF.runner.PLACE_N = PLACE_N;
 const placeCells = pack => cells(pack).filter(c => !sceneMod(c.module));
@@ -2028,6 +2083,16 @@ LF.runner.start = function (host, ctx) {
 const pack = ctx.pack, lang = pack.code, queue = ctx.queue || null;
 const daily = !!(queue && ctx.daily), placing = !!(queue && ctx.placement), placed = {};
 let curEst = 0;
+const prior = daily && ctx.prior ? ctx.prior : { n: 0, s: 0, t: 0 };
+const day0 = U.today();
+let dayN = prior.n, dayS = prior.s;
+const dayT = daily ? Math.max(prior.t || 0, prior.n + queue.length) : 0;
+function dayStep(sec, step) {
+if (!daily) return;
+if (step) dayN++;
+dayS += sec;
+S.setDaily({ n: dayN, s: Math.round(dayS), t: dayT, q: queue.slice(qi) }, day0);
+}
 const all = cells(pack);
 if (!queue && ctx.module && ctx.module.levels && !all.some(c => c.module === ctx.module)) all.push({ module: ctx.module, n: ctx.n, level: ctx.module.levels[ctx.n], cell: ctx.cell || ctx.module.id + '.' + ctx.n });
 const cellOf = id => all.filter(c => c.cell === id)[0];
@@ -2062,8 +2127,9 @@ S.record(id, ok, { format, cost: o && o.cost });
 if (ok && S.item(id).b > b0) up++;
 if (!ok) back++;
 }
+const againable = kind => (!!R[kind] && kind !== 'sort') || (!R[kind] && !!LF.kinds[kind] && LF.kinds[kind].again === true);
 function scheduleAgain() {
-if ((ctx.title && !daily) || placing || !curItem || curItem.relearn || curIds.length !== 1 || !R[curItem.kind] || curItem.kind === 'sort' || extra >= AGAIN_MAX) return;
+if ((ctx.title && !daily) || placing || !curItem || curItem.relearn || curIds.length !== 1 || !againable(curItem.kind) || extra >= AGAIN_MAX) return;
 again.push({ at: count + 3, cell: cur.cell, ids: curIds.slice() });
 extra++;
 total++;
@@ -2187,18 +2253,29 @@ if (f.card.querySelector('input.tin') && LF.keys.letters(pack).length) f.bar.ins
 function feedback(fb, kind, title, parts) {
 U.clear(fb);
 fb.className = 'feedback show ' + kind;
-fb.appendChild(U.el('p', { class: 'fbtitle', id: fb.getAttribute('data-title') }, [U.icon(kind === 'ok' ? 'ok' : kind === 'bad' ? 'bad' : 'info'), title]));
+fb.appendChild(U.el('p', { class: 'fbtitle', id: fb.getAttribute('data-title') }, [U.icon(kind === 'ok' ? 'ok' : kind === 'bad' ? 'bad' : 'info'), U.el('span', { class: 'fbt' }, title)]));
 parts.filter(Boolean).forEach(p => fb.appendChild(typeof p === 'string' ? U.el('p', null, U.rich(p, lang)) : p));
 Array.prototype.forEach.call(fb.querySelectorAll('.tl'), t => LF.hooks.example(t, t.textContent, lang));
 show(fb);
 }
 function show(fb) {
 try { fb.focus({ preventScroll: true }); } catch (e) { fb.focus(); }
-const bar = host.querySelector('.actbar'), r = fb.getBoundingClientRect();
-const limit = bar ? bar.getBoundingClientRect().top : window.innerHeight;
-const dy = r.top < 0 ? r.top - 8 : r.bottom > limit - 8 ? Math.min(r.bottom - limit + 16, r.top - 8) : 0;
-if (dy) window.scrollBy({ top: dy, behavior: reduced() ? 'auto' : 'smooth' });
+reveal(fb);
 }
+function reveal(el, instant) {
+if (!el || !el.isConnected || el.closest('.actbar')) return;
+const bar = host.querySelector('.actbar'), r = el.getBoundingClientRect();
+const vh = window.visualViewport ? window.visualViewport.height : window.innerHeight;
+const limit = Math.min(vh, bar ? bar.getBoundingClientRect().top : vh);
+const dy = r.top < 0 ? r.top - 8 : r.bottom > limit - 8 ? Math.min(r.bottom - limit + 16, r.top - 8) : 0;
+if (dy) window.scrollBy({ top: dy, behavior: instant || reduced() ? 'auto' : 'smooth' });
+}
+if (host._lfReveal) host.removeEventListener('focusin', host._lfReveal);
+host._lfReveal = ev => {
+const t = ev.target;
+if (document.body.classList.contains('focus') && t && t.matches && t.matches('input, textarea, select, button, a, summary, .tile') && !t.closest('.actbar')) requestAnimationFrame(() => reveal(t, true));
+};
+host.addEventListener('focusin', host._lfReveal);
 function nextBtn(primary) {
 const nx = U.el('button', { type: 'button', class: 'btn' + (primary ? ' primary' : '') }, count >= total ? 'See summary' : 'Next item');
 nx.addEventListener('click', next);
@@ -2216,6 +2293,7 @@ f.actions.appendChild(nextBtn(true));
 f.prog.value = count;
 const cs = host.querySelector('.cellstat');
 if (cs && !placing) cs.textContent = statusLine();
+dayStep(curEst, !(curItem && curItem.relearn));
 const cn = host.querySelector('.runbar .count');
 if (cn && daily) { curEst = 0; cn.textContent = count >= total ? 'Last one' : timeLeft(); }
 if (!placing) LF.hooks.finished(f.fb, { item: curItem, ok, n: cur.n, cell: cur.cell, module: cur.module, card: f.card, daily });
@@ -2282,28 +2360,39 @@ if (ok) { fields.forEach(x => { x.input.readOnly = true; }); finish(f, true, 'Co
 const diag = fields.length === 1 ? diagnose(item, fields[0].fd, fields[0].input.value) : null;
 const ref = refOf(item);
 const rule = ref && pack.frame.skeletonFor ? pack.frame.skeletonFor([ref.col], ref.entry) : item.skeletonLine || null;
-const ans = U.el('details', { class: 'answer' }, [U.el('summary', null, 'Show the answer'),
-U.el('p', null, ['Answer: ', U.el('strong', { lang, class: 'tl' }, expected)]), item.why ? U.el('p', null, U.rich(item.why, lang)) : null, miniFrame(item)]);
-ans.addEventListener('toggle', () => { if (ans.open && LF.frame && LF.frame.align) LF.frame.align(ans); });
-finish(f, false, 'Not quite.', [diag ? U.el('p', { class: 'diag' }, U.rich(diag, lang)) : null, rule && rule !== skl ? U.el('p', { class: 'skeleton small' }, U.rich(rule, lang)) : null, ans]);
-if (placing) { fields.forEach(x => { x.input.readOnly = true; }); return; } // a check, not practice: no retry
-retry(ans);
+const ans = answerBox([U.el('p', null, ['Answer: ', U.el('strong', { lang, class: 'tl' }, expected)]), item.why ? U.el('p', null, U.rich(item.why, lang)) : null, miniFrame(item)]);
+missFlow(f, [diag ? U.el('p', { class: 'diag' }, U.rich(diag, lang)) : null, rule && rule !== skl ? U.el('p', { class: 'skeleton small' }, U.rich(rule, lang)) : null], ans, {
+inputs: fields.map(x => x.input),
+judge: () => { const res = judge(); return res.some(r => r.status === 'empty') ? 'empty' : res.every(r => r.status === 'correct' || r.status === 'near') ? 'correct' : 'wrong'; },
+enter: fn => { onEnter = fn; } });
 }
-function retry(ans) {
+checkBtn(f, go);
+fields[0].input.focus();
+};
+function answerBox(kids) {
+const ans = U.el('details', { class: 'answer' }, [U.el('summary', null, 'Show the answer')].concat(kids));
+ans.addEventListener('toggle', () => { if (ans.open && LF.frame && LF.frame.align) LF.frame.align(ans); });
+return ans;
+}
+function missFlow(f, parts, ans, o) {
+finish(f, false, o.title || 'Not quite.', parts.concat(ans));
+if (placing) { ans.open = true; o.inputs.forEach(i => { i.readOnly = true; }); return; } // a check, not practice
+retype(f, ans, o);
+}
+function retype(f, ans, o) {
 let misses = 0;
 const note = U.el('p', { class: 'retry' }, 'Now type it again from memory (not scored). Stuck? Open "Show the answer".');
 f.fb.insertBefore(note, f.fb.children[1] || null); // the instruction is read first
-fields.forEach(x => { x.input.value = ''; });
+o.inputs.forEach(i => { i.value = ''; i.readOnly = false; });
 keyRow(f);
 U.clear(f.actions);
 const again = U.el('button', { type: 'button', class: 'btn primary' }, 'Check again');
-const skip = nextBtn(false);
 f.actions.appendChild(again);
-f.actions.appendChild(skip);
+f.actions.appendChild(nextBtn(false));
 const go2 = () => {
-const res = judge();
-if (res.some(r => r.status === 'empty')) { note.textContent = 'Type the answer first (not scored).'; return; }
-if (!res.every(r => r.status === 'correct' || r.status === 'near')) {
+const st = o.judge();
+if (st === 'empty') { note.textContent = 'Type the answer first (not scored).'; return; }
+if (st !== 'correct') {
 misses++;
 if (misses >= 2) { ans.open = true; note.textContent = 'Not yet. The answer is open below: type it once, then go on.'; }
 else note.textContent = 'Not yet: try once more, or open "Show the answer".';
@@ -2311,7 +2400,7 @@ return;
 }
 note.textContent = 'Typed correctly. Not scored: your result above stays as it was.';
 ans.open = true;
-fields.forEach(x => { x.input.readOnly = true; });
+o.inputs.forEach(i => { i.readOnly = true; });
 const k = f.bar.querySelector('.keys');
 if (k) k.remove();
 U.clear(f.actions);
@@ -2319,13 +2408,10 @@ const nx = nextBtn(true);
 f.actions.appendChild(nx);
 nx.focus();
 };
-onEnter = go2;
+o.enter(go2);
 again.addEventListener('click', go2);
 show(f.fb); // the key row made the sticky bar taller: measure again
 }
-checkBtn(f, go);
-fields[0].input.focus();
-};
 function radios(legend, opts, name) {
 const fs = U.el('fieldset', { class: 'choices' }, U.el('legend', null, legend));
 const inputs = opts.map((o, k) => {
@@ -2674,7 +2760,7 @@ draw();
 const say = (kind, title, parts) => {
 U.clear(msg);
 msg.className = 'rbmsg ' + kind;
-msg.appendChild(U.el('p', { class: 'rbtitle' }, [U.icon(kind), ' ', title]));
+msg.appendChild(U.el('p', { class: 'rbtitle' }, [U.icon(kind), U.el('span', { class: 'fbt' }, title)]));
 (parts || []).filter(Boolean).forEach(p => msg.appendChild(typeof p === 'string' ? U.el('p', null, U.rich(p, lang)) : p));
 };
 U.clear(f.actions);
@@ -2720,13 +2806,13 @@ f.card.appendChild(U.el('p', null, 'This kind of item is not available in this v
 f.actions.appendChild(nextBtn(true));
 return;
 }
-let over = false, keysOn = false;
+let over = false, keysOn = false, enter = null;
 const fmt = K.format === 'choice' ? 'choice' : 'produce';
 const api = {
-card: f.card, lang, pack, format: fmt,
+card: f.card, lang, pack, format: fmt, placement: placing,
 rich: t => U.rich(t, lang),
 example: (el, t) => LF.hooks.example(el, t, lang),
-field: o => { const k = field(o, o.onEnter); if (!keysOn) { keysOn = true; Promise.resolve().then(() => keyRow(f)); } return k; },
+field: o => { const k = field(o, () => (enter ? enter() : o.onEnter && o.onEnter())); if (!keysOn) { keysOn = true; Promise.resolve().then(() => keyRow(f)); } return k; },
 checkButton: fn => checkBtn(f, fn),
 info: (title, parts) => feedback(f.fb, 'info', title, parts || []),
 record: (id, ok, o) => { if (!o || o.scored !== false) record(id, ok, (o && o.format) || fmt); },
@@ -2735,8 +2821,19 @@ if (over) return;
 over = true;
 o = o || {};
 if (o.record !== false && o.scored !== false) record(item.id, ok, o.format || fmt);
-if (o.scored === false) { unscored++; feedback(f.fb, 'info', title || 'Done.', parts || []); U.clear(f.actions); f.actions.appendChild(nextBtn(true)); f.prog.value = count; return; }
+if (o.scored === false) { unscored++; dayStep(curEst, !(curItem && curItem.relearn)); feedback(f.fb, 'info', title || 'Done.', parts || []); U.clear(f.actions); f.actions.appendChild(nextBtn(true)); f.prog.value = count; return; }
 finish(f, ok, title || (ok ? 'Correct.' : 'Not quite.'), parts || []);
+},
+missed(o) {
+if (over) return;
+over = true;
+o = o || {};
+if (o.record !== false) record(item.id, false, fmt);
+const kids = (o.answer || []).filter(Boolean).map(p => (typeof p === 'string' ? U.el('p', null, U.rich(p, lang)) : p));
+const inputs = o.inputs || Array.prototype.slice.call(f.card.querySelectorAll('input.tin, textarea'));
+missFlow(f, (o.parts || []).slice(), answerBox(kids), { inputs, title: o.title,
+judge: () => { const s = o.judge ? o.judge() : 'wrong'; return s === 'near' ? 'correct' : s; },
+enter: fn => { enter = fn; } });
 }
 };
 K.render({ pack, lang, cell: cur.cell, module: cur.module, n: cur.n, review: !!queue }, item, api);
@@ -2754,6 +2851,8 @@ function render(item) {
 curItem = item;
 if (R[item.kind]) R[item.kind](item); else plugin(item);
 window.scrollTo(0, 0);
+const a0 = document.activeElement;
+if (a0 && host.contains(a0)) requestAnimationFrame(() => reveal(a0, true));
 if (!host.contains(document.activeElement)) { const h = host.querySelector('#run-h'); if (h) { try { h.focus({ preventScroll: true }); } catch (e) { h.focus(); } } }
 }
 function placeSummary() {
@@ -2787,6 +2886,7 @@ if (daily) S.pref('daily.d', U.today());
 const title = queue ? ctx.title || 'Review' : cur.module.title + ' · ' + LF.LEVELS[cur.n - 1];
 host.appendChild(U.el('h2', { id: 'run-h', tabindex: '-1' }, 'Session done: ' + title));
 host.appendChild(U.el('p', null, right + ' of ' + U.plural('item', total - unscored) + ' fully correct.' + (extra ? ' ' + U.plural('missed item', extra) + ' asked again from memory (not scored).' : '')));
+if (daily && prior.n > 0) host.appendChild(U.el('p', { class: 'daydone' }, 'Today’s 10 minutes is done: ' + U.plural('step', dayN) + ' today (about ' + U.plural('minute', Math.max(1, Math.round(dayS / 60))) + '), ' + prior.n + ' of them before your break. The rest of this summary is about this last part.'));
 const changes = Object.keys(before).map(cid => {
 const now = S.label(S.cellStats(cid)), c = cellOf(cid);
 return c && now !== before[cid] ? U.el('li', null, c.module.title + ' · ' + c.n + ' ' + LF.LEVELS[c.n - 1] + ': ' + before[cid] + ' → ' + now) : null;
@@ -6746,10 +6846,13 @@ if (done) return;
 if (r.status === 'empty') return api.info('Type what you heard first.', []);
 if (r.status !== 'correct' && r.status !== 'wrong') return api.info(r.status === 'caps' ? 'Almost: ' + NAME + ' nouns start with a capital letter.' : 'Almost: check the special letters.', [diffEl(item.answer, v), 'Not counted: fix it and check again.']);
 done = f.input.readOnly = true;
-api.done(r.status === 'correct', r.status === 'correct' ? 'Correct.' : 'Not quite.', [r.status === 'correct' ? null : diffEl(item.answer, v), heard(item.answer), item.why].concat(D.tipsFor(item.answer).slice(0, 2).map(tipEl)));
+const tips = D.tipsFor(item.answer).slice(0, 2).map(tipEl);
+if (r.status === 'correct') { api.done(true, 'Correct.', [heard(item.answer), item.why].concat(tips)); return; }
+api.missed({ parts: tips, answer: [diffEl(item.answer, v), heard(item.answer), item.why], inputs: [f.input],
+judge: () => { const s = L.grade(clean(f.input.value), item.answer, D.caps).status; return s === 'correct' || s === 'empty' ? s : s === 'wrong' ? 'wrong' : 'near'; } });
 }
 api.checkButton(go);
-} };
+}, again: true };
 LF.kinds.pair = { format: 'choice', render(ctx, item, api) {
 const p = item.p, g = choices(item.sd ? 'The two words sound' : 'You heard', item.sd ? [{ text: 'the same' }, { text: 'different' }] : [{ text: p.a, lang }, { text: p.b, lang }]);
 api.card.appendChild(player(item.say));
@@ -6856,7 +6959,7 @@ U.add(host, [card, actions, fb]);
 LF.kinds[item.kind].render({ pack: P, lang }, item, { card, lang, pack: P,
 done(ok, title, parts) {
 U.clear(fb); fb.className = 'feedback show info';
-U.add(fb, [el('p', { class: 'fbtitle', id: tid }, [U.icon('info'), title])].concat(parts.map(p => el('p', null, p))));
+U.add(fb, [el('p', { class: 'fbtitle', id: tid }, [U.icon('info'), el('span', { class: 'fbt' }, title)])].concat(parts.map(p => el('p', null, p))));
 fb.focus();
 U.clear(actions); actions.appendChild(next());
 } });
@@ -7055,11 +7158,14 @@ if (r.status === 'info') return api.info('Understood, but not what this scene as
 done = true; b.disabled = true; k.input.readOnly = true;
 if (r.status === 'compare') return api.done(false, 'Not checked: your words differ from the model. Compare them yourself.', [modelEl(it.model), 'If yours says the same thing correctly, that is fine too. Not scored.'], { record: false, scored: false });
 const ok = r.status === 'correct', fr = r.frame && LF.fields ? LF.fields.table(r.frame.columns, r.frame.rows, lang, r.frame.caption) : null;
-api.done(ok, ok ? 'Structure correct.' : 'Not quite.', [list(r.problems, 'bad'), list(r.tips), fr, modelEl(it.model), 'Checked for structure (word order, verb and case forms), not style.']);
+const note = 'Checked for structure (word order, verb and case forms), not style.';
+if (ok) { api.done(true, 'Structure correct.', [list(r.tips), fr, modelEl(it.model), note]); return; }
+api.missed({ parts: [list(r.problems, 'bad'), note], answer: [list(r.tips), fr, modelEl(it.model)], inputs: [k.input],
+judge: () => { const s = SC.checkReply(it.re, k.input.value).status; return s === 'correct' || s === 'near' || s === 'empty' ? s : 'wrong'; } });
 }
 const b = api.checkButton(go);
 k.input.focus();
-} };
+}, again: true };
 LF.kinds.write = { format: 'produce', render(ctx, it, api) {
 const badge = api.card.previousElementSibling;
 if (badge && badge.classList.contains('badge')) badge.remove();
@@ -7736,14 +7842,18 @@ app.appendChild(U.el('h2', { tabindex: '-1' }, 'Today'));
 const cnt = { strong: 0, revisit: 0, explore: 0 };
 mods.forEach(m => LF.LEVELS.forEach((_, k) => { if (m.levels[k + 1]) cnt[S.cellStats(m.id + '.' + (k + 1)).level]++; }));
 app.appendChild(U.el('p', { class: 'muted summary' }, cnt.strong + ' of ' + (cnt.strong + cnt.revisit + cnt.explore) + ' levels Strong · ' + (due ? U.plural('review', due).replace(/^\d+/, S.dueLabel(due)) : 'no reviews') + ' due'));
-const q = LF.runner.todayQueue(pack), doneToday = S.pref('daily.d') === U.today();
+const ds = LF.runner.dailyState(pack), doneToday = ds.done, resume = !doneToday && ds.queue;
+const q = resume || LF.runner.todayQueue(pack);
 const mins = Math.max(1, Math.round(q.reduce((a, s) => a + s.est, 0) / 60));
 const daily = q.length && !doneToday;
+const earlier = ds.prior && ds.prior.n ? U.plural('step', ds.prior.n) + ' (about ' + U.plural('minute', Math.max(1, Math.round(ds.prior.s / 60))) + ')' : '';
 if (q.length) {
 const dc = U.el('section', { class: 'card tcard daily' + (doneToday ? ' done' : ''), 'aria-labelledby': 'daily-h' }, [U.el('p', { class: 'kicker' }, 'Today’s 10 minutes'),
-U.el('h3', { id: 'daily-h' }, doneToday ? [U.icon('ok'), ' Done for today'] : 'About ' + U.plural('minute', mins)),
-U.el('p', { class: 'muted' }, doneToday ? 'Want more? Another mixed round: about ' + U.plural('minute', mins) + ', ' + dailyText(q) + '.' : U.cap(dailyText(q)) + '. Reviews first, then new forms, then an answer of your own. Stop any time: what you answer is saved.'),
-linkBtn('#/daily', doneToday ? 'Another round' : 'Start today’s 10 minutes', daily ? 'primary' : '')]);
+U.el('h3', { id: 'daily-h' }, doneToday ? [U.icon('ok'), ' Done for today'] : resume ? 'Continue: about ' + U.plural('minute', mins) + ' left' : 'About ' + U.plural('minute', mins)),
+U.el('p', { class: 'muted' }, doneToday ? (earlier ? 'You did ' + earlier + ' today. ' : '') + 'Want more? Another mixed round: about ' + U.plural('minute', mins) + ', ' + dailyText(q) + '.'
+: resume ? 'You did ' + earlier + ' earlier today. Still to do: ' + dailyText(q) + '.'
+: U.cap(dailyText(q)) + '. Reviews first, then new forms, then an answer of your own. Stop any time: what you answer is saved, and you can continue later today.'),
+linkBtn('#/daily', doneToday ? 'Another round' : resume ? 'Continue today’s 10 minutes' : 'Start today’s 10 minutes', daily ? 'primary' : '')]);
 app.appendChild(dc);
 }
 if (daily) app.appendChild(U.el('h3', { class: 'orh' }, 'Or choose'));
@@ -7806,9 +7916,11 @@ b.addEventListener('click', end);
 app.appendChild(U.el('div', { class: 'actions' }, [b]));
 }
 function dailyView() {
-const queue = LF.runner.todayQueue(pack);
+const ds = LF.runner.dailyState(pack), resume = !ds.done && ds.queue;
+const queue = resume || LF.runner.todayQueue(pack);
 if (!queue.length) return nothing('Nothing for today', 'Nothing is due and no new forms are left for today. Open the map to practise any level.');
-LF.runner.start(app, { pack, queue, title: 'Today’s 10 minutes', daily: true, onExit: end });
+if (!resume) S.setDaily(null); // another round after the day's session starts its own count
+LF.runner.start(app, { pack, queue, title: 'Today’s 10 minutes', daily: true, prior: resume ? ds.prior : null, onExit: end });
 }
 function placeView() {
 const queue = LF.runner.placementQueue(pack);
