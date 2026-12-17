@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <!-- tool4that:head -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-ZM+3YHh0F+ssfMJBvYUTTt6w+0R6lmuqy2ukLPvretM='; style-src 'unsafe-inline'; img-src data:; font-src data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-RUDg8wv8/GCkvOqjbXRAVnQAaCmERBq7g0htwzTg/w4='; style-src 'unsafe-inline'; img-src data:; font-src data:; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <link rel="canonical" href="https://freeapp4that.store/language-frames/german/">
 <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%20100%20100%27%3E%3Ctext%20y%3D%27.9em%27%20font-size%3D%2790%27%3E%F0%9F%A7%A9%3C%2Ftext%3E%3C%2Fsvg%3E">
@@ -2078,6 +2078,13 @@ if (c.id === ref.col || !c.available) continue;
 if (U.norm(segText(cellOf2(ref.row, c.id))) === t) return 'That is the [[' + c.label + ']]. The task asks for the [[' + col.label + ']].';
 }
 if (ending) return null;
+if (U.fold(t) === U.fold(want) && t !== want) {
+for (const r of rows) for (const c of f.columns) {
+if ((r.id === ref.row && c.id === ref.col) || !(c.available || c.id === ref.col)) continue;
+let o; try { o = cellOf2(r.id, c.id); } catch (e) { continue; }
+if (U.norm(segText(o)) === t) return '[[' + segText(o) + ']] is the [[' + c.label + ']] form for ' + who(r) + ': the marks change the meaning. The task asks for ' + who(row) + ', [[' + col.label + ']].';
+}
+}
 if (U.fold(t) === U.fold(want)) return 'The letters are right, but an accent or umlaut is missing or extra.';
 const tw = t.split(' '), ww = want.split(' ');
 if (tw.length > 1 && tw.slice().sort().join(' ') === ww.slice().sort().join(' ')) return 'The right words, but in the wrong order.';
@@ -2268,18 +2275,21 @@ LF.runner.placementLadder = function (pack) {
 const list = placeCells(pack), sc = pack.stages || {};
 let order0 = Array.isArray(sc.place) ? sc.place.slice() : [];
 if (!order0.length) (Array.isArray(sc.path) ? sc.path : []).forEach(s => { const c = s.split(':')[0]; if (sc.cells && sc.cells[c] && order0.indexOf(c) < 0) order0.push(c); });
-const L = order0.map(cell => ({ cell, c: list.filter(x => x.cell === cell)[0], st: stagesFor(cell) })).filter(x => x.c && x.st && x.st.length > 1 && !x.c.level.batch)
-.map(x => Object.assign(x, { rung: 0, rr: [], start: null, passed: -1, asked: [] }));
+let L = order0.map(cell => ({ cell, c: list.filter(x => x.cell === cell)[0], st: stagesFor(cell) })).filter(x => x.c && x.st && x.st.length > 1 && !x.c.level.batch)
+.map(x => Object.assign(x, { rung: 0, rr: [], start: null, passed: -1, asked: [], open: null }));
 const answers = [], used = new Set();
 let li = 0, last = null, stopped = false;
 const itemFor = (x, k) => {
-const pool = x.c.level.pool().filter(id => stageOf(x.st, id) === k && !used.has(id));
+const all = x.c.level.pool().filter(id => stageOf(x.st, id) === k && !used.has(id)), pf = x.st[k].place;
+for (const pool of pf ? [all.filter(id => pf(id)), all.filter(id => !pf(id))] : [all]) {
 const core = x.st[k].core ? pool.filter(id => x.st[k].core(id)) : [];
 for (const id of U.shuffle(core).concat(U.shuffle(pool.filter(id => core.indexOf(id) < 0))).slice(0, 25)) { const kd = kindOf(x.c, [id]); if (kd && typedKind(kd)) return { id, kind: kd }; }
+}
 return null;
 };
 const has = (x, k) => !!itemFor(x, k);
 L.forEach(x => { x.typed = x.st.map((_, k) => has(x, k)); });
+L = L.filter(x => x.typed.some(Boolean));
 const rungs = L.reduce((a, x) => a + x.typed.filter(Boolean).length, 0), need = rungs * 2 <= PLACE_MAX ? 2 : 1;
 function next(placed) {
 if (last) { const ok = placed[last.ids[0]] === true; answers.push(ok); L[li].rr.push(ok); last = null; }
@@ -2288,8 +2298,13 @@ while (li < L.length && answers.length < PLACE_MAX) {
 const x = L[li], rr = x.rr;
 const right = rr.filter(Boolean).length, miss = rr.length - right;
 const pass = !x.typed[x.rung] || right >= need + miss, fail = miss >= 2;
-if (pass) { x.passed = x.rung; x.rung++; x.rr = []; if (x.rung >= x.st.length) { x.start = x.st.length - 1; li++; } continue; }
-if (fail) { x.start = x.rung; li++; continue; }
+if (pass) {
+if (x.typed[x.rung]) { x.passed = x.rung; x.open = null; } else if (x.open == null) x.open = x.rung;
+x.rung++; x.rr = [];
+if (x.rung >= x.st.length) { x.start = x.open != null ? x.open : x.st.length - 1; li++; }
+continue;
+}
+if (fail) { x.start = x.open != null ? x.open : x.rung; li++; continue; }
 const p = itemFor(x, x.rung);
 if (!p) { x.typed[x.rung] = false; continue; } // no typed item left on this rung: passed over
 used.add(p.id); x.asked.push(p.id);
@@ -2461,6 +2476,7 @@ const body = rows.map(r => U.el('tr', null, [U.el('th', { scope: 'row', lang }, 
 box.appendChild(U.el('div', { class: 'gridwrap' }, U.el('table', { class: 'grid' }, [U.el('caption', null, U.rich(cap, lang)), U.el('thead', null, head), U.el('tbody', null, body)])));
 }
 }
+(L.more || []).forEach(m => box.appendChild(excerpt(m)));
 return box;
 }
 function frameFor(item) {
@@ -2528,7 +2544,7 @@ return nx;
 const NEAR_LATER = () => (placing || (curItem && curItem.relearn) ? null : 'Not counted as right yet: it comes back tomorrow.');
 function finish(f, ok, title, parts, near) {
 if (ok && !(curItem && curItem.relearn)) right++;
-if (placing && curIds.length && !(curIds[0] in placed)) placed[curIds[0]] = !!ok;
+if (placing && curIds.length && !(curIds[0] in placed)) placed[curIds[0]] = !!ok || !!near;
 if (!ok && !near) scheduleAgain();
 feedback(f.fb, near ? 'info' : ok ? 'ok' : 'bad', title, parts);
 U.clear(f.actions);
@@ -2620,7 +2636,7 @@ const ok = res.every(r => r.status === 'correct');
 record(item.id, ok, 'produce');
 if (ok) { fields.forEach(x => { x.input.readOnly = true; }); finish(f, true, 'Correct.', [item.why]); return; }
 let diag = fields.length === 1 ? diagnose(item, fields[0].fd, fields[0].input.value) : null;
-if (real.length && (!diag || /letters are right/.test(diag))) diag = real.map(k => '[[' + (res[k].real || U.norm(fields[k].input.value)) + ']] is a different word: here the marks change the meaning.').join(' ');
+if (real.length && (!diag || /letters are right/.test(diag))) diag = real.map(k => '[[' + (res[k].real || String(fields[k].input.value).trim()) + ']] is a different word: here the marks change the meaning.').join(' ');
 const ref = refOf(item);
 const rule = ref && pack.frame.skeletonFor ? pack.frame.skeletonFor([ref.col], ref.entry) : item.skeletonLine || null;
 const ans = answerBox(ansKids());
@@ -2991,7 +3007,7 @@ const values = {};
 slotFields.forEach(s => { values[s.d.id] = s.k.input.value; });
 let r = item.check({ line: line.slice(), values, finite: val('V'), end: val('E') });
 if (r.status === 'near' && !held && !U.caseOnly(r.suggestion, r.typed) && LF.runner.realForm(pack, null, { accept: [r.suggestion] }, r.typed)) {
-r = Object.assign({}, r, { status: 'wrong', problems: ['[[' + U.norm(r.typed) + ']] is a different word: here the marks change the meaning ([[' + r.suggestion + ']]).'].concat(r.problems || []) });
+r = Object.assign({}, r, { status: 'wrong', problems: ['[[' + String(r.typed).trim() + ']] is a different word: here the marks change the meaning ([[' + r.suggestion + ']]).'].concat(r.problems || []) });
 }
 if (r.status === 'near') {
 if (!held) { held = true; record(item.id, false, 'produce', { hold: true }); }
@@ -6962,7 +6978,7 @@ const PRTSK = ['-te / –', '-test / -st', '-te / –', '-ten / -en', '-tet / -t
 const FUTSK = ['werde', 'wirst', 'wird', 'werden', 'werdet', 'werden'];
 const LINES = {
 praesens: 'Präsens endings: [[-e  -st  -t]]  |  [[-en  -t  -en]].',
-praeteritum: 'Präteritum: weak = stem + [[-te  -test  -te]]  |  [[-ten  -tet  -ten]] ([[machte]]); strong = new stem + [[–  -st  –]]  |  [[-en  -t  -en]] ([[fuhr]]).',
+praeteritum: 'Präteritum: weak = stem + [[-te  -test  -te]]  |  [[-ten  -tet  -ten]] ([[machte]]); strong = new stem + [[–  -st  –]]  |  [[-en  -t  -en]] ([[fuhr]]); mixed = new stem + the weak endings ([[brachte]]); [[werden]]: [[wurde, wurdest, wurde]].',
 perfekt: 'Perfekt: [[haben]] or [[sein]] + Partizip II.',
 futur1: 'Futur I: [[werde  wirst  wird]]  |  [[werden  werdet  werden]] + infinitive.',
 hoeflich: 'Höflich (Konjunktiv II): [[hätte, wäre, könnte, möchte, müsste, dürfte, wüsste]] for haben, sein, wissen and the modals; [[würde]] + infinitive for the other verbs. Polite chunks: [[Ich möchte …]] · [[Ich hätte gern …]] · [[Könnten Sie …?]] · [[Würden Sie …?]] · [[Wäre das möglich?]]'
@@ -6978,6 +6994,7 @@ reportUrl: 'https://github.com/Tool4That/tool4that.github.io/issues/new',
 chars: ['ä', 'ö', 'ü', 'ß', 'Ä', 'Ö', 'Ü'],
 keyNames: { 'ä': 'a umlaut', 'ö': 'o umlaut', 'ü': 'u umlaut', 'ß': 'sharp s' },
 asciiHint: 'ae / oe / ue / ss',
+nearNote: 'A missing umlaut, or ae / oe / ue / ss for ä / ö / ü / ß, is not counted as right: in German it can make a different word (schon, schön).',
 genderColours: true, // case tables with gender columns: the "Gender colours" setting (icons.js)
 realWords: ['schon', 'schön', 'hatte', 'hätte', 'wurde', 'würde', 'konnte', 'könnte', 'musste', 'müsste', 'mochte', 'möchte', 'durfte', 'dürfte', 'zahlen', 'zählen', 'drucken', 'drücken',
 'mutter', 'mütter', 'vater', 'väter', 'bruder', 'brüder', 'tochter', 'töchter', 'apfel', 'äpfel', 'garten', 'gärten', 'vogel', 'vögel', 'boden', 'böden', 'mantel', 'mäntel', 'laden', 'läden', 'ofen', 'öfen'],
@@ -7309,6 +7326,26 @@ const PREPS = C.PREPS || { akk: [], dat: [], wechsel: [], gen: [] };
 const prep = c => { const h = has(PREPS[c] || []); return id => { const p = parts(id); return p[1] === 'p' && h(p[2]); }; };
 const m13 = (tense, verbs) => id => { const p = parts(id); return p.length === 4 && TENSES(p[2]) && p[2] === tense && (!verbs || verbs(p[1])); };
 const m13core = id => CORE(parts(id)[1]);
+const m13core2 = id => CORE(parts(id)[2]);
+const placeChange = id => { const p = parts(id), v = DE.verb(p[1]), r = +p[3]; return !!v && ((!!v.du && (r === 1 || r === 2)) || (!!v.sg && (r === 0 || r === 2))); };
+const placeAkk = id => /^M3\.1:(a:[^:]+:m:akk|pr:(ich|du|er|wir|ihr):akk)$/.test(id);
+const COMMANDS = 'du = the stem, often with -e; verbs with e → i take the change and no -e, verbs with a → ä (or au → äu) do not ([[gib!]], but [[fahr!]]). ihr = the ihr form; Sie = the Sie form with the verb first. The forms: second table.';
+const CMD = { caption: 'Commands (Imperativ)', examples: [
+['du: the stem, often + -e', 'Mach! (Mache!) · Steh auf!'],
+['du: stem in -t or -d, with -e', 'Arbeite!'],
+['du: e → i, no -e', 'Gib! · Lies! · Nimm!'],
+['du: a → ä, au → äu: no change', 'Fahr! · Lauf!'],
+['ihr: the ihr form', 'Macht! · Gebt!'],
+['Sie: the Sie form, verb first', 'Machen Sie! · Geben Sie!'],
+['sein', 'Sei! · Seid! · Seien Sie!']] };
+const STEMS = { caption: 'A small change before the ending', examples: [
+['Stem in -t or -d (and öffn-): + e', 'du arbeitest, er arbeitet · du öffnest'],
+['Stem in -s or -z: du adds only -t', 'du reist · du tanzt'],
+['-eln, -ern: wir and sie add only -n', 'wir sammeln · wir wandern · ich sammle']] };
+const NOGE = { caption: 'Partizip II without ge-, or with ge- inside', examples: [
+['-ieren: no ge-', 'studiert'],
+['Inseparable prefix (be-, ver- …): no ge-', 'besucht · verstanden · bekommen'],
+['Separable prefix: ge- after the prefix', 'aufgestanden · eingekauft · angerufen']] };
 const cells = {
 'M1.1': [
 { title: 'Präsens endings', test: id => /^M1\.1:(skel|end):/.test(id),
@@ -7320,35 +7357,36 @@ learn: { entries: ['machen'], col: 'praeteritum', rule: 'Weak Präteritum: stem 
 { title: 'Futur I: werden + infinitive', test: id => /^M1\.1:fut:/.test(id),
 learn: { entries: ['machen'], col: 'futur1', rule: 'Futur I = a form of [[werden]] + the infinitive, which does not change: [[ich werde machen]].' } },
 { title: 'Polite forms and commands', test: id => /^M1\.1:(k2|imp):/.test(id),
-learn: { entries: ['haben', 'machen'], col: 'hoeflich', rule: 'Polite requests use the Konjunktiv II: [[hätte, wäre, könnte, möchte]] for haben, sein and the modal verbs, [[würde]] + infinitive for most other verbs.' } }
+learn: { entries: ['haben', 'machen'], col: 'hoeflich', more: [CMD], rule: 'Polite requests use the Konjunktiv II: [[hätte, wäre, könnte, möchte]] for haben, sein and the modal verbs, [[würde]] + infinitive for most other verbs. Commands: ' + COMMANDS } }
 ],
 'M1.3': [
 { title: 'Präsens: regular verbs, sein and haben', test: m13('praesens', REGULAR), core: m13core,
-learn: { entries: ['machen', 'sein'], col: 'praesens', rule: 'Regular verbs: stem + ending ([[-e, -st, -t]] | [[-en, -t, -en]]). [[sein]] and [[haben]] are irregular: learn them as whole forms.' } },
-{ title: 'Präsens: vowel change and modal verbs', test: m13('praesens'), core: m13core,
-learn: { entries: ['fahren', 'können'], col: 'praesens', rule: 'Some strong verbs change their stem vowel in du and er/sie/es only: [[du fährst, er fährt]], but [[wir fahren]]. Modal verbs have their own singular, with no ending for ich and er/sie/es: [[ich kann, er kann]].' } },
+learn: { entries: ['machen', 'sein'], col: 'praesens', more: [STEMS], rule: 'Regular verbs: stem + ending ([[-e, -st, -t]] | [[-en, -t, -en]]). Some stems need a small change before the ending ([[du arbeitest, du reist, wir sammeln]]: second table). [[sein]] and [[haben]] are irregular: learn them as whole forms.' } },
+{ title: 'Präsens: vowel change and modal verbs', test: m13('praesens'), core: m13core, place: placeChange,
+learn: { entries: ['fahren', 'können'], col: 'praesens', rule: 'Some strong verbs change their stem vowel in du and er/sie/es only: [[du fährst, er fährt]], but [[wir fahren]]. Modal verbs have their own singular, with no ending for ich and er/sie/es: [[ich kann, er kann]]; [[wissen]] works the same way: [[ich weiß, er weiß]].' } },
 { title: 'Perfekt', test: m13('perfekt'), core: m13core,
-learn: { entries: ['machen', 'fahren'], col: 'perfekt', rule: 'Perfekt = [[haben]] or [[sein]] + Partizip II at the end. [[sein]] goes with movement or a change of state ([[ich bin gefahren]]); most verbs take [[haben]] ([[ich habe gemacht]]).' } },
+learn: { entries: ['machen', 'fahren'], col: 'perfekt', more: [NOGE], rule: 'Perfekt = [[haben]] or [[sein]] + Partizip II at the end. [[sein]] goes with movement from place to place or a change of state ([[ich bin gefahren]]), and with [[sein]] and [[bleiben]] themselves ([[ich bin gewesen, ich bin geblieben]]); most verbs take [[haben]] ([[ich habe gemacht]]). Verbs in -ieren and verbs with an inseparable prefix take no ge-; a separable prefix comes before ge- (second table).' } },
 { title: 'Präteritum of sein, haben and the modal verbs', test: m13('praeteritum', PAST_FIRST),
-learn: { entries: ['sein', 'können'], col: 'praeteritum', rule: 'In speech, [[sein]], [[haben]] and the modal verbs use the Präteritum as their normal past: [[ich war, ich hatte, ich konnte]]. Modal verbs lose their umlaut: [[können → konnte]].' } },
+learn: { entries: ['sein', 'können'], col: 'praeteritum', rule: 'In speech, [[sein]], [[haben]], [[werden]] and the modal verbs use the Präteritum as their normal past: [[ich war, ich hatte, ich wurde, ich konnte]]. Modal verbs lose their umlaut: [[können → konnte]].' } },
 { title: 'Präteritum of all verbs', test: m13('praeteritum'), core: m13core,
-learn: { entries: ['machen', 'fahren'], col: 'praeteritum', rule: 'Weak verbs add [[-te-]] ([[ich machte]]). Strong verbs change the stem and add no ending for ich and er/sie/es ([[ich fuhr, er fuhr]]).' } },
+learn: { entries: ['machen', 'fahren'], col: 'praeteritum', rule: 'Weak verbs add [[-te-]] ([[ich machte]]). Strong verbs change the stem and add no ending for ich and er/sie/es ([[ich fuhr, er fuhr]]). A few verbs do both, a new stem and [[-te-]]: [[bringen → brachte, denken → dachte, kennen → kannte, wissen → wusste]].' } },
 { title: 'Futur I', test: m13('futur1'),
 learn: { entries: ['fahren'], col: 'futur1', rule: 'Futur I = a form of [[werden]] + the infinitive at the end: [[ich werde fahren]].' } },
-{ title: 'Polite forms and commands', test: id => /^M1\.3:(k2|imp):/.test(id),
-learn: { entries: ['haben', 'fahren'], col: 'hoeflich', rule: 'Polite forms (Konjunktiv II): [[hätte, wäre, könnte, möchte]] for haben, sein and the modal verbs; [[würde]] + infinitive for most other verbs.' } }
+{ title: 'Polite forms and commands', test: id => /^M1\.3:(k2|imp):/.test(id), core: m13core2,
+learn: { entries: ['haben', 'fahren'], col: 'hoeflich', more: [CMD], rule: 'Polite forms (Konjunktiv II): [[hätte, wäre, könnte, möchte]] for haben, sein and the modal verbs; [[würde]] + infinitive for most other verbs. Commands: ' + COMMANDS } }
 ],
 'M3.1': [
-{ title: 'Nominativ and Akkusativ', test: id => /^M3\.1:(q:(nom|akk)$|g:|a:[^:]+:[^:]+:(nom|akk)$|pr:[^:]+:akk$)/.test(id) || prep('akk')(id),
-learn: { matrix: 'cases', section: 'articles', choice: 'der', rows: ['nom', 'akk'], rule: 'Nominativ = the subject, Akkusativ = the direct object. In the Akkusativ only the masculine changes: [[der → den]], [[ein → einen]].' } },
-{ title: 'Dativ', test: id => /^M3\.1:(q:dat$|a:[^:]+:[^:]+:dat$|pr:[^:]+:dat$|k:|n:[^:]+:datpl$)/.test(id) || prep('dat')(id),
-learn: { matrix: 'cases', section: 'articles', choice: 'der', rows: ['nom', 'akk', 'dat'], rule: 'Dativ = the receiver: [[Ich gebe dem Mann das Buch.]] [[-m]] for masculine and neuter ([[dem]]), [[-r]] for feminine ([[der]]), [[-n]] for the plural ([[den]]).' } },
-{ title: 'Two-way prepositions', test: prep('wechsel'),
-learn: { matrix: 'cases', section: 'preps', rows: ['wechsel'], rule: 'Two-way prepositions take the Akkusativ for movement to a place (wohin?) and the Dativ for a location (wo?).' } },
+{ title: 'Nominativ and Akkusativ', place: placeAkk, test: id => /^M3\.1:(q:(nom|akk)$|g:|a:[^:]+:[^:]+:(nom|akk)$|pr:[^:]+:akk$)/.test(id) || prep('akk')(id),
+learn: { matrix: 'cases', section: 'articles', choice: 'der', rows: ['nom', 'akk'], rule: 'Nominativ = the subject, Akkusativ = the direct object. In the articles only the masculine changes: [[der → den]], [[ein → einen]]. Pronouns change more: [[ich → mich, du → dich, er → ihn, wir → uns, ihr → euch]]; [[sie, es, Sie]] stay the same.' } },
+{ title: 'Dativ', test: id => /^M3\.1:(q:dat$|a:[^:]+:[^:]+:dat$|pr:[^:]+:dat$|k:(?!ins$|ans$)|n:[^:]+:datpl$)/.test(id) || prep('dat')(id),
+learn: { matrix: 'cases', section: 'articles', choice: 'der', rows: ['nom', 'akk', 'dat'], more: [{ matrix: 'cases', section: 'pronouns', choice: 'pers' }],
+rule: 'Dativ = the receiver: [[Ich gebe dem Mann das Buch.]] [[-m]] for masculine and neuter ([[dem]]), [[-r]] for feminine ([[der]]), [[-n]] for the plural ([[den]]), and a plural noun adds -n too unless it ends in -n or -s ([[mit den Männern]], but [[den Autos]]). Short forms: [[im, am, beim, vom, zum]] (+ [[dem]]), [[zur]] (+ [[der]]); the pronouns are in the second table.' } },
+{ title: 'Two-way prepositions', test: id => prep('wechsel')(id) || /^M3\.1:k:(ins|ans)$/.test(id),
+learn: { matrix: 'cases', section: 'preps', rows: ['wechsel'], rule: 'Two-way prepositions take the Akkusativ for movement to a place (wohin?) and the Dativ for a location (wo?). Short forms: [[ins, ans]] = in / an + [[das]] (wohin?), [[im, am]] = in / an + [[dem]] (wo?).' } },
 { title: 'Genitiv', test: id => /^M3\.1:(q:gen$|a:[^:]+:[^:]+:gen$|n:[^:]+:gen$)/.test(id) || prep('gen')(id),
 learn: { matrix: 'cases', section: 'articles', choice: 'der', rows: ['nom', 'gen'], rule: 'Genitiv = the owner, mostly written: [[das Auto des Mannes]]. Masculine and neuter nouns add -s or -es.' } },
 { title: 'Weak nouns and the rest', test: () => false,
-learn: { matrix: 'cases', section: 'nouns', choice: 'Student', rule: 'Weak nouns: [[der Student → den, dem, des Studenten]]; also [[der Kollege, der Junge, der Herr → den Herrn]]. Mostly male persons and animals ending in -e, and words in -ent or -ist. In casual speech the ending is often dropped; written German keeps it.' } }
+learn: { matrix: 'cases', section: 'nouns', choice: 'Student', rule: 'Weak nouns: [[der Student → den, dem, des Studenten]]; also [[der Kollege, der Junge, der Herr → den Herrn]], [[der Name → den Namen]]. Most are masculine nouns for male persons or animals ending in -e ([[der Junge, der Kollege]]) or for persons in -ent, -ant or -ist ([[der Student]]). In casual speech the ending is often dropped; written German keeps it.' } }
 ],
 'M2.3': [
 { title: 'Prefix verbs in the Präsens', test: id => /^M2\.3:[^:]+:main$/.test(id),
@@ -7365,16 +7403,19 @@ rule: 'Separable verb: zu goes between the prefix and the stem, in one word, lik
 learn: { entries: ['aufstehen', 'verstehen'], col: 'praeteritum', rule: 'In the Präteritum the separable prefix splits off too: [[Er stand um sieben auf.]] An inseparable verb stays whole: [[Er verstand die Frage.]]' } }
 ],
 'M3.3': [
-{ title: 'Akkusativ in a sentence', test: id => /^M3\.3:(np:(sehen|kaufen|wo|fuer|durch|ohne):|kn:)/.test(id),
-learn: { matrix: 'cases', section: 'articles', choice: 'ein', rows: ['nom', 'akk'], rule: 'A direct object (wen? was?) is in the Akkusativ: [[Ich sehe einen Hund.]] Only the masculine changes.' } },
+{ title: 'Akkusativ in a sentence', test: id => /^M3\.3:(np:(sehen|kaufen|wo|fuer|durch|ohne):|kn:)/.test(id), place: id => !/^M3\.3:np:wo:/.test(id),
+learn: { matrix: 'cases', section: 'articles', choice: 'ein', rows: ['nom', 'akk'], more: [{ matrix: 'cases', section: 'pronouns', choice: 'kn' }],
+rule: 'A direct object (wen? was?) is in the Akkusativ: [[Ich sehe einen Hund.]] Only the masculine changes; the subject stays in the Nominativ ([[Wo ist mein Hund?]]), and [[für, durch, ohne]] take the Akkusativ too. To say no, use [[kein]] where the noun has [[ein]] or no article, with the same ending ([[keinen Hund]]); otherwise [[nicht]] (second table).' } },
 { title: 'Dativ in a sentence', test: id => /^M3\.3:(np:(geben|mit|spielen|bei|seit):|pp:(zu|bei):|pr:)/.test(id),
-learn: { matrix: 'cases', section: 'articles', choice: 'mein', rows: ['nom', 'dat'], rule: 'The receiver, and the noun after [[mit, bei, seit, zu]], is in the Dativ: [[Ich gebe meinem Bruder das Buch.]]' } },
+learn: { matrix: 'cases', section: 'articles', choice: 'mein', rows: ['nom', 'dat'], more: [{ matrix: 'cases', section: 'pronouns', choice: 'pers' }],
+rule: 'The receiver, and the noun after [[mit, bei, seit, zu]], is in the Dativ: [[Ich gebe meinem Bruder das Buch.]] A few verbs take the Dativ for their only object: [[helfen, danken, gehören]] ([[Ich helfe dir gern.]] [[Das Buch gehört mir.]]). Pronouns change by case: Akkusativ [[mich, dich, ihn]], Dativ [[mir, dir, ihm]] (all of them in the second table).' } },
 { title: 'Two-way prepositions', test: id => /^M3\.3:pp:/.test(id),
 learn: { matrix: 'cases', section: 'preps', rows: ['wechsel'], rule: 'Movement to a place (wohin?): Akkusativ. A location (wo?): Dativ.' } },
-{ title: 'Genitiv', test: id => /^M3\.3:(np:auto:|adj:gen:)/.test(id),
-learn: { matrix: 'cases', section: 'articles', choice: 'der', rows: ['nom', 'gen'], rule: 'The owner is in the Genitiv: [[das Auto der Frau]], [[das Auto des Mannes]].' } },
+{ title: 'Genitiv', test: id => /^M3\.3:np:auto:/.test(id),
+learn: { matrix: 'cases', section: 'articles', choice: 'der', rows: ['nom', 'gen'], rule: 'The owner is in the Genitiv: [[das Auto der Frau]], [[das Auto des Mannes]]. Masculine and neuter nouns add -s or -es; weak nouns add -n or -en instead: [[des Kollegen, des Studenten]].' } },
 { title: 'Adjective endings', test: id => /^M3\.3:adj:/.test(id),
-learn: { matrix: 'cases', section: 'adjectives', choice: 'weak', rule: 'If the article already shows the case and gender, the adjective takes -e or -en: [[der alte Mann]], [[einen alten Mann]].' } }
+learn: { matrix: 'cases', section: 'adjectives', choice: 'weak', more: [{ matrix: 'cases', section: 'adjectives', choice: 'mixed' }],
+rule: 'If the article already shows the case and gender, the adjective takes -e or -en: [[der alte Mann]], [[einen alten Mann]]. If it does not ([[ein, kein, mein]] with no ending, or no article at all), the adjective takes the ending [[der]], [[das]] or [[die]] would have: [[ein kleiner Hund, ein kleines Kind, alte Freunde]]. Second table: after [[ein]].' } }
 ]
 };
 function ref(id) {
@@ -7390,11 +7431,11 @@ if (p[1] === 'fut') return { entry: 'machen', col: 'futur1', row: +p[2], part: '
 return null;
 }
 LF.util.setCase(true);
-LF.pack.caseNote = 'Right word, but check the capital letter: German nouns and formal [[Sie]] / [[Ihnen]] take a capital; other words do not (except at the start of a sentence).';
+LF.pack.caseNote = 'Right word, but check the capital letter: German nouns and formal [[Sie]], [[Ihnen]] and [[Ihr]] take a capital; other words do not (except at the start of a sentence).';
 const path = ['M1.1:1', 'M1.3:1', 'M4.1', 'M1.2', 'M3.1:1', 'M2.1', 'M3.3:1', 'M1.3:2', 'M4.3', 'M4.2', 'M1.3:3', 'M1.1:2', 'M3.1:2', 'M3.3:2', 'M1.4', 'M4.4', 'M3.2', 'M1.5',
 'M1.3:4', 'M3.3:3', 'M2.3', 'M1.6', 'M4.5', 'M3.4', 'M1.3:5', 'M2.2', 'M3.5', 'M4.6', 'M1.3:7', 'M3.3:5', 'M2.4', 'M2.5', 'M3.6', 'M2.6', 'M1.3:6'];
 const place = ['M1.3', 'M1.1', 'M3.3', 'M3.1'];
-const modules = { M4: { rule: 'The finite verb is always the 2nd element in a statement: [[Morgen fahre ich.]] After [[weil, dass, wenn]] it goes to the end: [[…, weil ich morgen fahre.]] Other verb parts go to the end too: [[Ich habe … gekauft.]]' } };
+const modules = { M4: { rule: 'The finite verb is always the 2nd element in a statement: [[Morgen fahre ich.]] [[und, aber, oder, denn]] stand in front and do not count: [[…, aber ich habe noch Hunger.]] After [[weil, dass, wenn]] it goes to the end: [[…, weil ich morgen fahre.]] Other verb parts go to the end too: [[Ich habe … gekauft.]]' } };
 LF.pack.stages = { cells, ref, path, place, modules, twins: { 'M4.5': 'M4.6', 'M5.2': 'M5.6', 'M5.4': 'M5.3', 'M5.5': 'M5.6' } };
 })(LF);
 /* js/lang/de/sounds.js */
