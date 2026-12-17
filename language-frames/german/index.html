@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <!-- tool4that:head -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-IaOJVubC4FWbP/58OBLKeN6OEcF9km5RGsx+J5WwKqE='; style-src 'unsafe-inline'; img-src data:; font-src data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-vD0ar932UJOW3Wsmat0eNpc7phKaTQrr3oNIEvSzcis='; style-src 'unsafe-inline'; img-src data:; font-src data:; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <link rel="canonical" href="https://freeapp4that.store/language-frames/german/">
 <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%20100%20100%27%3E%3Ctext%20y%3D%27.9em%27%20font-size%3D%2790%27%3E%F0%9F%A7%A9%3C%2Ftext%3E%3C%2Fsvg%3E">
@@ -340,6 +340,11 @@ details.setgroup[open] { padding-bottom: var(--sp-3); }
 .grid.ex { width: 100%; }
 .grid.ex th[scope="row"] { white-space: normal; width: 38%; min-width: 6.5em; overflow-wrap: anywhere; }
 .grid.ex td { overflow-wrap: anywhere; }
+.grid.ex .nb { white-space: nowrap; }
+@media (max-width: 480px) {
+.learnframe .grid th { white-space: normal; overflow-wrap: anywhere; }
+.learnframe .grid td, .learnframe .grid td .form { white-space: normal; overflow-wrap: anywhere; }
+}
 .grid .sk { color: var(--muted); font-size: 0.88rem; }
 .grid thead th.sk { max-width: 7em; }
 .form { font-size: 1.08rem; }
@@ -1201,7 +1206,10 @@ Object.keys(order).forEach(cell => {
 const o = order[cell], k = stvKey(cell, o), was = p.prefs && typeof p.prefs[k] === 'number' ? p.prefs[k] : 1;
 if (was < o.v) {
 if (typeof o.of === 'function') credit(out, cell, o);
-else (Array.isArray(o.before) ? o.before : []).concat([o]).filter(st => st.v > was).forEach(st => renumber(out, cell, st));
+else {
+(Array.isArray(o.before) ? o.before : []).concat([o]).filter(st => st.v > was).forEach(st => renumber(out, cell, st));
+if (o.open > 0 && out.cells[cell] && Object.keys(out.items).some(id => id.indexOf(cell + ':') === 0)) out.cells[cell].sm = Math.max(out.cells[cell].sm || 0, int(o.open, 0, 99));
+}
 }
 out.prefs[k] = o.v;
 });
@@ -2847,7 +2855,7 @@ return { done: finished || (dy.n > 0 && !queue.length), queue: dy.n > 0 && queue
 };
 const PLACE_N = 12, PLACE_LEVELS = [1, 2, 3, 5, 4, 6], PLACE_SKIP = ['sort', 'write', 'shadow'];
 LF.runner.PLACE_N = PLACE_N;
-const placeCells = pack => cells(pack).filter(c => !sceneMod(c.module));
+const placeCells = pack => cells(pack).filter(c => !sceneMod(c.module) && c.module.place !== false && c.module.place !== 'extra');
 function placeItem(c) {
 const st = stagesFor(c.cell), pool = c.level.pool().filter(id => !MEANING[id] && asked(id));
 let cand = st ? pool.filter(id => stageOf(st, id) === 0) : pool;
@@ -2952,8 +2960,40 @@ if (s > 0) stages[x.cell] = Math.min(s, x.st.length - 1);
 });
 return { stages, asked: answers.length, right: answers.filter(Boolean).length, stopped, ladders: L.concat(D).map(x => ({ cell: x.cell, start: stages[x.cell] || 0, of: x.st.length, title: x.st[stages[x.cell] || 0].title, asked: x.asked.length, from: inf[x.cell] || null })) };
 }
-return { max: PLACE_MAX, size: L.length, next, result };
+return withExtra(pack, { max: PLACE_MAX, size: L.length, next, result });
 };
+const extraOf = pack => { const px = pack.stages && pack.stages.placeExtra; return px && Array.isArray(px.probes) && px.probes.length ? px : null; };
+LF.runner.placeMax = pack => { const px = extraOf(pack); return PLACE_MAX + (px ? Math.min(px.max || px.probes.length, px.probes.length) : 0); };
+function withExtra(pack, base) {
+const px = extraOf(pack);
+if (!px) return base;
+const max = LF.runner.placeMax(pack) - PLACE_MAX, out = [];
+let on = null, last = null, pi = 0;
+const behind = r => { const p = /^(.+?)(?::(\d+))?$/.exec(px.after || ''); return !!p && !r.stopped && (r.stages[p[1]] || 0) >= (p[2] ? +p[2] : 1); };
+const stepFor = pr => {
+const c = cells(pack).filter(x => x.cell === pr.cell)[0], pool = c ? c.level.pool() : [];
+for (const id of U.shuffle((pr.ids || []).filter(i => pool.indexOf(i) >= 0))) { const k = kindOf(c, [id]); if (k && typedKind(k)) return { cell: c.cell, ids: [id + (pr.suffix || '')], est: estOf(k), kind: k }; }
+return null;
+};
+function next(placed) {
+if (on === null) { const st = base.next(placed); if (st) return st; on = behind(base.result()); }
+if (last) { out.push({ pr: last.pr, ok: placed[last.st.ids[0]] === true }); last = null; }
+if (!on || out.filter(o => !o.ok).length >= (px.misses || 2)) return null;
+while (pi < px.probes.length && out.length < max) { const pr = px.probes[pi++], st = stepFor(pr); if (st) { last = { pr, st }; return st; } }
+return null;
+}
+function result() {
+const r = base.result(), stages = Object.assign({}, r.stages), blocked = new Set();
+out.forEach(o => {
+const cs = o.pr.marks || [o.pr.cell];
+if (!o.ok) { cs.forEach(c => blocked.add(c)); return; }
+cs.filter(c => !blocked.has(c)).forEach(c => { const st = stagesFor(c), k = st ? st.findIndex(g => g.id === o.pr.stage) : -1; if (k >= 0) stages[c] = Math.max(stages[c] || 0, k + 1); });
+});
+return Object.assign({}, r, { stages, asked: r.asked + out.length, right: r.right + out.filter(o => o.ok).length,
+extra: { offered: !!on, probes: px.probes.map(pr => { const o = out.filter(x => x.pr === pr)[0]; return { title: pr.title, ok: o ? o.ok : null }; }) } });
+}
+return { max: base.max + max, size: base.size, next, result };
+}
 LF.runner.start = function (host, ctx) {
 const pack = ctx.pack, lang = pack.code, queue = ctx.queue || null;
 const daily = !!(queue && ctx.daily), placing = !!(queue && ctx.placement), placed = {};
@@ -3115,7 +3155,17 @@ const rowsShown = L => { const r = L.rows != null ? L.rows : pack.stages && pack
 function excerpt(L) {
 const box = U.el('div', { class: 'learnframe' }), f = pack.frame;
 if (L.examples) {
-const body = L.examples.map(r => U.el('tr', null, [U.el('th', { scope: 'row' }, U.rich(r[0], lang)), U.el('td', { lang }, r[1])]));
+const keepEndings = th => {
+const w = document.createTreeWalker(th, NodeFilter.SHOW_TEXT), nodes = []; let n;
+while ((n = w.nextNode())) if (/(^|[\s(,;:/])-\p{L}/u.test(n.nodeValue)) nodes.push(n);
+nodes.forEach(t => {
+const f = document.createDocumentFragment();
+t.nodeValue.split(/((?<=^|[\s(,;:/])-\p{L}+)/u).forEach((part, k) => f.appendChild(k % 2 ? U.el('span', { class: 'nb' }, part) : document.createTextNode(part)));
+t.parentNode.replaceChild(f, t);
+});
+return th;
+};
+const body = L.examples.map(r => U.el('tr', null, [keepEndings(U.el('th', { scope: 'row' }, U.rich(r[0], lang))), U.el('td', { lang }, r[1])]));
 box.appendChild(U.el('div', { class: 'gridwrap' }, U.el('table', { class: 'grid ex' }, [U.el('caption', null, U.rich(L.caption || 'Examples', lang)), U.el('tbody', null, body)])));
 } else if (L.entries && LF.frame && LF.frame.table) {
 const col = f.columns.filter(c => c.id === L.col);
@@ -3145,7 +3195,7 @@ end.addEventListener('click', ctx.onExit);
 const prog = U.el('progress', { max: total, value: count - 1, 'aria-label': 'Session progress' });
 host.appendChild(U.el('div', { class: 'runbar' }, [end, prog, U.el('span', { class: 'muted count' }, countText())]));
 host.appendChild(U.el('h2', { id: 'run-h', tabindex: '-1' }, (queue ? (ctx.title || 'Review') + ' · ' : '') + cur.module.title + ' · ' + cur.n + ' ' + LF.LEVELS[cur.n - 1]));
-if (placing) host.appendChild(U.el('p', { class: 'muted cellstat' }, 'Question ' + count + (ladder ? ' (up to ' + PLACE_MAX + ')' : ' of ' + total) + '. Not scored: nothing is saved as progress.')); // no running score on item screens (audit R8)
+if (placing) host.appendChild(U.el('p', { class: 'muted cellstat' }, 'Question ' + count + (ladder ? ' (up to ' + ladder.max + ')' : ' of ' + total) + '. Not scored: nothing is saved as progress.')); // no running score on item screens (audit R8)
 else if (item.unscored) host.appendChild(U.el('p', { class: 'muted cellstat' }, 'For you only: nothing is saved or counted.'));
 if (item.relearn) host.appendChild(U.el('p', { class: 'badge again' }, 'Again, from memory (not scored)'));
 const cn = capNote();
@@ -4077,6 +4127,10 @@ sec.appendChild(U.el('ul', { class: 'whylist notasked' }, later.map(x => U.el('l
 }
 sec.appendChild(U.el('p', null, 'The earlier steps stay open: their items still come now and then, and every Learn card can be skipped.'));
 }
+const xo = res.extra && res.extra.offered ? res.extra.probes : [], xr = xo.filter(p => p.ok === true), xs = xo.filter(p => p.ok !== true);
+const xl = ps => ps.reduce((o, p, k) => o.concat(k ? ['; '] : [], U.rich(p.title, lang)), []); // a title may carry [[target words]]
+if (xr.length) sec.appendChild(U.el('p', { class: 'xright' }, ['Also answered right, so their first steps wait until later: '].concat(xl(xr), ['.'])));
+if (xo.length && xs.length) sec.appendChild(U.el('p', { class: 'xstay' }, ['Still on your path' + (xr.length ? '' : ' (missed or not asked)') + ': '].concat(xl(xs), ['.'])));
 if (nc) sec.appendChild(U.el('p', null, 'Your next level: ' + nameOf(nc) + '.'));
 sec.appendChild(U.el('p', { class: 'muted small' }, 'This is an estimate and it is not scored: nothing was saved as progress and no level is marked as known. If a level feels too easy or too hard, choose another level on the map, start from the beginning in Progress & settings, or take the check again.'));
 host.appendChild(sec);
@@ -12099,6 +12153,7 @@ app.appendChild(U.el('h2', { tabindex: '-1' }, 'Learn why ' + pack.name + ' work
 app.appendChild(U.el('p', { class: 'lead' }, pack.lead || 'Every form sits in a frame, with the change marked and the rule behind it explained.'));
 app.appendChild(U.el('p', { class: 'lead' }, 'Practise in short rounds of about 3 minutes, from remembering forms to building your own sentences.'));
 const m0 = mods[0], pl = S.placement(), startNew = '#/run/' + m0.id + '.1';
+const placeN = LF.runner.placeMax(pack);
 if (!pl.path) {
 const door = (href, path, title, text) => {
 const a = U.el('a', { href, class: 'btn door', 'data-path': path }, [U.el('span', { class: 'doort' }, title), U.el('span', { class: 'doord' }, text)]);
@@ -12108,14 +12163,14 @@ return a;
 app.appendChild(U.el('section', { class: 'doors', 'aria-labelledby': 'doors-h' }, [U.el('h3', { id: 'doors-h' }, 'Where do you start?'),
 U.el('div', { class: 'doorgrid' }, [
 door(startNew, 'new', 'I’m new to ' + pack.name, 'Start at the beginning with ' + m0.title + ', one small step at a time (about 3 minutes).'),
-door('#/place', 'immersion', 'I know some ' + pack.name + ' from an immersion course', 'Take a short check: up to ' + LF.runner.PLACE_MAX + ' typed answers, about 5 to 7 minutes, not scored; “I don’t know” is fine. It sets where practice starts.')]),
+door('#/place', 'immersion', 'I know some ' + pack.name + ' from an immersion course', 'Take a short check: up to ' + placeN + ' typed answers, about ' + Math.round(placeN * 5 / 16) + ' to ' + Math.round(placeN * 7 / 16) + ' minutes, not scored; “I don’t know” is fine. It sets where practice starts.')]),
 U.el('p', { class: 'muted small' }, ['You can change this later in Progress & settings, or ', U.el('a', { href: '#/map' }, 'choose a level on the map'), '.'])]));
 } else if (pl.path === 'immersion' && !pl.next) {
 app.appendChild(U.el('h3', null, 'Where do you start?'));
 app.appendChild(U.el('p', null, 'You chose: I know some ' + pack.name + '. Take the check, or start at the beginning.'));
 const back = linkBtn(startNew, 'Start at the beginning instead');
 back.addEventListener('click', () => S.setPath('new'));
-app.appendChild(U.el('div', { class: 'actions' }, [linkBtn('#/place', 'Take the placement check (up to ' + LF.runner.PLACE_MAX + ' answers)', 'primary'), back]));
+app.appendChild(U.el('div', { class: 'actions' }, [linkBtn('#/place', 'Take the placement check (up to ' + placeN + ' answers)', 'primary'), back]));
 } else {
 const c = sug || { module: m0, n: 1 };
 if (pl.path === 'immersion') app.appendChild(U.el('p', { class: 'placed' }, 'After your placement check, your next level is ' + cellName(c.module, c.n) + '.'));
@@ -12315,9 +12370,10 @@ fs.appendChild(U.el('label', { for: id, class: 'choice' }, [inp, U.el('span', nu
 box.appendChild(fs);
 const c = pl.next ? cellOf(pl.next) : null;
 if (pl.path === 'immersion') {
-const ss = S.startStages(), steps = Object.keys(ss).map(id => { const x = cellOf(id); return x ? cellName(x.module, x.n) + ' from step ' + (ss[id] + 1) : null; }).filter(Boolean);
+const ss = S.startStages(), of = id => ((pack.stages && pack.stages.cells && pack.stages.cells[id]) || []).length;
+const steps = Object.keys(ss).filter(id => ss[id] < of(id)).map(id => { const x = cellOf(id); return x ? cellName(x.module, x.n) + ' from step ' + (ss[id] + 1) : null; }).filter(Boolean);
 box.appendChild(U.el('p', { class: 'muted small' }, (c ? 'After your placement check, your next level is ' + cellName(c.module, c.n) + '.' : 'Take the check to set where practice starts.') + (steps.length ? ' Practice starts ' + steps.join('; ') + '.' : '')));
-box.appendChild(U.el('p', null, linkBtn('#/place', c ? 'Take the placement check again' : 'Take the placement check (up to ' + LF.runner.PLACE_MAX + ' answers)')));
+box.appendChild(U.el('p', null, linkBtn('#/place', c ? 'Take the placement check again' : 'Take the placement check (up to ' + LF.runner.placeMax(pack) + ' answers)')));
 } else if (pl.path === 'new') box.appendChild(U.el('p', { class: 'muted small' }, 'Your next level follows the map from the first level.' + (S.placementKept() ? ' Your placement check result is kept: choose “I know some ' + pack.name + '” again to use it.' : '')));
 if (focusVal) { const f = box.querySelector('input[value="' + focusVal + '"]'); if (f) f.focus(); }
 };
