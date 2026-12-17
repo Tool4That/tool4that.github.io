@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <!-- tool4that:head -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-12DSR91I+6KupbbKy+qN9jCcCdL0kxS3ffZ2BYr+CZY='; style-src 'unsafe-inline'; img-src data:; font-src data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-RVfn8f2bBgvxrTgEx9GwrH53svGF5xb08E6COU90edk='; style-src 'unsafe-inline'; img-src data:; font-src data:; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <link rel="canonical" href="https://freeapp4that.store/language-frames/spanish/">
 <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%20100%20100%27%3E%3Ctext%20y%3D%27.9em%27%20font-size%3D%2790%27%3E%F0%9F%A7%A9%3C%2Ftext%3E%3C%2Fsvg%3E">
@@ -292,6 +292,9 @@ td.soon { color: var(--soon); font-style: italic; background: var(--surface2); }
 .lvseg.revisit { background: var(--st-revisit-bg); }
 .lvseg.strong { background: var(--st-strong-bg); border-width: 2px; }
 .settings, .data { margin: var(--sp-5) 0 var(--sp-3); }
+details.setgroup { border-top: 1px solid var(--line); margin: var(--sp-3) 0 0; padding: 0; }
+details.setgroup > summary { min-height: 44px; box-sizing: border-box; padding: 10px 0; font-weight: 700; font-size: 1.05rem; cursor: pointer; }
+details.setgroup[open] { padding-bottom: var(--sp-3); }
 .choices.inline { display: flex; flex-wrap: wrap; gap: 0 var(--sp-2); }
 .choices.inline legend { width: 100%; }
 .row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0; }
@@ -377,6 +380,8 @@ background: var(--bg); border-top: 1px solid var(--line);
 .feedback.ok .fbtitle { color: var(--st-ok); }
 .feedback.bad .fbtitle { color: var(--st-bad); }
 .feedback.info .fbtitle .ico { color: var(--st-info); }
+.feedback.collapsed > :not(.fbtitle):not(.fbtoggle) { display: none; }
+.feedback .fbtoggle { margin-top: var(--sp-2); }
 .retry { font-weight: 600; border-top: 1px solid var(--line); padding-top: var(--sp-2); }
 .answer strong { font-size: var(--fs-form); }
 @media (pointer: coarse) { .kbdhint { display: none; } }
@@ -1108,8 +1113,8 @@ return out;
 const ids20 = a => (Array.isArray(a) ? a.filter(id => typeof id === 'string' && ID.test(id)).slice(0, 20) : []);
 function cleanCatch(x) {
 if (!x || typeof x !== 'object' || !day(x.d)) return null;
-const p = ids20(x.p);
-return { d: x.d, p, ok: ids20(x.ok).filter(id => p.indexOf(id) >= 0), x: (Array.isArray(x.x) ? x.x : []).filter(c => typeof c === 'string' && CELL.test(c)).slice(0, 40) };
+const p = ids20(x.p), ok = ids20(x.ok).filter(id => p.indexOf(id) >= 0);
+return { d: x.d, p, ok, no: ids20(x.no).filter(id => p.indexOf(id) >= 0 && ok.indexOf(id) < 0), x: (Array.isArray(x.x) ? x.x : []).filter(c => typeof c === 'string' && CELL.test(c)).slice(0, 40) };
 }
 const PARTS = ['review', 'focus', 'scene', 'produce'];
 const SCENE = /^[\p{L}\p{N} ’'.,!?¿¡:()-]{0,80}$/u;
@@ -1227,11 +1232,11 @@ const x = state.items[a], y = state.items[b];
 return (x.d < y.d ? -1 : x.d > y.d ? 1 : 0) || (x.b || 0) - (y.b || 0) || (a < b ? -1 : 1);
 }).slice(0, 2));
 const p = [];
-for (let k = 0; k < 2; k++) lists.forEach(l => { if (l[k] && p.length < 20) p.push(l[k]); });
-cu = state.cu = { d, p, ok: [], x: [] };
+lists.forEach(l => l.forEach(id => { if (p.length < 20) p.push(id); }));
+cu = state.cu = { d, p, ok: [], no: [], x: [] };
 S.save();
 }
-const done = id => cu.ok.indexOf(id) >= 0 || cu.x.indexOf(S.cellOf(id)) >= 0;
+const done = id => cu.ok.indexOf(id) >= 0 || (cu.no || []).indexOf(id) >= 0 || cu.x.indexOf(S.cellOf(id)) >= 0;
 return { d: cu.d, first: cu.d === d, all: cu.p.slice(), probes: cu.d === d ? cu.p.filter(id => !done(id)) : [] };
 };
 const catching = d => !!(state.cu && U.days(state.cu.d, d) >= 0 && U.days(state.cu.d, d) < S.CATCH_DAYS);
@@ -1239,14 +1244,17 @@ const jitter = id => { let h = 0; for (let k = 0; k < id.length; k++) h = (h * 3
 function probed(id, ok, d) {
 const cu = state.cu, cid = S.cellOf(id);
 if (!cu || cu.d !== d || cu.p.indexOf(id) < 0 || cu.x.indexOf(cid) >= 0) return;
-if (!ok) { cu.x.push(cid); return; }
-if (cu.ok.indexOf(id) < 0) cu.ok.push(id);
+cu.no = cu.no || [];
+if (cu.ok.indexOf(id) >= 0 || cu.no.indexOf(id) >= 0) return;
+(ok ? cu.ok : cu.no).push(id);
 const mine = cu.p.filter(k => S.cellOf(k) === cid);
-if (!mine.every(k => cu.ok.indexOf(k) >= 0)) return;
+if (!mine.every(k => cu.ok.indexOf(k) >= 0 || cu.no.indexOf(k) >= 0)) return;
+const score = mine.filter(k => cu.ok.indexOf(k) >= 0).length / mine.length;
+if (!score) { cu.x.push(cid); return; }
 Object.keys(state.items).forEach(k => {
 const it = state.items[k];
 if (S.cellOf(k) !== cid || mine.indexOf(k) >= 0 || !(it.b >= 2) || it.d > d) return;
-it.d = U.addDays(d, Math.max(1, BOX[it.b] + jitter(k)));
+it.d = U.addDays(d, Math.max(1, Math.round(BOX[it.b] * score) + jitter(k)));
 });
 }
 const practised = st => !!(Object.keys(st.items).length || Object.keys(st.cells).length || st.learn.length);
@@ -1437,17 +1445,25 @@ opts.after ? U.el('span', { class: 'affix', lang: opts.lang }, opts.after) : nul
 const wrap = U.el('div', { class: 'field' }, [U.el('label', { for: id, class: 'flabel' }, U.rich(opts.label, opts.lang)), row]);
 return { wrap, input };
 };
-LF.keys.row = function (pack, only) {
+LF.keys.name = function (pack, ch) {
+const names = (pack && pack.keyNames) || {}, low = ch.toLowerCase();
+if (names[ch]) return names[ch];
+if (low !== ch && names[low]) return 'capital ' + names[low];
+return ch;
+};
+LF.keys.row = function (pack, only, o) {
+o = o || {};
 const lang = pack.code;
 let letters = LF.keys.letters(pack), hasCaps = letters.some(c => upper(c) !== c);
-const answers = only || (accepts.length && accepts.every(Boolean) ? [].concat.apply([], accepts) : null);
+const answers = o.all ? null : only || (accepts.length && accepts.every(Boolean) ? [].concat.apply([], accepts) : null);
 const need = LF.keys.need(letters, answers);
 if (need) { letters = need.letters; hasCaps = hasCaps && need.caps; }
-const row = U.el('div', { class: 'keys', role: 'group', 'aria-label': 'Special letters: type into the selected box' });
+const row = U.el('div', { class: 'keys', role: 'group', 'aria-label': o.label || 'Special letters: type into the selected box' });
 let caps = false;
-const target = () => (active && active.isConnected && !active.readOnly ? active : fields.filter(f => f.isConnected && !f.readOnly)[0]);
+const target = o.target || (() => (active && active.isConnected && !active.readOnly ? active : fields.filter(f => f.isConnected && !f.readOnly)[0]));
+const label = c => 'Insert ' + LF.keys.name(pack, c);
 const keys = letters.map(ch => {
-const b = U.el('button', { type: 'button', class: 'key', lang, 'aria-label': 'Insert ' + ch }, ch);
+const b = U.el('button', { type: 'button', class: 'key', lang, 'aria-label': label(ch) }, ch);
 b.addEventListener('mousedown', ev => ev.preventDefault()); // keep the caret in the input
 b.addEventListener('click', () => {
 const t = target();
@@ -1462,7 +1478,7 @@ let shift = null;
 function setCaps(on) {
 caps = on;
 shift.setAttribute('aria-pressed', String(on));
-keys.forEach(k => { const c = on ? upper(k.ch) : k.ch; k.b.textContent = c; k.b.setAttribute('aria-label', 'Insert ' + c); });
+keys.forEach(k => { const c = on ? upper(k.ch) : k.ch; k.b.textContent = c; k.b.setAttribute('aria-label', label(c)); });
 }
 if (hasCaps) {
 shift = U.el('button', { type: 'button', class: 'kshift', 'aria-pressed': 'false', 'aria-label': 'Capital letter (for the next key)' }, '⇧');
@@ -2135,7 +2151,7 @@ LF.runner.DAILY = { SEC: DAILY_SEC, REVIEWS: DAILY_REVIEWS, BEHIND: DAILY_BEHIND
 LF.runner.todayQueue = function (pack, day, o) {
 day = day || U.today(); o = o || {};
 const all = cells(pack), used = new Set(), steps = [], learned = new Set();
-const secs = list => (list || steps).reduce((a, s) => a + s.est, 0);
+const secs = list => (list || steps).reduce((a, s) => a + s.est - (s.learn || 0), 0);
 const nFresh = list => list.filter(s => s.fresh).length;
 const byId = id => all.filter(c => c.cell === id)[0];
 const make = (c, ids, part, extra) => {
@@ -2144,8 +2160,9 @@ if (!k || ids.some(i => used.has(i))) return null;
 const fresh = ids.some(i => !S.item(i));
 let est = estOf(k);
 const lc = fresh && ids.length === 1 ? learnFor(c.cell, c.level, ids[0]) : null;
-if (lc && !learned.has(lc.key)) { learned.add(lc.key); est += LEARN_SEC; }
-return Object.assign({ cell: c.cell, ids: ids.slice(), est, kind: k, part, fresh }, extra || {});
+const learn = lc && !learned.has(lc.key) ? LEARN_SEC : 0;
+if (learn) { learned.add(lc.key); est += learn; }
+return Object.assign({ cell: c.cell, ids: ids.slice(), est, kind: k, part, fresh }, learn ? { learn } : {}, extra || {});
 };
 const add = st => { if (!st || st.ids.some(i => used.has(i))) return false; st.ids.forEach(i => used.add(i)); steps.push(st); return true; };
 const cu = S.catchUp ? S.catchUp(day) : null;
@@ -2298,6 +2315,7 @@ const day0 = U.today();
 let dayN = prior.n, dayS = prior.s;
 const dayT = daily ? Math.max(prior.t || 0, prior.n + queue.length) : 0;
 function dayStep(sec, step) {
+if (ctx.onStep && queue && !daily && !placing) ctx.onStep(qi);
 if (!daily) return;
 if (step) dayN++;
 dayS += sec;
@@ -2310,7 +2328,8 @@ const home = queue ? null : all.filter(c => c.module === ctx.module && c.n === c
 const plugMod = !!home && !pack.modules.some(m => m === home.module);
 const used = new Set(), before = {};
 let total = ladder ? ladder.max : queue ? queue.length : SESSION, overflow = plugMod;
-let count = 0, right = 0, up = 0, back = 0, cur = null, qi = 0;
+let skip = queue && !daily && !placing && ctx.from > 0 && ctx.from < queue.length ? Math.floor(ctx.from) : 0;
+let count = skip, right = 0, up = 0, back = 0, cur = null, qi = skip;
 let again = [], extra = 0, curItem = null, curIds = [], unscored = 0;
 function sizeSession() {
 if (!home || plugMod) return;
@@ -2408,7 +2427,8 @@ host.appendChild(U.el('h2', { id: 'run-h', tabindex: '-1' }, 'Learn: ' + lc.stag
 host.appendChild(U.el('p', { class: 'muted cellstat' }, cur.module.title + ' · ' + cur.n + ' ' + LF.LEVELS[cur.n - 1] + (lc.module ? ' · a first look at this part, not scored' : ' · step ' + (lc.k + 1) + ' of ' + lc.of + ' · a quick look before practice, not scored')));
 const card = U.el('section', { class: 'card item learncard', 'aria-labelledby': 'run-h' });
 if (L.rule) card.appendChild(U.el('p', { class: 'prompt' }, U.rich(L.rule, lang)));
-card.appendChild(excerpt(L));
+const ex = excerpt(L);
+if (ex.firstChild) card.appendChild(ex);
 host.appendChild(card);
 Array.prototype.forEach.call(card.querySelectorAll('.prompt .tl'), t => LF.hooks.example(t, t.textContent, lang));
 const got = U.el('button', { type: 'button', class: 'btn primary', 'data-learn': 'go' }, 'Got it: practise');
@@ -2423,7 +2443,10 @@ host.querySelector('#run-h').focus();
 }
 function excerpt(L) {
 const box = U.el('div', { class: 'learnframe' }), f = pack.frame;
-if (L.entries && LF.frame && LF.frame.table) {
+if (L.examples) {
+const body = L.examples.map(r => U.el('tr', null, [U.el('th', { scope: 'row' }, U.rich(r[0], lang)), U.el('td', { lang }, r[1])]));
+box.appendChild(U.el('div', { class: 'gridwrap' }, U.el('table', { class: 'grid' }, [U.el('caption', null, U.rich(L.caption || 'Examples', lang)), U.el('tbody', null, body)])));
+} else if (L.entries && LF.frame && LF.frame.table) {
 const col = f.columns.filter(c => c.id === L.col);
 const line = f.skeletonFor ? f.skeletonFor([L.col], L.entries[0]) : null;
 if (line) box.appendChild(U.el('p', { class: 'skeleton small' }, U.rich(line, lang)));
@@ -3015,6 +3038,17 @@ U.el('h3', { id: hid, tabindex: '-1' }, 'Rebuild it (not scored)'),
 U.el('p', null, slotFields.length ? 'Fix the typed boxes and put the tiles in the model’s order, then check again.' : 'Your tiles are back in your order. Move them into the order of the model, then check again.'),
 U.el('p', { class: 'model' }, [r0.modelLabel || 'Model sentence: ', U.rich(r0.model, lang)]), mv, msg]);
 f.card.insertBefore(box, f.card.children[1] || null);
+const fbt = f.fb.querySelector('.fbtitle');
+if (fbt) {
+const tog = U.el('button', { type: 'button', class: 'btn ghost fbtoggle', 'aria-expanded': 'false' }, 'Show what was wrong');
+tog.addEventListener('click', () => {
+const open = !f.fb.classList.toggle('collapsed');
+tog.setAttribute('aria-expanded', String(open));
+tog.textContent = open ? 'Hide what was wrong' : 'Show what was wrong';
+});
+fbt.after(tog);
+f.fb.classList.add('collapsed');
+}
 done = false; sel = null;
 slotFields.forEach(s => { s.k.input.readOnly = false; });
 const mw = U.norm(U.plain(r0.model)).replace(/[.,!?¡¿;:]/g, ' ').split(/\s+/).filter(Boolean);
@@ -3194,7 +3228,7 @@ if (placing) return placeSummary();
 if (daily) S.pref('daily.d', U.today());
 const title = queue ? ctx.title || 'Review' : cur.module.title + ' · ' + LF.LEVELS[cur.n - 1];
 host.appendChild(U.el('h2', { id: 'run-h', tabindex: '-1' }, 'Session done: ' + title));
-host.appendChild(U.el('p', null, right + ' of ' + U.plural('item', total - unscored) + ' fully correct.' + (extra ? ' ' + U.plural('missed item', extra) + ' asked again from memory (not scored).' : '')));
+host.appendChild(U.el('p', null, right + ' of ' + U.plural('item', total - unscored - skip) + ' fully correct.' + (extra ? ' ' + U.plural('missed item', extra) + ' asked again from memory (not scored).' : '')));
 if (daily && prior.n > 0) host.appendChild(U.el('p', { class: 'daydone' }, 'Today’s 10 minutes is done: ' + U.plural('step', dayN) + ' today (about ' + U.plural('minute', Math.max(1, Math.round(dayS / 60))) + '), ' + prior.n + ' of them before your break. The rest of this summary is about this last part.'));
 const changes = Object.keys(before).map(cid => {
 const now = S.label(S.cellStats(cid)), c = cellOf(cid);
@@ -3215,7 +3249,7 @@ const nx = (!ctx.title || daily) && nextCell(home);
 const ready = !queue && S.cellStats(cur.cell).n >= 8;
 if (!queue) {
 const again = U.el('button', { type: 'button', class: 'btn' + (ready && nx ? '' : ' primary') }, 'Another round');
-again.addEventListener('click', () => { count = 0; right = 0; up = 0; back = 0; qi = 0; again2(); });
+again.addEventListener('click', () => { count = 0; right = 0; up = 0; back = 0; qi = 0; skip = 0; again2(); });
 acts.push(again);
 }
 if (nx) acts.push(U.el('a', { href: '#/run/' + nx.cell, class: 'btn' + (ready || queue ? ' primary' : ''), 'data-next': nx.cell }, 'Next: ' + nx.module.title + ' · ' + nx.n + ' ' + LF.LEVELS[nx.n - 1]));
@@ -6325,6 +6359,7 @@ storageKey: 'language-frames.es.v1',
 exportName: 'language-frames-spanish-progress.json',
 reportUrl: 'https://github.com/Tool4That/tool4that.github.io/issues/new',
 chars: ['á', 'é', 'í', 'ó', 'ú', 'ü', 'ñ', '¿', '¡'],
+keyNames: { 'á': 'a with accent', 'é': 'e with accent', 'í': 'i with accent', 'ó': 'o with accent', 'ú': 'u with accent', 'ü': 'u with diaeresis', 'ñ': 'eñe', '¿': 'opening question mark', '¡': 'opening exclamation mark' },
 nearNote: 'A missing (or extra) accent is not counted as right: in Spanish it often makes a different word.',
 realWords: ['esta', 'está', 'este', 'esté', 'el', 'él', 'tu', 'tú', 'si', 'sí', 'mas', 'más', 'se', 'sé', 'de', 'dé', 'te', 'té', 'mi', 'mí', 'solo', 'sólo', 'aun', 'aún',
 'que', 'qué', 'como', 'cómo', 'donde', 'dónde', 'cuando', 'cuándo', 'quien', 'quién', 'cual', 'cuál', 'cuanto', 'cuánto', 'papa', 'papá', 'ingles', 'inglés'],
@@ -6701,14 +6736,20 @@ learn: { entries: ['ser', 'estar'], col: 'preterito', rule: 'Events take [[ser]]
 learn: { matrix: 'serestar', section: 'adj', rule: 'Some adjectives mean one thing with [[ser]] (what it is like) and another with [[estar]] (how it is now).' } }
 ],
 'M2.3': [
-{ title: 'Word families in the presente', test: id => /^M2\.3:(f:[^:]+:presente:|p:[^:]+:presente|s:)/.test(id) },
-{ title: 'Word families in the pretérito', test: id => /^M2\.3:(f|p):[^:]+:preterito/.test(id) },
-{ title: 'Futuro, participio and commands', test: id => /^M2\.3:/.test(id) }
+{ title: 'Word families in the presente', test: id => /^M2\.3:(f:[^:]+:presente:|p:[^:]+:presente|s:)/.test(id),
+learn: { entries: ['venir', 'prevenir'], col: 'presente', rule: 'A prefix verb conjugates like its base verb, irregular forms included: [[vengo, vienes, viene → prevengo, previenes, previene]]. Word endings have families too: English -tion is Spanish [[-ción]] ([[nación, información]]).' } },
+{ title: 'Word families in the pretérito', test: id => /^M2\.3:(f|p):[^:]+:preterito/.test(id),
+learn: { entries: ['poner', 'componer'], col: 'preterito', rule: 'The pretérito follows the base too: [[vine → previne]], [[puse → compuse]]. Verbs in -ducir share one stem: [[conducir → conduje]].' } },
+{ title: 'Futuro, participio and commands', test: id => /^M2\.3:/.test(id),
+learn: { entries: ['venir', 'prevenir'], col: 'futuro', rule: 'Short futuro stems, irregular participios and tú commands carry over: [[vendré → prevendré]], [[puesto → compuesto]], [[ven → prevén]] (stressed on the last syllable and ending in n, so it needs the accent).' } }
 ],
 'M4.1': [
-{ title: 'Object pronouns', test: id => /^M4\.1:(p|o):/.test(id) },
-{ title: 'Commands for usted and ustedes', test: id => /^M4\.1:c:[^:]+:[36]$/.test(id) },
-{ title: 'Commands for tú, vosotros and nosotros; negatives', test: id => /^M4\.1:/.test(id) }
+{ title: 'Object pronouns', test: id => /^M4\.1:(p|o):/.test(id),
+learn: { matrix: 'pronouns', section: 'table', choice: 'obj', rule: 'Direct object: [[lo, la, los, las]]; indirect object (to whom?): [[le, les]]. They go before a conjugated verb: [[Lo compro.]] Before [[lo, la, los, las]], [[le]] and [[les]] become [[se]]: [[se lo da]].' } },
+{ title: 'Commands for usted and ustedes', test: id => /^M4\.1:c:[^:]+:[36]$/.test(id),
+learn: { matrix: 'pronouns', section: 'commands', choice: 'tener', rows: [3, 6], rule: 'usted and ustedes commands use the present subjunctive. It starts from the yo form: [[tengo → tenga, tengan]]; [[hablo → hable, hablen]].' } },
+{ title: 'Commands for tú, vosotros and nosotros; negatives', test: id => /^M4\.1:/.test(id),
+learn: { matrix: 'pronouns', section: 'commands', choice: 'hablar', rows: [1, 4, 5], rule: 'tú: the él / ella form of the presente: [[¡habla!]]; eight short ones: [[ten, pon, ven, sal, haz, di, sé, ve]]. vosotros: -r → -d ([[hablad]]). Negative, every person: no + subjunctive: [[no hables]].' } }
 ]
 };
 function ref(id) {
@@ -7138,7 +7179,7 @@ return el('fieldset', { class: 'lset' }, [el('legend', null, 'Listening'), voice
 check('Allow online voices', 'online', v => { SP.config({ online: v }); paint(); }, 'An online voice sends the text you play to its provider’s server. Off: only voices on this device.'),
 check('Show sound symbols (IPA)', 'ipa', v => html.classList.toggle('lf-ipa', v))]);
 }
-LF.on('settings', r => r.appendChild(settings()));
+LF.on('settings', r => { const f = settings(); f.querySelector('legend').className = 'sr'; r.appendChild(el('details', { class: 'setgroup' }, [el('summary', null, 'Listening'), f])); });
 LF.on('example', (span, text, l) => {
 const s = D.fix(text), n = s.split(' ').length;
 let nx = span.nextSibling;
@@ -7587,10 +7628,11 @@ function practise(root, s, today) {
 try { history.pushState({ lfScene: s.id, lfToday: !!today, lfRun: 1 }, ''); } catch (e) { /* End still returns */ }
 run(root, s, today);
 }
-function run(root, s, today) {
+function run(root, s, today, from) {
 document.body.classList.add('focus');
 tab(today ? 'today' : 'frames');
-LF.runner.start(root, { pack, queue: SC.queue(today ? firstFour(s) : SC.flow(s.id)), title: s.t + (today ? ': 4 questions' : ': practice'),
+LF.runner.start(root, { pack, queue: SC.queue(today ? firstFour(s) : SC.flow(s.id)), title: s.t + (today ? ': 4 questions' : ': practice'), from: from || 0,
+onStep: k => { const st = history.state; if (st && st.lfRun && st.lfScene === s.id) remember(Object.assign({}, st, { lfQi: k })); },
 onExit: () => (history.state && history.state.lfRun ? history.back() : LF.go(ROUTE)) });
 }
 window.addEventListener('popstate', () => {
@@ -7647,7 +7689,7 @@ let pending = null; // a scene opened from the Today card, for the next render o
 LF.views.scenes = { title: 'Scenes', icon: 'people', blurb: MOD.blurb, render(root) {
 const st = pending ? { lfScene: pending.id, lfToday: true } : history.state || {}, s = byId(st.lfScene);
 pending = null;
-if (s && st.lfRun) run(root, s, st.lfToday); else if (s) show(root, s, st.lfToday); else listView(root);
+if (s && st.lfRun) run(root, s, st.lfToday, +st.lfQi || 0); else if (s) show(root, s, st.lfToday); else listView(root);
 } };
 LF.on('today', (root, ctx) => {
 if (ctx && ctx.dailyScene) return; // Today's 10 minutes already ends with this scene
@@ -7811,18 +7853,7 @@ return inp;
 return { fs, inputs, val: () => { const c = inputs.filter(i => i.checked)[0]; return c ? +c.value : -1; } };
 }
 function keyRow(ta) {
-return U.el('div', { class: 'keys', role: 'group', 'aria-label': 'Special characters' }, (pack.chars || []).map(ch => {
-const b = U.el('button', { type: 'button', class: 'key', lang, 'aria-label': 'Insert ' + ch }, ch);
-b.addEventListener('mousedown', ev => ev.preventDefault());
-b.addEventListener('click', () => {
-if (ta.readOnly) return;
-const a = ta.selectionStart, z = ta.selectionEnd;
-ta.value = ta.value.slice(0, a) + ch + ta.value.slice(z);
-ta.focus(); ta.setSelectionRange(a + ch.length, a + ch.length);
-ta.dispatchEvent(new Event('input'));
-});
-return b;
-}));
+return LF.keys.row(pack, null, { all: true, target: () => (ta.readOnly ? null : ta), label: 'Special characters' });
 }
 const textP = (text, cls) => U.el('p', { class: 'jtext ' + (cls || ''), lang }, text);
 const ui = J.ui = { keyRow, radios };
@@ -8057,7 +8088,7 @@ undo.focus();
 });
 const countText = () => (J.count() ? 'Your journal: ' + U.plural('entry', J.count(), 'entries') + '.' : 'Your journal is empty.');
 const count = U.el('p', null, countText());
-root.appendChild(U.el('section', { class: 'jset', 'aria-labelledby': hid }, [U.el('h4', { id: hid }, 'Writing journal'), count,
+root.appendChild(U.el('details', { class: 'setgroup jset' }, [U.el('summary', { id: hid }, 'Writing journal'), count,
 U.el('label', { for: cid, class: 'choice' }, [auto, U.el('span', null, 'Save my writing automatically (off: you choose for each text)')]),
 U.el('div', { class: 'actions wrap' }, [U.el('a', { href: ROUTE, class: 'btn' }, 'Open my journal'), exportBtn(status), del]), msg,
 U.el('p', { class: 'muted small' }, 'Your writing stays in this browser (storage key ' + J.key() + ') and is never sent anywhere. Nothing is kept unless you choose "Save to my journal" or switch on saving automatically. Reset progress asks whether to keep the journal.' + (J.stored() ? '' : ' Storage is full or blocked here: the journal lasts until you close the page.'))]));
@@ -8393,7 +8424,7 @@ setTimeout(() => URL.revokeObjectURL(url), 2000);
 msg.textContent = 'Saved ' + pack.exportName + ' to your downloads.';
 });
 const file = U.el('input', { type: 'file', accept: '.json,application/json', class: 'fileinput' });
-const after = text => { render(); const m2 = app.querySelector('.status'); if (m2) m2.textContent = text; if (LF.frame && LF.frame.say) LF.frame.say(text); };
+const after = text => { render(); const d2 = app.querySelector('details.data'); if (d2) d2.open = true; const m2 = app.querySelector('.status'); if (m2) m2.textContent = text; if (LF.frame && LF.frame.say) LF.frame.say(text); };
 file.addEventListener('change', () => {
 const fl = file.files && file.files[0];
 if (!fl) return;
@@ -8425,7 +8456,7 @@ S.reset(); after('Progress erased.' + more);
 });
 resetHook('draw');
 resetOpts.hidden = true; // the reset choices appear with the first press
-app.appendChild(U.el('section', { class: 'data', 'aria-labelledby': 'data-h' }, [U.el('h3', { id: 'data-h' }, 'Your data'),
+app.appendChild(U.el('details', { class: 'setgroup data' }, [U.el('summary', { id: 'data-h' }, 'Your data'),
 U.el('div', { class: 'actions wrap' }, [exp, U.el('label', { class: 'btn filebtn' }, ['Import progress (.json)', file]), reset]), resetOpts, msg,
 U.el('p', { class: 'muted small' }, 'Progress is kept only in this browser (one storage key, ' + pack.storageKey + '). If storage is blocked, it lasts until you close the page: export it to keep it. Nothing is sent anywhere.')]));
 }
