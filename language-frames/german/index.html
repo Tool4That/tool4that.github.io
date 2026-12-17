@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <!-- tool4that:head -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-TnAh3bC4h4y91o5nacaHbiSYqsm08NcSnOEbAz5DmmI='; style-src 'unsafe-inline'; img-src data:; font-src data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-RRMS7HL5c+4QlP49Y47X/KsWc8axUvsgZ8E//eD/MyI='; style-src 'unsafe-inline'; img-src data:; font-src data:; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <link rel="canonical" href="https://freeapp4that.store/language-frames/german/">
 <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%20100%20100%27%3E%3Ctext%20y%3D%27.9em%27%20font-size%3D%2790%27%3E%F0%9F%A7%A9%3C%2Ftext%3E%3C%2Fsvg%3E">
@@ -769,6 +769,11 @@ button.say:not(.btn):hover { border-color: var(--accent); }
 .lcells { display: flex; flex-wrap: wrap; gap: 10px; }
 .lcells .cellbtn { flex: 1 1 200px; max-width: 320px; }
 .lcells .lvl { display: block; }
+@media (max-width: 1000px) {
+.lcells .cellbtn { align-items: flex-start; justify-content: flex-start; min-height: 72px; padding: var(--sp-2); text-align: left; }
+.lcells .cellbtn .lvl, .lcells .cellbtn .meta { position: static; width: auto; height: auto; overflow: visible; clip: auto; white-space: normal; }
+.lcells .cellbtn .state { font-size: inherit; line-height: inherit; }
+}
 .lstress, .lex { list-style: none; padding: 0; margin: 6px 0; }
 .lstress li, .lex li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 2px 0; }
 .ltips { display: grid; gap: 8px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); }
@@ -1892,7 +1897,7 @@ host.appendChild(U.el('div', { class: 'gridwrap extras' }, U.el('table', { class
 U.el('tbody', null, ex.rows.map(r => U.el('tr', null, [U.el('th', { scope: 'row', lang }, r.label), U.el('td', null, segs(r.segs, lang)), r.note ? U.el('td', { class: 'small' }, U.rich(r.note, lang)) : null])))])));
 }
 const legend = U.el('ul', { class: 'legend', 'aria-label': 'Legend' }, f.legend.map(l =>
-U.el('li', { 'data-r': l.r }, [U.el('span', { class: 'form', lang }, U.el('span', { class: 'seg seg-' + l.r }, l.sample)), ' ' + l.label])));
+U.el('li', { 'data-r': l.r }, [U.el('span', { class: 'form', lang }, U.el('span', { class: 'seg seg-' + l.r }, l.sample)), ' ', U.rich(l.label, lang)]))); // [[…]] in a label: the language's words
 host.appendChild(legend);
 LF.frame.legendSync(legend, host);
 LF.frame.applyCover(host, st, cover);
@@ -3538,6 +3543,7 @@ const th = U.el('th', { scope: 'row' }, [U.el('span', { class: 'mtitle' }, m.tit
 if (m.soon) return U.el('tr', { class: 'soonrow' }, [th, U.el('td', { colspan: 6, class: 'soon' }, 'Coming soon')]);
 const cells = LF.LEVELS.map((l, k) => {
 const n = k + 1;
+if (!m.levels[n] && m.none && LF.LEVELS.slice(k).every((_, j) => !m.levels[n + j])) return m.levels[n - 1] ? U.el('td', { class: 'soon', colspan: 7 - n }, m.none) : null;
 if (!m.levels[n]) return U.el('td', { class: 'soon' }, 'Coming soon');
 const st = S.cellStats(m.id + '.' + n), word = S.label(st);
 const isSug = !!sug && sug.module === m && sug.n === n;
@@ -3553,7 +3559,7 @@ b.setAttribute('aria-label', m.title + ', level ' + n + ' ' + l + ': ' + word + 
 b.addEventListener('click', () => onOpen(m, n));
 return U.el('td', null, b);
 });
-return U.el('tr', null, [th].concat(cells));
+return U.el('tr', null, [th].concat(cells.filter(Boolean)));
 });
 const lvkey = U.el('span', { class: 'lvkey' }, LF.LEVELS.map((l, k) => (k + 1) + ' ' + l).join(' · '));
 host.appendChild(U.el('div', { class: 'mapwrap' }, U.el('table', { class: 'bloom' }, [
@@ -7646,28 +7652,30 @@ const k = s.replace(/[.!?]$/, '').toLowerCase().split('#'), es = M.entries.filte
 return es.length ? es.map(M.sent.main).join(' ') : /\p{L}/u.test(s) ? s : '';
 }
 const T = (label, ipa, tip, ex) => ({ label, ipa, tip, ex: ex.split(' ') });
+const G = (kind, contrast, tip, note, forms, also) => ({ id: forms.map(f => f[0]).join('/'), kind, contrast, tip, note, also: also || [], forms: forms.map(f => ({ w: f[0], gloss: f[1], say: f[2], ipa: f[3], gram: f[4] })) });
 const tips = {
-ue: T('ü', '[yː] [ʏ]', 'Say "ee", keep your tongue there, and round your lips as for "oo".', 'Brüder würde für'),
-oe: T('ö', '[øː] [œ]', 'Say the e of [[lesen]], keep your tongue there, and round your lips.', 'schön könnte lösen'),
-ae: T('ä', '[ɛː] [ɛ]', 'Like e in "bed"; long before one consonant: [[fährt]], [[wäre]]. Many speakers say long ä like the e of [[Tee]].', 'fährt wäre'),
-long: T('Long and short vowels', '[aː] [a]', 'Usually long before one consonant, before h or when doubled ([[Staat, Miete, Beet]]); short before two consonants ([[Stadt, Mitte, Bett]]).', 'Staat Stadt Miete Mitte'),
-ich: T('ch after e, i, ä, ö, ü, ei, l, n, r', '[ç]', 'A soft hiss with the middle of the tongue, like the h of "huge" with more air. Not k, not sh.', 'ich nicht möchte'),
+ue: T('ü', '[yː] [ʏ]', 'Long ü ([[Brüder, für]]): say "ee", keep your tongue there, and round your lips as for "oo". Short ü ([[würde, Mütter]]): start from the i of "bit" instead, and round your lips the same way.', 'Brüder würde für'),
+oe: T('ö', '[øː] [œ]', 'Long ö ([[schön, lösen]]): say the e of [[lesen]], keep your tongue there, and round your lips. Short ö ([[könnte]]): start from the e of "bet" instead, and round your lips the same way.', 'schön könnte lösen'),
+ae: T('ä', '[ɛː] [ɛ]', 'Like e in "bed". Long before a silent h or a single consonant: [[fährt]] (h), [[wäre]]. Many speakers say long ä like the e of [[Tee]].', 'fährt wäre'),
+long: T('Long and short vowels', '[aː] [a]', 'In a stressed syllable a vowel is usually long when it is doubled ([[Staat, Beet]]), followed by a silent h ([[fährt, Sohn]]), written ie ([[Miete]]), or before ß or one consonant ([[Straße, Tag]]); usually short before two consonants or ss ([[Stadt, Bett, Mitte, muss]]). Short little words such as [[hat, mit, das]] are exceptions.', 'Staat Stadt Miete Mitte'),
+ich: T('ch after e, i, ä, ö, ü, ei, eu, äu and after consonants; always in -chen', '[ç]', 'A soft hiss with the middle of the tongue, like the h of "huge" with more air. Not k, not sh. The ending -chen always has it ([[Mädchen]]). At the end of a word, -ig sounds like [[ich]]: [[König]], [[richtig]] (in the south often with k).', 'ich nicht möchte'),
 ach: T('ch after a, o, u, au', '[x]', 'Further back, like Scottish "loch": [[Buch]] [x] but [[Bücher]] [ç].', 'acht Buch auch'),
-devoice: T('b, d, g at the end', '[p] [t] [k]', 'At the end of a word or syllable b, d, g sound like p, t, k: [[Rad]] and [[Rat]] sound the same; [[Tage]] keeps its g.', 'Tag Hund gelb'),
-er: T('Unstressed -er', '[ɐ]', 'At the end of a word -er is a short "uh", with no r.', 'Mutter Bruder aber'),
+devoice: T('b, d, g at the end', '[p] [t] [k]', 'At the end of a word or syllable b, d, g sound like p, t, k: [[Rad]] and [[Rat]] sound the same; [[Tage]] keeps its g. Not -ig at the end: that is [ɪç] (see ch).', 'Tag Hund gelb'),
+er: T('Unstressed -er', '[ɐ]', 'At the end of a word -er is a short "uh", with no r. Keep it apart from the -e of [[bitte]]: -er is more open, close to the u of "but"; -e is weaker, like the a of "sofa" ([[bitter]] / [[bitte]], [[dieser]] / [[diese]]). The difference often carries grammar.', 'Mutter Bruder aber'),
 r: T('r', '[ʁ]', 'Made at the back of the mouth, like a light gargle; after a long vowel it often becomes a vowel: [[war]].', 'Rat fahren warum'),
 ei: T('ei, ai, ie', '[aɪ̯] [iː]', 'ei and ai sound like "eye" ([[Seite]] = [[Saite]]); ie is a long "ee".', 'mein Seite viel'),
 eu: T('eu, äu', '[ɔʏ̯]', 'Like "oy" in "boy".', 'heute neu Häuser'),
 w: T('w, v, z', '[v] [f] [ts]', 'w sounds like English v; v is usually f ([[Vater]]); z is always "ts".', 'was Vater Zug'),
 s: T('s, st, sp', '[z] [ʃt] [ʃp]', 's before a vowel buzzes like z (in the south often s); st and sp at the start of a stem sound "sht", "shp".', 'sagen Stadt sprechen'),
-prefix: T('Stress in prefix verbs', '[ˈanˌkɔmən]', 'A separable prefix is stressed (AN·kommen), an inseparable one never (be·KOMM·en). über, unter, um, wieder can be both: ÜBER·setzen (ferry across), über·SETZ·en (translate).', 'ankommen bekommen')
+prefix: T('Stress in prefix verbs', '[ˈanˌkɔmən]', 'A separable prefix is stressed (AN·kommen), an inseparable one never (be·KOMM·en). Some prefixes, such as über, unter, um, durch, wieder, can be both: ÜBER·setzen (ferry across), über·SETZ·en (translate).', 'ankommen bekommen')
 };
 P.speech = {
 prefs: ['de-DE', 'de-AT', 'de-CH', 'de'], variants: {}, caps: true,
+heard: /[äöü]/, markHint: () => 'the vowels: with or without an umlaut',
 utter: (e, r, c) => ({ text: rows.filter(x => x.id === r)[0].label.split('/')[0].trim() + ' ' + txt(P.frame.cell(e, r, c)) }),
 bare: (e, r, c) => ({ text: txt(P.frame.cell(e, r, c)) }),
 fix, stress, tips,
-tipsFor: f => [[/ü/, 'ue'], [/ö/, 'oe'], [/ä/, 'ae'], [/(^|[^eä])[aou]ch/, 'ach'], [/([eiäöülnr]|[eä]u)ch/, 'ich'], [/[bdg](?!\p{L})/u, 'devoice'], [/[^ie]er(?!\p{L})/u, 'er'], [/ei|ai|ie/, 'ei'], [/eu|äu/, 'eu'], [/(^|[^\p{L}])s[tp]/u, 's'], [/z|(^|[^\p{L}])[wv]/u, 'w']]
+tipsFor: f => [[/ü/, 'ue'], [/ö/, 'oe'], [/ä/, 'ae'], [/(^|[^eä])[aou]ch/, 'ach'], [/([eiäöülnr]|[eä]u)ch|[^aeiouäöüs]chen(?!\p{L})|(^|[^ae])ig(?!\p{L})/u, 'ich'], [/[bd](?!\p{L})|(^|[^in]|[ae]i)g(?!\p{L})/u, 'devoice'], [/[^ie]er(?!\p{L})/u, 'er'], [/ei|ai|ie/, 'ei'], [/eu|äu/, 'eu'], [/(^|[^\p{L}])s[tp]/u, 's'], [/z|(^|[^\p{L}])[wv]/u, 'w']]
 .filter(x => x[0].test(String(f).toLowerCase())).map(x => x[1]),
 pairs: [
 ['fahrt', 'fährt', '[faːɐ̯t]', '[fɛːɐ̯t]', 'a vs ä (long [aː] vs [ɛː])', 'ae', 'you (ihr) drive', 'he / she drives'],
@@ -7682,8 +7690,46 @@ pairs: [
 ['Hölle', 'Höhle', '[ˈhœlə]', '[ˈhøːlə]', 'short vs long ö ([œ] vs [øː])', 'long', 'hell', 'cave'],
 ['Bett', 'Beet', '[bɛt]', '[beːt]', 'short e vs long ee ([ɛ] vs [eː])', 'long', 'bed', 'flower bed'],
 ['Kissen', 'küssen', '[ˈkɪsn̩]', '[ˈkʏsn̩]', 'i vs ü (short [ɪ] vs [ʏ])', 'ue', 'pillow', 'to kiss', 'Distinct in standard German; many southern and central dialects say ü like i.'],
-['lesen', 'lösen', '[ˈleːzn̩]', '[ˈløːzn̩]', 'e vs ö (long [eː] vs [øː])', 'oe', 'to read', 'to solve', 'Distinct in standard German; dialects that say ö like e merge them.']
+['lesen', 'lösen', '[ˈleːzn̩]', '[ˈløːzn̩]', 'e vs ö (long [eː] vs [øː])', 'oe', 'to read', 'to solve', 'Distinct in standard German; dialects that say ö like e merge them.'],
+['fuhr', 'für', '[fuːɐ̯]', '[fyːɐ̯]', 'u vs ü (long [uː] vs [yː])', 'ue', 'drove', 'for'],
+['drucken', 'drücken', '[ˈdʁʊkn̩]', '[ˈdʁʏkn̩]', 'u vs ü (short [ʊ] vs [ʏ])', 'ue', 'to print', 'to press'],
+['vier', 'für', '[fiːɐ̯]', '[fyːɐ̯]', 'i vs ü (long [iː] vs [yː])', 'ue', 'four', 'for', 'v and f are both [f] here: only the vowel differs.'],
+['liegen', 'lügen', '[ˈliːɡn̩]', '[ˈlyːɡn̩]', 'i vs ü (long [iː] vs [yː])', 'ue', 'to lie (down)', 'to tell a lie'],
+['Tier', 'Tür', '[tiːɐ̯]', '[tyːɐ̯]', 'i vs ü (long [iː] vs [yː])', 'ue', 'animal', 'door'],
+['Kiste', 'Küste', '[ˈkɪstə]', '[ˈkʏstə]', 'i vs ü (short [ɪ] vs [ʏ])', 'ue', 'box', 'coast'],
+['spielen', 'spülen', '[ˈʃpiːlən]', '[ˈʃpyːlən]', 'i vs ü (long [iː] vs [yː])', 'ue', 'to play', 'to rinse'],
+['kennen', 'können', '[ˈkɛnən]', '[ˈkœnən]', 'e vs ö (short [ɛ] vs [œ])', 'oe', 'to know', 'can'],
+['zahlen', 'zählen', '[ˈt͡saːlən]', '[ˈt͡sɛːlən]', 'a vs ä (long [aː] vs [ɛː])', 'ae', 'to pay', 'to count'],
+['Bar', 'Bär', '[baːɐ̯]', '[bɛːɐ̯]', 'a vs ä (long [aː] vs [ɛː])', 'ae', 'bar (for drinks)', 'bear'],
+['sagen', 'sägen', '[ˈzaːɡn̩]', '[ˈzɛːɡn̩]', 'a vs ä (long [aː] vs [ɛː])', 'ae', 'to say', 'to saw'],
+['Ofen', 'offen', '[ˈoːfn̩]', '[ˈɔfn̩]', 'long vs short o ([oː] vs [ɔ])', 'long', 'oven', 'open'],
+['bieten', 'bitten', '[ˈbiːtn̩]', '[ˈbɪtn̩]', 'long ie vs short i ([iː] vs [ɪ])', 'long', 'to offer', 'to ask'],
+['fühlen', 'füllen', '[ˈfyːlən]', '[ˈfʏlən]', 'long vs short ü ([yː] vs [ʏ])', 'long', 'to feel', 'to fill'],
+['ihn', 'in', '[iːn]', '[ɪn]', 'long vs short i ([iː] vs [ɪ])', 'long', 'him', 'in'],
+['den', 'denn', '[deːn]', '[dɛn]', 'long vs short e ([eː] vs [ɛ])', 'long', 'the (den Mann)', 'because'],
+['wen', 'wenn', '[veːn]', '[vɛn]', 'long vs short e ([eː] vs [ɛ])', 'long', 'whom', 'if, when'],
+['Hüte', 'Hütte', '[ˈhyːtə]', '[ˈhʏtə]', 'long vs short ü ([yː] vs [ʏ])', 'long', 'hats', 'hut'],
+['Stahl', 'Stall', '[ʃtaːl]', '[ʃtal]', 'long vs short a ([aː] vs [a])', 'long', 'steel', 'stable'],
+['bitte', 'bitter', '[ˈbɪtə]', '[ˈbɪtɐ]', '-e vs -er ([ə] vs [ɐ])', 'er', 'please', 'bitter']
 ].map(p => ({ a: p[0], b: p[1], ipaA: p[2], ipaB: p[3], contrast: p[4], tip: p[5], ga: p[6], gb: p[7], note: p[8] })),
+gram: [
+G('swap', 'a vs ä (short [a] vs [ɛ])', 'ae', null, [['hatte', 'had', 'Ich hatte keine Zeit.', '[ˈhatə]', 'haben, Präteritum'], ['hätte', 'would have', 'Ich hätte keine Zeit.', '[ˈhɛtə]', 'haben, Konjunktiv II']]),
+G('swap', 'o vs ö (short [ɔ] vs [œ])', 'oe', 'The ch follows the vowel: [x] after o, [ç] after ö.', [['mochte', 'liked', 'Ich mochte Kaffee.', '[ˈmɔxtə]', 'mögen, Präteritum'], ['möchte', 'would like', 'Ich möchte Kaffee.', '[ˈmœçtə]', 'mögen, Konjunktiv II']], [['x', 'ç']]),
+G('swap', 'u vs ü (short [ʊ] vs [ʏ])', 'ue', null, [['musste', 'had to', 'Er musste mehr arbeiten.', '[ˈmʊstə]', 'müssen, Präteritum'], ['müsste', 'would have to', 'Er müsste mehr arbeiten.', '[ˈmʏstə]', 'müssen, Konjunktiv II']]),
+G('swap', 'u vs ü (short [ʊ] vs [ʏ])', 'ue', null, [['durfte', 'was allowed to', 'Sie durfte mitkommen.', '[ˈdʊʁftə]', 'dürfen, Präteritum'], ['dürfte', 'would be allowed to', 'Sie dürfte mitkommen.', '[ˈdʏʁftə]', 'dürfen, Konjunktiv II']]),
+G('swap', 'o vs ö (short [ɔ] vs [œ])', 'oe', null, [['konnte', 'could (was able to)', 'Ich konnte helfen.', '[ˈkɔntə]', 'können, Präteritum'], ['könnte', 'could (would be able to)', 'Ich könnte helfen.', '[ˈkœntə]', 'können, Konjunktiv II']]),
+G('syll', 'a vs ä (long [aː] vs [ɛː])', 'ae', 'Also one syllable against two.', [['war', 'was', 'Das war schön.', '[vaːɐ̯]', 'sein, Präteritum'], ['wäre', 'would be', 'Das wäre schön.', '[ˈvɛːʁə]', 'sein, Konjunktiv II']]),
+G('swap', 'a vs ä (long [aː] vs [ɛː])', 'ae', null, [['Vater', 'father', null, '[ˈfaːtɐ]', 'singular'], ['Väter', 'fathers', null, '[ˈfɛːtɐ]', 'plural']]),
+G('swap', 'a vs ä (short [a] vs [ɛ])', 'ae', null, [['Apfel', 'apple', null, '[ˈap͡fl̩]', 'singular'], ['Äpfel', 'apples', null, '[ˈɛp͡fl̩]', 'plural']]),
+G('swap', 'a vs ä (short [a] vs [ɛ])', 'ae', null, [['Garten', 'garden', null, '[ˈɡaʁtn̩]', 'singular'], ['Gärten', 'gardens', null, '[ˈɡɛʁtn̩]', 'plural']]),
+G('swap', 'o vs ö (long [oː] vs [øː])', 'oe', null, [['Vogel', 'bird', null, '[ˈfoːɡl̩]', 'singular'], ['Vögel', 'birds', null, '[ˈføːɡl̩]', 'plural']]),
+G('swap', 'o vs ö (long [oː] vs [øː])', 'oe', null, [['Boden', 'floor', null, '[ˈboːdn̩]', 'singular'], ['Böden', 'floors', null, '[ˈbøːdn̩]', 'plural']]),
+G('swap', 'o vs ö (short [ɔ] vs [œ])', 'oe', 'The ch follows the vowel: [x] after o, [ç] after ö.', [['Tochter', 'daughter', null, '[ˈtɔxtɐ]', 'singular'], ['Töchter', 'daughters', null, '[ˈtœçtɐ]', 'plural']], [['x', 'ç']]),
+G('swap', '-e vs -er ([ə] vs [ɐ])', 'er', null, [['diese', 'this (die)', null, '[ˈdiːzə]', 'feminine or plural: diese Frau'], ['dieser', 'this (der)', null, '[ˈdiːzɐ]', 'masculine: dieser Mann']]),
+G('swap', '-e vs -er ([ə] vs [ɐ])', 'er', null, [['gute', 'good (die)', null, '[ˈɡuːtə]', 'after die: die gute Suppe'], ['guter', 'good (ein)', null, '[ˈɡuːtɐ]', 'after ein: ein guter Wein']]),
+G('swap', '-e vs -er ([ə] vs [ɐ])', 'er', null, [['kleine', 'small (eine)', null, '[ˈklaɪ̯nə]', 'after eine: eine kleine Stadt'], ['kleiner', 'small (ein)', null, '[ˈklaɪ̯nɐ]', 'after ein: ein kleiner Hund']]),
+G('swap', '-e vs -er ([ə] vs [ɐ])', 'er', null, [['keine', 'no (die)', null, '[ˈkaɪ̯nə]', 'feminine or plural: keine Zeit'], ['keiner', 'nobody', null, '[ˈkaɪ̯nɐ]', 'pronoun: keiner kommt']])
+],
 homophones: [
 ['Rad', 'Rat', '[ʁaːt]', 'final devoicing: d at the end of a word is said as [t]', 'devoice'],
 ['Tag', null, '[taːk]', 'final devoicing: g at the end of a word is said as [k]', 'devoice'],
@@ -7883,7 +7929,7 @@ w: ['Write 2–3 sentences about yourself: your name, where you live, what you d
 'use strict';
 const SP = LF.speech = {};
 let syn = null, Utt = null, all = [], status = 'unsupported', readyP = null;
-const keep = new Set(), subs = [], cfg = { prefs: ['en'], variants: {}, online: false, rate: 1 };
+const keep = new Set(), subs = [], cfg = { prefs: ['en'], variants: {}, online: false, rate: 1, voice: null };
 const emit = () => { const s = SP.state(); subs.slice().forEach(f => f(s)); };
 SP.on = fn => { subs.push(fn); return () => subs.splice(subs.indexOf(fn) >>> 0, 1); };
 const norm = t => { const p = String(t || '').replace(/_/g, '-').split('-'); return p[0].toLowerCase() + (p[1] ? '-' + p[1].toUpperCase() : ''); };
@@ -7911,6 +7957,16 @@ if (online && vs.length) return vs[0];
 return null;
 };
 SP.hasOnline = () => cfg.prefs.some(p => SP.voices(p).some(v => !local(v)));
+SP.localVoices = (prefs, online) => {
+online = online == null ? cfg.online : online;
+const out = [];
+(prefs || cfg.prefs).forEach(p => SP.voices(p).forEach(v => { if ((local(v) || online) && out.indexOf(v) < 0) out.push(v); }));
+return out;
+};
+SP.key = name => String(name || '').replace(/[^\p{L}\p{N} ._:,()\/+-]/gu, '_').slice(0, 80);
+SP.byName = name => (name ? SP.localVoices(cfg.prefs).filter(v => v.name === name || SP.key(v.name) === name)[0] || null : null);
+SP.chosen = () => SP.byName(cfg.voice);
+SP.main = () => SP.chosen() || SP.pick(cfg.prefs);
 SP.ready = function (force) {
 if (!syn || !Utt) return Promise.resolve([]);
 if (!readyP || force) {
@@ -7922,14 +7978,15 @@ poll();
 }
 return readyP;
 };
-SP.state = () => ({ status, speaking: keep.size > 0, voice: status === 'ready' ? SP.pick(cfg.prefs) : null, online: cfg.online });
+SP.state = () => ({ status, speaking: keep.size > 0, voice: status === 'ready' ? SP.main() : null, online: cfg.online });
 SP.describe = v => String(v.name).replace(/^(Microsoft|Google|Apple)\s+/, '').replace(/\s+-\s.*$|\s*\(.*\)$/g, '') + ' · ' + norm(v.lang) + ' · ' + (local(v) ? 'on device' : 'online');
 SP.stop = () => { keep.forEach(u => u.end('interrupted')); try { syn.cancel(); } catch (e) { /* nothing to stop */ } };
 SP.say = (text, o) => new Promise(res => {
 o = o || {};
 if (!syn || !Utt) return res({ voice: null, error: 'unsupported' });
 if (!all.length) load(); // inside the tap: iOS may only now list its voices
-const want = cfg.variants[o.variant] || [], v = SP.pick(want.concat(o.lang ? [o.lang] : [], cfg.prefs));
+const want = cfg.variants[o.variant] || [];
+const v = (want.length && SP.pick(want)) || SP.byName(o.voice) || (o.lang && SP.pick([o.lang])) || SP.main();
 text = String(text || '').replace(/\s+/g, ' ').trim();
 if (text.length > 200) text = text.slice(0, Math.max(150, text.lastIndexOf(' ', 200))); // Chrome cuts off long ones
 if (!v || !text) return res({ voice: null, error: v ? 'empty' : 'none' });
@@ -7969,6 +8026,31 @@ L.grade = function (typed, answer, caps) {
 const t = clean(typed), a = clean(answer), r = U.judge(t, [a]), tw = t.split(' '), aw = a.split(' ');
 return r.status === 'correct' && caps && aw.some((w, k) => (k || aw.length < 2) && /^\p{Lu}/u.test(w) && tw[k] !== w) ? { status: 'caps' } : r;
 };
+const plainOf = c => c.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+L.markMiss = function (typed, answer) {
+const H = D && D.heard;
+if (!H) return null;
+typed = String(typed).normalize('NFC'); answer = String(answer).normalize('NFC');
+const tw = clean(typed).toLowerCase().split(' '), aw = clean(answer).toLowerCase().split(' ');
+if (tw.length !== aw.length) return null;
+const two = {};
+U.foldPairs.forEach(p => { if (p[1].length > 1) two[p[0]] = p[1]; });
+for (let k = 0; k < aw.length; k++) {
+const a = Array.from(aw[k]), t = Array.from(tw[k]);
+if (aw[k] === tw[k] || (D.unheard || []).indexOf(aw[k]) >= 0) continue;
+let i = 0, j = 0, mark = null, other = false;
+while (!other && (i < a.length || j < t.length)) {
+const ca = a[i], ct = t[j];
+if (ca !== undefined && ca === ct) { i++; j++; continue; }
+if (ca && two[ca] && t.slice(j, j + two[ca].length).join('') === two[ca]) { i++; j += two[ca].length; continue; }
+if (ct && two[ct] && a.slice(i, i + two[ct].length).join('') === two[ct]) { i += two[ct].length; j++; continue; }
+if (ca && ct && plainOf(ca) === plainOf(ct) && (H.test(ca) || H.test(ct))) { mark = mark || (H.test(ca) ? ca : ct); i++; j++; continue; }
+other = true;
+}
+if (!other && mark) return { typed: clean(typed).split(' ')[k], want: clean(answer).split(' ')[k], mark };
+}
+return null;
+};
 L.same = (form, entry, cols) => {
 const out = [];
 P.frame.rowGroups.forEach(g => g.rows.forEach(r => cols.forEach(c => { if (D.bare(entry, r.id, c).text === form) out.push({ row: r.id, col: c }); })));
@@ -7980,18 +8062,30 @@ const each = (q, f) => Array.prototype.forEach.call(document.querySelectorAll(q)
 const rows = P.frame.rowGroups.reduce((a, g) => a.concat(g.rows), []);
 const colOf = id => P.frame.columns.filter(c => c.id === id)[0], rowOf = id => rows.filter(r => r.id === id)[0];
 const pref = (k, v) => (v === undefined ? S.pref('listen.' + k) : S.pref('listen.' + k, v));
+L.practice = () => pref('off') !== true;
 const tl = t => el('span', { class: 'tl', lang }, t);
 const btn = (kids, cls, fn, at) => { const b = el('button', Object.assign({ type: 'button', class: cls }, at), kids); if (fn) b.addEventListener('click', fn); return b; };
 const rateOf = () => (pref('rate') === 'slow' ? 0.7 : 1);
-SP.config({ prefs: D.prefs, variants: D.variants, online: !!pref('online'), rate: rateOf() });
+const VAR = D.varieties || null;
+L.variety = () => { const v = S.pref('variety'); return VAR && typeof v === 'string' && VAR[v] ? v : null; };
+const prefsFor = () => (L.variety() ? VAR[L.variety()].prefs : D.prefs);
+SP.config({ prefs: prefsFor(), variants: D.variants, online: !!pref('online'), rate: rateOf(), voice: pref('voice') || null });
+const hash = id => { let h = 2166136261; for (const c of String(id)) { h ^= c.codePointAt(0); h = Math.imul(h, 16777619); } return ('000' + (h >>> 0).toString(36)).slice(-4); };
+L.hidden = () => String(pref('bad') || '').split(',').filter(Boolean);
+L.isHidden = id => L.hidden().indexOf(hash(id)) >= 0;
+L.hide = id => { const h = hash(id), list = L.hidden().filter(x => x !== h).concat(h).slice(-16); pref('bad', list.join(',')); each('.lbadrow', badRow); };
+const visible = ids => { const h = L.hidden(); return h.length ? ids.filter(i => h.indexOf(hash(i)) < 0) : ids; };
 const icon = name => LF.icon(name);
 let tok = 0;
 let gen = 0;
 L.stop = () => { tok++; gen++; SP.stop(); };
+let vturn = Date.now() % 64;
+const rot = () => { const c = SP.chosen(), vs = c ? [c] : SP.localVoices(); return vs.length ? vs[vturn++ % vs.length].name : undefined; };
+L.rot = rot;
 L.play = function (x, rate, b) {
 const my = ++tok, list = x.seq || [x];
 if (b) b.classList.add('on');
-const one = k => { const t = list[k].text ? list[k] : { text: list[k] }; return SP.say(D.fix(t.text), { variant: t.variant, rate }).then(r => (k + 1 < list.length && my === tok ? new Promise(go => setTimeout(go, 450)).then(() => (my === tok ? one(k + 1) : r)) : r)); };
+const one = k => { const t = list[k].text ? list[k] : { text: list[k] }; return SP.say(D.fix(t.text), { variant: t.variant, rate, voice: t.voice }).then(r => (k + 1 < list.length && my === tok ? new Promise(go => setTimeout(go, 450)).then(() => (my === tok ? one(k + 1) : r)) : r)); };
 return one(0).then(r => { if (b) b.classList.remove('on'); return r; });
 };
 SP.button = (get, o) => { const b = btn(icon('speaker'), 'say ' + (o.cls || ''), () => L.play(get(), null, b), { 'aria-label': 'Listen: ' + o.label }); return b; };
@@ -8030,8 +8124,60 @@ each('[data-rate]', x => x.setAttribute('aria-pressed', String(x.getAttribute('d
 return el('div', { class: 'row' }, [el('span', { class: 'lbl' }, 'Speed:'), g]);
 }
 const tapBox = () => check('Tap grid cells to listen', 'tap', on => each('td.lsay', td => tapCell(td, on)));
+function practiceBox() {
+const id = U.uid('ls'), c = el('input', { type: 'checkbox', id, 'data-pref': 'practice' });
+c.checked = L.practice();
+c.addEventListener('change', () => {
+pref('off', c.checked ? null : true);
+each('[data-pref="practice"]', x => { x.checked = c.checked; });
+if (location.hash === ROUTE) LF.go(ROUTE);
+});
+return el('label', { for: id, class: 'choice' }, [c, el('span', null, ['Include listening practice', el('span', { class: 'small muted lhint' }, 'Dictation and telling sounds apart, here and in Today’s session. Off: no step needs sound; the listen buttons stay.')])]);
+}
+const WRONG = 'Computer voices can be wrong: if a word sounds wrong, trust the spelling and the sound tips.';
+function fillVoices(sel) {
+const vs = SP.localVoices(), auto = SP.pick(prefsFor()), c = SP.chosen(), sig = [auto && auto.name, c && c.name].concat(vs.map(v => v.name)).join('|');
+if (sel._sig === sig) return;
+sel._sig = sig;
+U.clear(sel);
+sel.appendChild(el('option', { value: '' }, 'Automatic' + (auto ? ' (' + SP.describe(auto) + ')' : '')));
+vs.forEach(v => sel.appendChild(el('option', { value: SP.key(v.name) }, SP.describe(v))));
+sel.value = c ? SP.key(c.name) : '';
+}
+function voicePick() {
+const id = U.uid('lv'), sel = el('select', { id, class: 'sel', 'data-lvoice': '', 'aria-describedby': id + 'h' });
+fillVoices(sel);
+sel.addEventListener('change', () => {
+pref('voice', sel.value || null); SP.config({ voice: sel.value || null });
+each('[data-lvoice]', x => { if (x !== sel) { x._sig = null; fillVoices(x); } });
+paint();
+});
+return el('div', null, [el('div', { class: 'row' }, [el('label', { for: id, class: 'lbl' }, 'Voice:'), sel]),
+el('p', { class: 'small muted lhint', id: id + 'h' }, 'Automatic: practice that tells sounds apart takes each word from every voice in turn. A chosen voice reads everything. ' + WRONG)]);
+}
+function varietyPick() {
+if (!VAR) return null;
+const id = U.uid('lvar'), sel = el('select', { id, class: 'sel', 'data-pref': 'variety', 'aria-describedby': id + 'h' }, [el('option', { value: '' }, 'No preference')].concat(Object.keys(VAR).map(k => el('option', { value: k }, VAR[k].label))));
+sel.value = L.variety() || '';
+sel.addEventListener('change', () => {
+S.pref('variety', sel.value || null); pref('voice', null);
+SP.config({ prefs: prefsFor(), voice: null });
+each('[data-pref="variety"]', x => { x.value = sel.value; });
+each('[data-lvoice]', x => { x._sig = null; fillVoices(x); });
+paint();
+});
+return el('div', null, [el('div', { class: 'row' }, [el('label', { for: id, class: 'lbl' }, (D.varietyLabel || 'Variety') + ':'), sel]),
+el('p', { class: 'small muted lhint', id: id + 'h' }, 'The voice follows it where this device has one; choosing sets the voice back to Automatic.')]);
+}
+function badRow(p) {
+const n = L.hidden().length;
+U.clear(p);
+p.hidden = !n;
+if (n) U.add(p, [U.plural('item', n) + ' hidden on this device as sounded wrong. ', btn('Show them again', 'btn', () => { pref('bad', null); each('.lbadrow', badRow); })]);
+}
+const badBox = () => { const p = el('p', { class: 'small lbadrow' }); badRow(p); return p; };
 function settings() {
-return el('fieldset', { class: 'lset' }, [el('legend', null, 'Listening'), voiceBox(), el('div', { class: 'needvoice' }, [speed(), tapBox()]),
+return el('fieldset', { class: 'lset' }, [el('legend', null, 'Listening'), voiceBox(), varietyPick(), el('div', { class: 'needvoice' }, [voicePick(), speed(), tapBox(), practiceBox(), badBox()]),
 check('Allow online voices', 'online', v => { SP.config({ online: v }); paint(); }, 'An online voice sends the text you play to its provider’s server. Off: only voices on this device.'),
 check('Show sound symbols (IPA)', 'ipa', v => html.classList.toggle('lf-ipa', v))]);
 }
@@ -8061,14 +8207,36 @@ if (at && at.closest('.learnframe, .learncard, .miniframe')) return;
 if (at && at.parentNode && !(pv && pv.classList.contains('lbar'))) at.parentNode.insertBefore(el('div', { class: 'lbar' }, [voiceBox(true), el('div', { class: 'row needvoice' }, [speed(), tapBox()])]), at);
 });
 });
-function player(x, max) {
+function player(x, max, skip, wrong) {
 let left = max;
 const info = el('span', { class: 'small muted' });
 const go = rate => () => { if (max) { left--; upd(); } L.play(x, rate, pb); };
 const pb = btn([icon('play'), 'Play'], 'btn primary say', go()), sb = btn([icon('slow'), 'Slow'], 'btn say', go(0.7));
 const upd = () => { info.textContent = left ? left + (left > 1 ? ' plays' : ' play') + ' left' : 'No plays left'; pb.disabled = sb.disabled = !left; };
 if (max) upd();
-return el('div', { class: 'row' }, [pb, sb, info, el('p', { class: 'small novoice-only' }, 'This needs a ' + NAME + ' voice on this device.')]);
+const kb = skip ? btn('Can’t listen now', 'btn lskip', () => { L.stop(); pb.disabled = sb.disabled = kb.disabled = true; if (wb) wb.disabled = true; skip(); }) : null;
+const wb = wrong ? btn('This sounded wrong', 'btn lbad', () => { L.stop(); pb.disabled = sb.disabled = wb.disabled = true; if (kb) kb.disabled = true; wrong(); }) : null;
+return el('div', { class: 'row' }, [pb, sb, info, kb, wb, el('p', { class: 'small novoice-only' }, 'This needs a ' + NAME + ' voice on this device.')]);
+}
+function skipper(api, parts, read, title, lead) {
+return () => {
+Array.prototype.forEach.call(api.card.querySelectorAll('input, button.pick, button.lbad, button.lskip'), i => { i.disabled = true; });
+api.done(false, title || 'Skipped: not counted.', [el('p', null, lead || 'Here is what the voice would have said, to read instead.')].concat(parts, read ? [readType(read)] : []), { record: false, scored: false });
+};
+}
+const quiet = api => Array.prototype.forEach.call(api.card.querySelectorAll('button.lskip, button.lbad'), b => { b.disabled = true; });
+const HIDDEN = 'Hidden on this device: this item will not be played here again, and nothing is sent anywhere. Progress & settings › Listening can show it again.';
+const wronger = (api, id, parts, read) => () => { L.hide(id); skipper(api, parts, read, 'Hidden: not counted.', HIDDEN + ' What the voice should have said:')(); };
+function wrongAfter(id) {
+const p = el('p', { class: 'small' }), b = btn('This sounded wrong', 'btn lbad', () => { L.hide(id); U.clear(p); p.textContent = HIDDEN; }, { 'aria-label': 'This sounded wrong: hide this item’s audio on this device' });
+p.appendChild(b);
+return p;
+}
+function readType(answer) {
+const id = U.uid('lrt'), i = el('input', { type: 'text', id, class: 'tin lread', lang, autocomplete: 'off', spellcheck: 'false', size: Math.min(34, answer.length + 4) }), out = el('div', { 'aria-live': 'polite' });
+const go = () => { const r = L.grade(i.value, answer, D.caps); U.clear(out); if (r.status === 'empty') return; out.appendChild(r.status === 'correct' ? el('p', null, [U.icon('ok'), ' Typed right.']) : diffEl(answer, clean(i.value))); };
+i.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); go(); } });
+return el('div', { class: 'lreadtype' }, [el('label', { for: id, class: 'lbl' }, 'Type it from the text (not counted): '), i, ' ', btn('Check my typing', 'btn', go), out]);
 }
 function diffEl(want, got) {
 const d = L.diff(want, got), k = d.want.concat(d.got).filter(x => !x.ok).length;
@@ -8079,42 +8247,89 @@ const stressEl = w => { const sg = D.stress(w); return el('span', { class: 'stre
 const tipEl = id => { const t = D.tips[id]; return t && el('p', { class: 'small' }, [el('strong', null, 'Sound tip: ' + t.label + '. '), el('span', { class: 'ipa' }, t.ipa + ' '), U.rich(t.tip, lang)]); };
 function choices(legend, opts) {
 const name = U.uid('lc'), ins = [], fs = el('fieldset', { class: 'choices' }, el('legend', null, legend));
-opts.forEach((o, k) => { const id = U.uid('lo'), i = el('input', { type: 'radio', name, id }); ins.push(i); fs.appendChild(el('label', { for: id, class: 'choice' }, [i, o.lang ? tl(o.text) : el('span', null, o.text)])); });
+opts.forEach((o, k) => { const id = U.uid('lo'), i = el('input', { type: 'radio', name, id }); ins.push(i); fs.appendChild(el('label', { for: id, class: 'choice' }, [i, o.gloss ? el('span', null, [tl(o.text), ' (' + o.gloss + ')']) : o.lang ? tl(o.text) : el('span', null, o.text)])); });
 return { fs, val: () => ins.map(i => i.checked).indexOf(true),
 mark: ok => ins.forEach((i, k) => { i.disabled = true; const c = k === ok ? 'right' : i.checked && 'wrong'; if (c) { i.parentNode.classList.add(c); i.parentNode.appendChild(el('span', { class: 'tag ' + (k === ok ? 'ok' : 'bad') }, k === ok ? [U.icon('ok'), ' correct'] : [U.icon('bad'), ' your choice'])); } }) };
 }
 const heard = (x, more) => el('p', null, ['You heard ', tl(x), ' ', sayBtn(x)].concat(more || []));
+function again(x, what) {
+const b = btn([icon('play'), 'Hear again in this voice'], 'btn say lagain', () => L.play(x, null, b), { 'aria-label': 'Hear again in the same voice: ' + what });
+const v = SP.byName((x.seq ? x.seq[0] : x).voice);
+return el('p', null, [b, ' ', el('span', { class: 'small muted' }, (v ? 'Voice: ' + SP.describe(v) + '. ' : '') + what + '.')]);
+}
+function markHint(mm) {
+const what = (D.markHint && D.markHint(mm.mark)) || 'the sound of each letter';
+return el('p', null, 'The letters are right, but a sound was missed: listen again for ' + what + '. This is a listening point, not a spelling point.');
+}
+function markNote(mm) {
+const lw = mm.want.toLowerCase(), acc = /\u0301/.test(mm.mark.normalize('NFD')), inWant = lw.indexOf(mm.mark) >= 0;
+let ipa = null, cmp = null;
+D.pairs.forEach(p => { [[p.a, p.ipaA], [p.b, p.ipaB]].forEach(x => { if (x[0].toLowerCase() === lw && !ipa) { ipa = x[1]; cmp = [p.a, p.b, p.contrast]; } }); });
+(D.gram || []).forEach(g => g.forms.forEach(f => { if (f.w.toLowerCase() === lw && !ipa) { ipa = f.ipa; cmp = g.forms.map(x => x.w).concat(g.contrast); } }));
+const what = acc ? ['the stress: ', stressEl(mm.want)] : inWant ? ['the sound of ', tl(mm.mark)] : [tl(mm.want), ' has ', tl(plainOf(mm.mark)), ', not ', tl(mm.mark)];
+return [el('p', null, ['You wrote ', tl(mm.typed), ': listen for '].concat(what, ['. ', tl(mm.want), ' ', ipa ? el('span', { class: 'ipa' }, ipa) : ''])),
+cmp && el('p', null, ['Compare: '].concat(cmp.slice(0, -1).reduce((a, w, k) => a.concat(k ? ' / ' : '', tl(w), ' ', sayBtn(w)), []), [' (' + cmp[cmp.length - 1] + ')'])),
+el('p', { class: 'small' }, 'This is a listening point, not a spelling point: the mark is what you hear.')];
+}
 LF.kinds.dictate = { format: 'produce', render(ctx, item, api) {
-api.card.appendChild(player(item.say, 3));
-const f = api.field({ label: item.label || 'What you heard', size: item.size || 24, onEnter: () => go() });
 let done = false;
+const gap = item.gap, whole = item.full || item.answer;
+const shown = () => [el('p', null, ['The text: ', tl(whole)]), item.why];
+api.card.appendChild(player(item.say, 3, () => { done = true; skipper(api, shown(), whole)(); }, () => { done = true; wronger(api, item.id, shown(), whole)(); }));
+const f = api.field({ label: item.label || 'What you heard', before: gap && gap.before ? gap.before : undefined, after: gap && gap.after ? gap.after : undefined, size: item.size || 24, onEnter: () => go() });
 api.card.appendChild(f.wrap);
 function go() {
 const v = clean(f.input.value), r = L.grade(v, item.answer, D.caps);
 if (done) return;
 if (r.status === 'empty') return api.info('Type what you heard first.', []);
-const near = r.status !== 'correct' && r.status !== 'wrong' && !(r.status !== 'caps' && LF.runner.realForm(api.pack, item, { accept: [item.answer] }, v));
+const mm = r.status !== 'correct' ? L.markMiss(v, item.answer) : null;
+const near = !mm && r.status !== 'correct' && r.status !== 'wrong' && !(r.status !== 'caps' && LF.runner.realForm(api.pack, item, { accept: [item.answer] }, v));
 done = f.input.readOnly = true;
+quiet(api);
 const tips = D.tipsFor(item.answer).slice(0, 2).map(tipEl);
-if (r.status === 'correct') { api.done(true, 'Correct.', [heard(item.answer), item.why].concat(tips)); return; }
-const retyped = () => { const s = L.grade(clean(f.input.value), item.answer, D.caps).status; return s === 'correct' || s === 'empty' ? s : s === 'wrong' ? 'wrong' : 'near'; };
-if (near) { api.near({ title: r.status === 'caps' ? 'Almost: ' + NAME + ' nouns start with a capital letter.' : 'Almost: check the special letters.', parts: [diffEl(item.answer, v)], answer: [heard(item.answer), item.why], inputs: [f.input], judge: retyped }); return; }
-api.missed({ parts: tips, answer: [diffEl(item.answer, v), heard(item.answer), item.why], inputs: [f.input], judge: retyped });
+if (r.status === 'correct') { api.done(true, 'Correct.', [heard(whole), item.why].concat(tips, wrongAfter(item.id))); return; }
+const retyped = () => { const t = clean(f.input.value), s = L.grade(t, item.answer, D.caps).status; return s === 'correct' || s === 'empty' ? s : s === 'wrong' || L.markMiss(t, item.answer) ? 'wrong' : 'near'; };
+if (near) { api.near({ title: r.status === 'caps' ? 'Almost: ' + NAME + ' nouns start with a capital letter.' : 'Almost: check the special letters.', parts: [diffEl(item.answer, v)], answer: [heard(whole), item.why], inputs: [f.input], judge: retyped }); return; }
+api.missed({ title: mm ? 'Not quite: a sound was missed.' : undefined, parts: (mm ? [markHint(mm)] : []).concat(tips).filter(Boolean),
+answer: (mm ? markNote(mm) : []).concat(diffEl(item.answer, v), heard(whole), item.why, wrongAfter(item.id)).filter(Boolean), inputs: [f.input], judge: retyped });
 }
 api.checkButton(go);
 }, again: true };
 LF.kinds.pair = { format: 'choice', render(ctx, item, api) {
 const p = item.p, g = choices(item.sd ? 'The two words sound' : 'You heard', item.sd ? [{ text: 'the same' }, { text: 'different' }] : [{ text: p.a, lang }, { text: p.b, lang }]);
-api.card.appendChild(player(item.say));
+const wr = (x, ipa, gl) => el('p', null, [tl(x), ' ', el('span', { class: 'ipa' }, ipa + ' '), gl ? '(' + gl + ')' : '']);
+const shown = () => [el('p', null, ['The voice would have said: ', tl(item.heard)]), wr(p.a, p.ipaA || p.ipa, p.ga), p.b && wr(p.b, p.ipaB || p.ipa, p.gb),
+p.contrast ? 'The difference: ' + p.contrast + '.' : 'The same sound: ' + p.rule + '.', tipEl(p.tip)];
+api.card.appendChild(player(item.say, 0, skipper(api, shown()), wronger(api, item.id, shown())));
 api.card.appendChild(g.fs);
 const b = api.checkButton(() => {
 const k = g.val(), w = (x, ipa, gl) => el('p', null, [tl(x), ' ', sayBtn(x), ' ', el('span', { class: 'ipa' }, ipa + ' '), gl ? '(' + gl + ')' : '']);
 if (k < 0) return api.info('Choose an answer first.', []);
-b.disabled = true;
+b.disabled = true; quiet(api);
 g.mark(item.answer);
+const other = item.heard === p.a ? p.b : p.a;
 api.done(k === item.answer, k === item.answer ? 'Correct.' : 'Not quite.', [el('p', null, 'You heard ' + item.heard + '.'),
+item.sd ? again(item.say, item.heard) : again({ seq: [{ text: item.heard, voice: item.say.voice }, { text: other, voice: item.say.voice }] }, item.heard + ', then ' + other),
 w(p.a, p.ipaA || p.ipa, p.ga), p.b && w(p.b, p.ipaB || p.ipa, p.gb),
-p.contrast ? 'The difference: ' + p.contrast + '.' : 'The same sound: ' + p.rule + '.', p.note, tipEl(p.tip)]);
+p.contrast ? 'The difference: ' + p.contrast + '.' : 'The same sound: ' + p.rule + '.', p.note, tipEl(p.tip), wrongAfter(item.id)]);
+});
+} };
+const gramText = f => f.say || f.w;
+LF.kinds.gram = { format: 'choice', render(ctx, item, api) {
+const set = item.set, g = choices(set.forms[0].say ? 'The form in the sentence' : 'You heard', set.forms.map(f => ({ text: f.w, gloss: f.gloss })));
+const forms = () => set.forms.map(x => el('p', null, [tl(x.say || x.w), ' ', el('span', { class: 'ipa' }, x.ipa + ' '), x.gram + ' (' + x.gloss + ')']));
+const shown = () => [el('p', null, ['The voice would have said: ', tl(gramText(set.forms[item.answer]))])].concat(forms(), ['The difference: ' + set.contrast + '.', tipEl(set.tip)]);
+api.card.appendChild(player(item.say, 0, skipper(api, shown()), wronger(api, item.id, shown())));
+api.card.appendChild(g.fs);
+const b = api.checkButton(() => {
+const k = g.val(), f = set.forms[item.answer];
+if (k < 0) return api.info('Choose an answer first.', []);
+b.disabled = true; quiet(api);
+g.mark(item.answer);
+const order = [f].concat(set.forms.filter(x => x !== f));
+api.done(k === item.answer, k === item.answer ? 'Correct.' : 'Not quite.', [heard(gramText(f)), again({ seq: order.map(x => ({ text: gramText(x), voice: item.say.voice })) }, order.map(x => x.w).join(', then '))]
+.concat(set.forms.map(x => el('p', null, [tl(x.w), ' ', x.say ? sayBtn(x.say) : sayBtn(x.w), ' ', el('span', { class: 'ipa' }, x.ipa + ' '), x.gram + ' (' + x.gloss + ')'])))
+.concat(['The difference: ' + set.contrast + '.', set.note, tipEl(set.tip), wrongAfter(item.id)]));
 });
 } };
 LF.kinds.hear = { format: 'choice', render(ctx, item, api) {
@@ -8126,48 +8341,81 @@ b.ok = item.ok.some(o => o.row === r.id && o.col === c.id);
 btns.push(b);
 return el('td', null, b);
 }))));
-api.card.appendChild(player(item.say));
+const shown = () => [el('p', null, ['The voice would have said: ', tl(item.full.text)]), el('p', null, item.ok.map(o => rowOf(o.row).label + ' (' + colOf(o.col).label + ')').join(', ') + '.'),
+D.showStress && el('p', null, ['Stress: ', stressEl(item.form)])];
+api.card.appendChild(player(item.say, 0, skipper(api, shown()), wronger(api, item.id, shown())));
 api.card.appendChild(el('div', { class: 'gridwrap' }, el('table', { class: 'grid hear' }, [el('caption', null, [tl(item.entry), ': choose the form you hear']),
 el('thead', null, el('tr', null, [el('th', { scope: 'col' }, 'Person')].concat(cols.map(c => el('th', { scope: 'col', lang }, c.label))))), el('tbody', null, body)])));
 const cb = api.checkButton(() => {
 if (!pick) return api.info('Choose a cell first.', []);
-cb.disabled = true;
+cb.disabled = true; quiet(api);
 btns.forEach(b => { b.disabled = true; if (b.ok || b === pick) b.appendChild(el('span', { class: 'tag ' + (b.ok ? 'ok' : 'bad') }, b.ok ? ' ✓' : ' ✗')); });
 api.done(pick.ok, pick.ok ? 'Correct.' : 'Not quite.', [heard(item.form, [': ' + item.ok.map(o => rowOf(o.row).label + ' (' + colOf(o.col).label + ')').join(', ') + '.', item.ok.length > 1 ? ' Same form, same sound: any of these counts.' : '']),
-D.showStress && el('p', null, ['Stress: ', stressEl(item.form)]), el('p', null, ['With the person: ', tl(item.full.text), ' ', sayBtn(item.full, item.full.text)])]);
+D.showStress && el('p', null, ['Stress: ', stressEl(item.form)]), el('p', null, ['With the person: ', tl(item.full.text), ' ', sayBtn(item.full, item.full.text)]), wrongAfter(item.id)]);
 });
 } };
-const RATES = ['Again', 'Close', 'Good'];
-L.ratings = () => RATES.map((_, k) => +String(pref('shadow') || '').split('.')[k] || 0);
+let along = false;
+function listenFor(text, k) {
+const ids = D.tipsFor(text), stress = D.showStress && (k % 2 === 0 || !ids.length);
+const w = text.split(' ').slice(-1)[0], se = D.showStress ? stressEl(w) : null;
+if (stress && /·/.test(se.textContent)) return el('p', { class: 'lfor' }, [el('strong', null, 'Listen for: '), 'the stressed syllable of ', tl(w), ': ', se, '.']);
+if (!ids.length) return null;
+const t = D.tips[ids[Math.floor(k / (D.showStress ? 2 : 1)) % ids.length]];
+if (!t) return null;
+return el('p', { class: 'lfor' }, [el('strong', null, 'Listen for: ' + t.label + '. '), el('span', { class: 'ipa' }, t.ipa + ' '), U.rich(t.tip, lang)]);
+}
+if (pref('shadow') !== undefined) pref('shadow', null); // the old self-rating counts: no longer kept
 LF.kinds.shadow = { format: 'produce', render(ctx, item, api) {
-const st = el('p', { class: 'small', 'aria-live': 'polite' }, 'Press Listen, then say it aloud in the pause.');
-const rate = el('div', { class: 'row', hidden: true }, RATES.map((r, k) => btn(r, 'btn', () => {
-const c = L.ratings();
-c[k]++; pref('shadow', c.join('.'));
-each('.lrate button', x => { x.disabled = true; });
-api.done(true, 'Rated: ' + r + '.', ['Your ratings so far: ' + RATES.map((x, j) => x + ' ' + c[j]).join(' · ') + '. Kept on this device; never counted toward mastery.'], { record: false, scored: false });
-})));
-rate.className = 'row lrate';
+const text = D.fix(item.say.text || item.say), START = () => (along ? 'Press Listen, then Speak along: say it together with the voice.' : 'Press Listen, then say it aloud yourself.');
+const st = el('p', { class: 'small', 'aria-live': 'polite' }, START());
+const self = el('div', { class: 'row lrate', hidden: true }, [el('span', { class: 'lbl' }, 'How did it go? (for you only)')].concat(['Once more', 'Close', 'Good'].map((r, k) => btn(r, 'btn', () => {
+if (!k) return reset(true, true);
+self.querySelectorAll('button').forEach(x => { x.disabled = true; });
+api.done(true, 'Rated: ' + r + '.', ['For you only: nothing is stored or counted.'], { record: false, scored: false });
+}))));
+const play = then => { const g = gen; return L.play(item.say, null, lb).then(r => { if (g === gen && lb.isConnected) then(r); }); };
 const lb = btn([icon('play'), 'Listen'], 'btn primary say', () => {
-lb.disabled = true;
-const g = gen, live = f => r => { if (g !== gen || !lb.isConnected) throw new Error('stopped'); return f(r); };
-L.play(item.say, null, lb).then(live(r => { st.textContent = 'Your turn: say it now.'; return new Promise(go => setTimeout(go, Math.max(1500, 1.5 * (r.ms || 0)))); }))
-.then(live(() => { st.textContent = 'Listen again and compare.'; return L.play(item.say, null, lb); }))
-.then(live(() => { st.textContent = 'How close were you?'; lb.disabled = rate.hidden = false; rate.firstChild.focus(); }))
-.catch(() => { lb.disabled = false; st.textContent = 'Press Listen, then say it aloud in the pause.'; });
+lb.disabled = nb.disabled = true; self.hidden = true;
+play(() => { st.textContent = along ? 'Now press Speak along and say it with the voice.' : 'Your turn: say it aloud, taking the time you need. Then press Play it again to compare.'; lb.disabled = nb.disabled = false; row.appendChild(nb); nb.focus(); })
+.then(() => { lb.disabled = false; });
 });
-U.add(api.card, [el('p', { class: 'prompt', lang }, item.say.text || item.say), el('div', { class: 'row' }, lb), st, rate]);
+const nb = btn([icon('play'), 'Play it again'], 'btn say lsaid', () => {
+lb.disabled = nb.disabled = true;
+if (along) st.textContent = 'Say it with the voice now.';
+play(() => { st.textContent = along ? 'How close were you to the voice?' : 'How close were you?'; lb.disabled = nb.disabled = false; self.hidden = false; self.querySelector('button').focus(); });
+});
+const row = el('div', { class: 'row' }, lb);
+function reset(focus, stop) {
+if (stop) L.stop();
+nb.remove(); self.hidden = true; lb.disabled = nb.disabled = false;
+U.clear(nb); U.add(nb, [icon('play'), along ? 'Speak along' : 'Play it again']);
+st.textContent = START();
+if (focus) lb.focus();
+}
+const modes = el('div', { class: 'seg-switch', role: 'group', 'aria-label': 'How to practise' }, ['Repeat after', 'Speak along'].map((m, k) => btn(m, 'btn tog', () => {
+along = !!k; modes.querySelectorAll('button').forEach((x, j) => x.setAttribute('aria-pressed', String(j === k))); reset(false, true);
+}, { 'aria-pressed': String(!!k === along) })));
+U.add(api.card, [el('p', { class: 'prompt', lang }, text), listenFor(text, item.n || 0), el('div', { class: 'row' }, [el('span', { class: 'lbl' }, 'Mode:'), modes]), row, st, self]);
+reset(false);
 } };
 const words = () => D.words.split('|').map(w => w.split(':'));
 const has = v => P.lexicon.entries.some(e => e.id === v), vs = s => s.split(' ').filter(has);
 const pickBy = kinds => { let k = 0; return ids => { const want = kinds[k++ % kinds.length]; return [ids.filter(i => i.split(':')[1] === want)[0] || ids[0]]; }; };
+const gapSets = () => (D.gram || []).filter(g => g.forms[0].say);
 const SD = LF.sceneData, lines = {};
 if (SD) SD.list.forEach(sc => sc.l.forEach((ln, k) => { const t = ln[1], n = t.split(' ').length; if (!ln[3] && n >= 3 && n <= 8 && !/\d/.test(t) && clean(D.fix(t)) === clean(t)) lines[sc.id + '.' + k] = { sc, ln }; }));
 const L1 = {
-pool: () => [].concat.apply(words().map(w => 'L.1:w:' + w[0]), vs(D.dict.verbs).map(v => [].concat.apply([], D.dict.cols.map(c => D.dict.rows.map(r => 'L.1:d:' + v + ':' + r + ':' + c))))).concat(Object.keys(lines).map(k => 'L.1:s:' + k)),
-pick: pickBy('dsdw'),
+pool: () => visible([].concat.apply(words().map(w => 'L.1:w:' + w[0]), vs(D.dict.verbs).map(v => [].concat.apply([], D.dict.cols.map(c => D.dict.rows.map(r => 'L.1:d:' + v + ':' + r + ':' + c))))).concat(Object.keys(lines).map(k => 'L.1:s:' + k))
+.concat(gapSets().reduce((a, g) => a.concat(g.forms.map(f => 'L.1:g:' + g.id + ':' + f.w)), []))),
+pick: pickBy('dsgdw'),
 make(ids) {
 const id = ids[0], p = id.split(':');
+if (p[1] === 'g') {
+const set = gapSets().filter(g => g.id === p[2])[0], f = set.forms.filter(x => x.w === p[3])[0], toks = f.say.split(' ');
+const k = toks.findIndex(t => t.replace(/[.,;:!?¿¡]/g, '').toLowerCase() === f.w.toLowerCase()), word = toks[k].replace(/[.,;:!?¿¡]/g, ''), rest = toks[k].slice(word.length + toks[k].indexOf(word));
+return { id, kind: 'dictate', prompt: 'Press Play: you hear a sentence. Write the missing word.', say: f.say, full: f.say, answer: word, label: 'The missing word', size: 14,
+gap: { before: toks.slice(0, k).join(' ') + toks[k].slice(0, toks[k].indexOf(word)), after: (rest + ' ' + toks.slice(k + 1).join(' ')).trim() }, why: '[[' + f.w + ']]: ' + f.gram + ' (' + f.gloss + '). ' + set.contrast.charAt(0).toUpperCase() + set.contrast.slice(1) + '.' };
+}
 if (p[1] === 's') {
 const x = lines[p[2]];
 return { id, kind: 'dictate', prompt: 'Press Play and write the line you hear, from the scene "' + x.sc.t + '".', say: x.ln[1], answer: x.ln[1], label: 'The line', size: 34, why: 'In English: ' + x.ln[2] };
@@ -8186,22 +8434,30 @@ const ids = [];
 vs(D.hear.verbs).forEach(v => rows.forEach(r => D.hear.cols.forEach(c => ids.push('L.2:h:' + v + ':' + r.id + ':' + c))));
 D.pairs.forEach(x => ids.push('L.2:p:' + x.a + '/' + x.b, 'L.2:s:' + x.a + '/' + x.b));
 D.homophones.forEach(x => { if (x.b) ids.push('L.2:s:' + x.a + '/' + x.b); });
-return ids;
+(D.gram || []).forEach(g => ids.push('L.2:g:' + g.id));
+return visible(ids);
 },
-pick: pickBy('hps'),
+pick: pickBy('hpgs'),
 make(ids) {
 const id = ids[0], p = id.split(':'), coin = Math.random() < 0.5;
+if (p[1] === 'g') {
+const set = D.gram.filter(g => g.id === p[2])[0], k = Math.floor(Math.random() * set.forms.length);
+return { id, kind: 'gram', prompt: set.forms[0].say ? 'Press Play: which form do you hear in the sentence?' : 'Press Play: which word do you hear?', set, say: { text: gramText(set.forms[k]), voice: rot() }, answer: k };
+}
 if (p[1] === 'h') {
 const say = D.bare(p[2], +p[3], p[4]);
 return { id, kind: 'hear', prompt: 'Press Play: which form of [[' + p[2] + ']] do you hear?', entry: p[2], cols: D.hear.cols, say, form: say.text, full: D.utter(p[2], +p[3], p[4]), ok: L.same(say.text, p[2], D.hear.cols) };
 }
 const x = D.pairs.concat(D.homophones).filter(q => q.a + '/' + q.b === p[2])[0];
-if (p[1] === 'p') return { id, kind: 'pair', prompt: 'Press Play: which word do you hear?', p: x, say: coin ? x.a : x.b, heard: coin ? x.a : x.b, answer: coin ? 0 : 1 };
+if (p[1] === 'p') return { id, kind: 'pair', prompt: 'Press Play: which word do you hear?', p: x, say: { text: coin ? x.a : x.b, voice: rot() }, heard: coin ? x.a : x.b, answer: coin ? 0 : 1 };
 const seq = !x.contrast || !coin ? [x.a, x.b] : Math.random() < 0.5 ? [x.a, x.a] : [x.b, x.b];
-return { id, kind: 'pair', sd: true, prompt: 'Press Play: you hear two words. Do they sound the same?', p: x, say: { seq }, heard: seq.join(', '), answer: !x.contrast || seq[0] === seq[1] ? 0 : 1 };
+const v1 = rot(), v2 = SP.localVoices().length > 1 ? rot() : v1;
+return { id, kind: 'pair', sd: true, prompt: 'Press Play: you hear two words. Do they sound the same?', p: x, say: { seq: [{ text: seq[0], voice: v1 }, { text: seq[1], voice: v2 }] }, heard: seq.join(', '), answer: !x.contrast || seq[0] === seq[1] ? 0 : 1 };
 }
 };
-L.module = { id: 'L', title: 'Listening', levels: { 1: L1, 2: L2 }, blurbs: { 1: 'Write what you hear.', 2: 'Tell sounds apart; find the form you hear.' } };
+const levels = { 2: L2 };
+Object.defineProperty(levels, 1, { enumerable: true, get: () => (L.practice() ? L1 : undefined) });
+L.module = { id: 'L', title: 'Listening', levels, blurbs: { 1: 'Write what you hear.', 2: 'Tell sounds apart; find the form you hear.' } };
 function inline(host, item, next) {
 const card = el('section', { class: 'card item' }, el('p', { class: 'prompt' }, U.rich(item.prompt, lang)));
 const tid = U.uid('fbt'), actions = el('div', { class: 'actions' }), fb = el('div', { class: 'feedback', tabindex: '-1', 'aria-labelledby': tid });
@@ -8227,20 +8483,22 @@ if (location.hash === ROUTE && app && app.getAttribute('data-route') === ROUTE) 
 function view(host) {
 const h3 = t => host.appendChild(el('h3', null, t));
 U.clear(host);
-U.add(host, [el('h2', { tabindex: '-1' }, 'Sounds & listening'), el('p', { class: 'intro' }, 'A computer voice on this device reads ' + NAME + ' aloud; nothing is recorded or downloaded. Listening practice counts toward mastery; shadowing (saying it after the voice) is rated by you and never counted.'), settings()]);
+U.add(host, [el('h2', { tabindex: '-1' }, 'Sounds & listening'), el('p', { class: 'intro' }, 'A computer voice on this device reads ' + NAME + ' aloud; nothing is recorded or downloaded. Listening practice counts toward mastery; Listen and repeat (saying it after the voice, or along with it) is for you alone: nothing is stored or counted. ' + WRONG + ' “This sounded wrong” hides an item’s audio on this device.'), settings()]);
 h3('Practise listening');
-host.appendChild(el('div', { class: 'lcells needvoice' }, [1, 2].map(n => {
+if (!L.practice()) host.appendChild(el('p', { class: 'small loff needvoice' }, 'Listening practice is off: no session step needs sound. Turn on "Include listening practice" above to practise here and in Today’s session.'));
+else host.appendChild(el('div', { class: 'lcells needvoice' }, [1, 2].map(n => {
 const s = S.cellStats('L.' + n), w = U.cap(s.level);
 return btn([el('span', { class: 'lvl' }, n + ' ' + LF.LEVELS[n - 1]), el('span', { class: 'state' }, w), el('span', { class: 'meta' }, s.n ? s.pct + '% · ' + U.plural('result', s.n) : L.module.blurbs[n])],
 'cellbtn ' + s.level, () => L.start(host, n), { 'data-cell': 'L.' + n, 'aria-label': 'Listening, level ' + n + ' ' + LF.LEVELS[n - 1] + ': ' + w + (s.n ? ', ' + s.pct + ' percent over ' + U.plural('result', s.n) : '') });
 })));
 host.appendChild(el('p', { class: 'small novoice-only' }, 'Listening practice appears here once a ' + NAME + ' voice is available.'));
-h3('Say it yourself (shadowing)').className = 'needvoice';
+if (L.practice() && SP.localVoices().length === 1) host.appendChild(el('p', { class: 'small needvoice lone' }, 'One ' + NAME + ' voice on this device, so every word comes in that voice. Telling sounds apart works better with more voices: add another ' + NAME + ' voice in your device’s speech settings.'));
+h3('Listen and repeat').className = 'needvoice';
 const sh = host.appendChild(el('div', { class: 'needvoice' })), list = U.shuffle(D.shadow());
 let k = 0;
 const one = () => {
 U.clear(sh);
-inline(sh, { kind: 'shadow', prompt: 'Listen, say it in the pause, listen again, then rate yourself.', say: list[k++ % list.length] },
+inline(sh, { kind: 'shadow', prompt: 'Listen, then say it yourself: after the voice, or along with it.', say: list[k % list.length], n: k++ },
 () => btn('Next sentence', 'btn primary', () => { one(); sh.querySelector('.say').focus(); }));
 };
 one();
@@ -8254,7 +8512,7 @@ h3('Sound tips');
 host.appendChild(el('div', { class: 'ltips' }, Object.keys(D.tips).map(id => { const t = D.tips[id]; return el('details', { class: 'ltip' }, [el('summary', null, [tl(t.label), el('span', { class: 'ipa small' }, t.ipa)]), el('p', null, U.rich(t.tip, lang)), el('p', { class: 'lex' }, t.ex.map(w => el('span', null, [tl(w), sayBtn(w)])))]); })));
 }
 LF.views.sounds = { title: 'Sounds', icon: 'speaker', blurb: 'Listen, tell sounds apart, and say it yourself.', render: view };
-const paint = () => { const s = SP.state().status; html.classList.toggle('lf-novoice', s === 'none' || s === 'unsupported'); each('.lvoice', voiceLine); };
+const paint = () => { const s = SP.state().status; html.classList.toggle('lf-novoice', s === 'none' || s === 'unsupported'); each('.lvoice', voiceLine); each('[data-lvoice]', fillVoices); };
 html.classList.toggle('lf-ipa', !!pref('ipa'));
 const app = document.getElementById('app');
 if (app && window.MutationObserver) new MutationObserver(L.stop).observe(app, { attributes: true, attributeFilter: ['data-route', 'data-item'] });
@@ -8534,6 +8792,7 @@ root.appendChild(sc);
 const gid = U.uid('gp');
 root.appendChild(U.el('section', { class: 'card points', 'aria-labelledby': gid }, [U.el('h3', { id: gid }, 'Grammar in this scene'),
 U.el('ul', null, s.p.map(p => { const ls = p.slice(1).map(link).filter(Boolean); return U.el('li', null, [U.rich(p[0], lang), ls.length ? U.el('span', { class: 'plinks' }, ls) : null]); }))]));
+if (s.notes && s.notes.length) root.appendChild(U.el('section', { class: 'card points' }, [U.el('h3', null, 'From the lessons'), U.el('ul', null, s.notes.map(x => U.el('li', null, U.rich(x, lang))))]));
 const n = D.list[D.list.indexOf(s) + 1];
 root.appendChild(U.el('div', { class: 'actions wrap' }, today ? btn('Answer 4 questions', 'primary', () => practise(root, s, true))
 : [btn('Practise this scene (' + flows[s.id].length + ' steps)', 'primary', () => practise(root, s, false)), n ? btn('Next scene: ' + n.t, '', () => show(root, n)) : null]));
