@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <!-- tool4that:head -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-rpgBddMbf64ISt8A06OekZTO/+DPUue/XbHBDwosj14='; style-src 'unsafe-inline'; img-src data:; font-src data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-zynuYHmAiKUomx+osAmUmXjsziwERX4VWr0m3OTiw6s='; style-src 'unsafe-inline'; img-src data:; font-src data:; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <link rel="canonical" href="https://freeapp4that.store/language-frames/hawaiian/">
 <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%20100%20100%27%3E%3Ctext%20y%3D%27.9em%27%20font-size%3D%2790%27%3E%F0%9F%A7%A9%3C%2Ftext%3E%3C%2Fsvg%3E">
@@ -1056,7 +1056,9 @@ const LEARN = /^[A-Za-z0-9]{1,8}\.[1-6]#\d{1,2}$/;
 const CELL = /^[A-Za-z0-9]{1,8}\.[1-6]$/;
 const PREF = /^[A-Za-z][\w.-]{0,30}$/;
 const prefOk = v => typeof v === 'boolean' || (typeof v === 'number' && isFinite(v)) || (typeof v === 'string' && /^[\p{L}\p{N} ._:,()\/+-]{0,80}$/u.test(v));
-const BOX = S.BOX = [0, 1, 3, 7, 16, 35];
+const BOX = S.BOX = [0, 1, 3, 7, 16, 35, 75, 150];
+S.LONG_N = 20; S.LONG_PCT = 0.9; S.LONG_KEEP = 40;
+S.SOFT_LAPSE = false;
 S.NEW_PER_DAY = 12;
 S.DUE_SHOWN = 40;
 S.dueLabel = n => (n > S.DUE_SHOWN ? S.DUE_SHOWN + '+' : String(n));
@@ -1102,7 +1104,7 @@ const r = it.r.filter(x => x === 0 || x === 1).slice(-3);
 if (!r.length) return;
 const t = typeof it.t === 'string' ? it.t.slice(0, 10) : '';
 const o = out.items[k] = { r: r, t: t };
-if (!old && it.b != null && day(it.d)) { o.b = int(it.b, 0, 5); o.d = it.d; }
+if (!old && it.b != null && day(it.d)) { o.b = int(it.b, 0, 7); o.d = it.d; }
 else {
 let run = 0;
 for (let j = r.length - 1; j >= 0 && r[j] === 1; j--) run++;
@@ -1130,6 +1132,7 @@ if (Array.isArray(c.lr)) { const lr = c.lr.slice(-LR).filter(x => x === 0 || x =
 else if (day(c.dd)) { const dn = Math.min(LR, int(c.dn, 0, 1e6)), dk = Math.min(dn, int(c.dk, 0, 1e6)); if (dn) o.lr = Array(dn - dk).fill(0).concat(Array(dk).fill(1)); }
 if (day(c.dc)) o.dc = c.dc;
 if (day(c.dp) && o.dc) o.dp = c.dp;
+if (c.lg != null) { const lg = int(c.lg, 0, 9999); if (lg) o.lg = lg; }
 });
 if (old) migrate(out, today);
 if (m2) Object.keys(out.cells).forEach(cid => {
@@ -1143,6 +1146,7 @@ const dy = cleanDay(p.dy);
 if (dy) out.dy = dy;
 const cu = cleanCatch(p.cu);
 if (cu) out.cu = cu;
+if (Array.isArray(p.b5)) { const b5 = p.b5.filter(x => x === 0 || x === 1).slice(-S.LONG_KEEP); if (b5.length) out.b5 = b5; }
 return out;
 }
 const ids20 = a => (Array.isArray(a) ? a.filter(id => typeof id === 'string' && ID.test(id)).slice(0, 20) : []);
@@ -1175,8 +1179,15 @@ const ok = typeof pr['place.ok'] === 'string' ? pr['place.ok'].split(',').filter
 if (ok.length) pr['place.ok'] = ok.join(','); else delete pr['place.ok'];
 }
 Object.keys(pr).forEach(k => { const m = /^place\.stage\.(.+)$/.exec(k); if (m && !(CELL.test(m[1]) && Number.isInteger(pr[k]) && pr[k] >= 0 && pr[k] <= 9)) delete pr[k]; });
-if (pr.path !== 'immersion') forgetPlace(pr);
+if (own(pr, 'plan') && S.planText(pr.plan) !== pr.plan) delete pr.plan;
+if (own(pr, 'plan.off') && pr['plan.off'] !== true) delete pr['plan.off'];
 }
+S.PLAN_MAX = 40;
+S.planText = v => (typeof v === 'string' ? v.replace(/[^\p{L}\p{N} .,:()\/+-]+/gu, ' ').replace(/\s+/g, ' ').trim().slice(0, S.PLAN_MAX).trim() : '');
+S.plan = () => (typeof state.prefs.plan === 'string' ? state.prefs.plan : '');
+S.setPlan = function (v) { const t = S.planText(v); if (t) { state.prefs.plan = t; delete state.prefs['plan.off']; } else delete state.prefs.plan; S.save(); return t; };
+S.dropPlan = function () { delete state.prefs.plan; state.prefs['plan.off'] = true; S.save(); };
+S.planOffered = () => !S.plan() && state.prefs['plan.off'] !== true && U.isDay(state.prefs['daily.d']);
 const forgetPlace = pr => Object.keys(pr).forEach(k => { if (/^place\./.test(k)) delete pr[k]; });
 S.clean = clean;
 const dueNow = (st, cid, today) => Object.keys(st.items).forEach(k => { if (k.indexOf(cid + ':') === 0 && st.items[k].d > today) st.items[k].d = today; });
@@ -1293,7 +1304,11 @@ it.d = U.addDays(d, Math.max(1, Math.round(BOX[it.b] * score) + jitter(k)));
 });
 }
 const practised = st => !!(Object.keys(st.items).length || Object.keys(st.cells).length || st.learn.length);
-S.placement = () => ({ path: own(state.prefs, 'path') ? state.prefs.path : practised(state) ? 'known' : '', next: state.prefs['place.next'] || '', ok: String(state.prefs['place.ok'] || '').split(',').filter(Boolean) });
+S.placement = function () {
+const path = own(state.prefs, 'path') ? state.prefs.path : practised(state) ? 'known' : '', on = path === 'immersion';
+return { path, next: (on && state.prefs['place.next']) || '', ok: on ? String(state.prefs['place.ok'] || '').split(',').filter(Boolean) : [] };
+};
+S.placementKept = () => Object.keys(state.prefs).some(k => /^place\./.test(k));
 S.startStages = function () {
 const pr = state.prefs, stages = {};
 if (pr.path === 'immersion') Object.keys(pr).forEach(k => { const m = /^place\.stage\.(.+)$/.exec(k); if (m) stages[m[1]] = pr[k]; });
@@ -1310,7 +1325,6 @@ S.save();
 S.setPath = function (p) {
 if (PATHS.indexOf(p) < 0) return;
 state.prefs.path = p;
-if (p !== 'immersion') forgetPlace(state.prefs);
 S.save();
 };
 S.setPlacement = function (next, ok, stages) {
@@ -1344,8 +1358,12 @@ let cap = L <= S.LOAD_LOW ? S.NEW_PER_DAY : L >= S.LOAD_HIGH ? 0 : Math.round(S.
 if (catching(d)) cap = Math.max(cap, S.CATCH_NEW);
 return Math.max(0, cap - S.newToday(d));
 };
-const boxFor = g => { let k = 0; while (k < 5 && BOX[k + 1] <= g) k++; return k; };
+const boxFor = (g, top) => { const t = top || 5; let k = 0; while (k < t && BOX[k + 1] <= g) k++; return k; };
 S.boxFor = boxFor;
+S.longOpen = function () {
+const a = state.b5;
+return !!a && a.length >= S.LONG_N && a.reduce((x, y) => x + y, 0) / a.length >= S.LONG_PCT;
+};
 S.record = function (id, ok, o) {
 o = typeof o === 'string' ? { day: o } : o || {};
 if (o.scored === false) return;
@@ -1357,6 +1375,7 @@ if (state.nd.d !== d) state.nd = { d: d, n: 0 };
 if (!/^L\./.test(id)) state.nd.n = Math.round(1e6 * (state.nd.n + (o.cost == null ? 1 : Math.max(0, +o.cost || 0)))) / 1e6;
 }
 const gap = day(it.t) ? U.days(it.t, d) : 0;
+if (it.b >= 5 && !(it.d > d) && !o.hold && !/^L\./.test(id)) state.b5 = (state.b5 || []).concat(ok ? 1 : 0).slice(-S.LONG_KEEP);
 if (it.b >= 1 && !(it.d > d) && !/^L\./.test(id)) {
 if (state.rv.d !== d) state.rv = { d: d, n: 0 };
 state.rv.n++;
@@ -1365,8 +1384,11 @@ it.r.push(ok || o.hold ? 1 : 0);
 if (it.r.length > 3) it.r = it.r.slice(-3);
 it.t = d;
 if (!ok && o.hold) it.b = Math.max(1, it.b || 0);
-else if (!ok) it.b = 1;
-else if (!(it.d > d)) it.b = Math.min(5, Math.max((it.b || 0) + 1, it.b ? boxFor(gap) : 0));
+else if (!ok) it.b = S.SOFT_LAPSE && it.b >= 4 ? it.b - 2 : 1;
+else if (!(it.d > d)) {
+const top = it.b >= 5 && S.longOpen() ? 7 : 5;
+it.b = Math.min(top, Math.max((it.b || 0) + 1, it.b ? boxFor(gap, top) : 0));
+}
 else it.b = Math.max(1, it.b || 0);
 it.d = U.addDays(d, !ok && o.hold ? 1 : BOX[it.b]);
 it.k = o.format === 'choice' ? 'c' : 'p';
@@ -1378,6 +1400,7 @@ if (!c.first) c.first = d;
 c.n = (c.n || 0) + 1;
 if (ok && d !== c.first) c.later = true;
 if (ok) { if (!c.c0 || d < c.c0) c.c0 = d; if (!c.c1 || d > c.c1) c.c1 = d; }
+if (ok && gap > (c.lg || 0) && !/^L\./.test(id)) c.lg = gap;
 if (c.c0 && U.days(c.c0, d) >= 3) {
 c.lr = (c.lr || []).concat(ok || o.hold ? 1 : 0).slice(-LR);
 delete c.dd; delete c.dn; delete c.dk;
@@ -1397,15 +1420,21 @@ S.due = function (d) {
 d = d || U.today();
 return Object.keys(state.items).filter(k => { const it = state.items[k]; return it.b >= 1 && it.d <= d && !/^L\./.test(k); });
 };
-S.RULE = 'Strong = at least 12 results over 6 different items, 80% or more correct, then, 3 or more days later, 4 different items right (75% of your later answers or more), including one typed answer on this topic; in a level with steps, all its steps.';
+let WORD = 'Strong';
+const rule = () => WORD + ' = met the practice target: at least 12 results over 6 different items, 80% or more correct, then, 3 or more days later, 4 different items right (75% of your later answers or more), including one typed answer on this topic; in a level with steps, all its steps. ' + WORD + ' means you did this well in practice. It does not mean you will not forget: that is what the reviews are for. “Longest gap recalled” is the longest time between two answers to one item of the level after which you still got it right.';
+S.RULE = rule();
+S.setWord = function (w) { WORD = typeof w === 'string' && /^[A-Z][A-Za-z ]{1,19}$/.test(w) ? w : 'Strong'; S.RULE = rule(); };
+S.word = () => WORD;
+S.wordIn = () => (WORD === 'Strong' ? WORD : WORD.toLowerCase());
+S.ruleTitle = () => (WORD === 'Strong' ? 'How a level becomes Strong' : 'How a level gets ' + S.wordIn());
 let stages = null;
 S.setStages = fn => { stages = typeof fn === 'function' ? fn : null; };
 S.cellStats = function (cid, today) {
 today = today || U.today();
-let n = 0, correct = 0, missed = 0, distinct = 0, due = 0, choice = 0, produce = 0;
+let n = 0, correct = 0, missed = 0, distinct = 0, due = 0, choice = 0, produce = 0, topB = 0;
 const pre = cid + ':', c = state.cells[cid];
 const late = d => !!(c && c.c0 && d && U.days(c.c0, d) >= 3);
-let prodOk = false;
+let prodOk = false, anyP = false;
 Object.keys(state.items).forEach(k => {
 if (k.indexOf(pre) !== 0) return;
 const it = state.items[k], r = it.r;
@@ -1414,10 +1443,12 @@ n += r.length;
 correct += r.reduce((a, b) => a + b, 0);
 if (r[r.length - 1] === 0) missed++;
 if (it.b >= 1 && it.d <= today) due++;
+if (it.b > topB) topB = it.b;
 if (it.k === 'c') choice++; else if (it.k === 'p') produce++;
 if (late(it.pd)) prodOk = true;
+if (it.p) anyP = true;
 });
-const choiceCell = choice > produce, tw = S.twin(cid);
+const choiceCell = choice > produce || (choice > 0 && !anyP), tw = S.twin(cid);
 if (choiceCell && !prodOk && tw) prodOk = Object.keys(state.items).some(k => k.indexOf(tw + ':') === 0 && late(state.items[k].pd));
 const pct = n ? Math.round(100 * correct / n) : 0;
 const need = needItems(cid), needN = Math.min(12, need * 3);
@@ -1435,11 +1466,12 @@ if (sg && !sg.done) missing.push((sg.of - sg.index === 1 ? 'step ' + sg.of : 'st
 const strong = n > 0 && !missing.length;
 const recheck = !strong && !!(c && c.rs) && !checked;
 const level = n === 0 ? 'explore' : strong ? 'strong' : 'revisit';
-const fading = strong && !!(c && c.c1) && U.days(c.c1, today) > 35;
-return { n, correct, pct, missed, level, attempts: c ? c.n : 0, later: !!(c && c.later), distinct, due, recheck, fading, spaced: checked, checked, missing, sofar };
+const fading = strong && !!(c && c.c1) && U.days(c.c1, today) > (topB >= 6 ? BOX[topB] + 7 : 35);
+return { n, correct, pct, missed, level, attempts: c ? c.n : 0, later: !!(c && c.later), distinct, due, recheck, fading, spaced: checked, checked, missing, sofar, lg: (c && c.lg) || 0 };
 };
-S.label = st => (st.level === 'explore' ? 'New' : st.level === 'revisit' ? (st.sofar ? 'Strong so far · step ' + st.sofar.k + ' of ' + st.sofar.of : st.recheck ? 'Due for a check' : 'Practising')
-: st.fading ? 'Strong · fading' : st.due ? 'Strong · due' : 'Strong');
+S.gapText = st => (st && st.lg ? 'longest gap recalled: ' + U.plural('day', st.lg) : '');
+S.label = st => (st.level === 'explore' ? 'New' : st.level === 'revisit' ? (st.sofar ? WORD + ' so far · step ' + st.sofar.k + ' of ' + st.sofar.of : st.recheck ? 'Due for a check' : 'Practising')
+: st.fading ? WORD + ' · fading' : st.due ? WORD + ' · due' : WORD);
 })(LF);
 /* js/shell/keys.js */
 (function (LF) {
@@ -2483,7 +2515,7 @@ const plugMod = !!home && !pack.modules.some(m => m === home.module);
 const used = new Set(), before = {};
 let total = ladder ? ladder.max : queue ? queue.length : SESSION, overflow = plugMod;
 let skip = queue && !daily && !placing && ctx.from > 0 && ctx.from < queue.length ? Math.floor(ctx.from) : 0;
-let count = skip, right = 0, up = 0, back = 0, cur = null, qi = skip;
+let count = skip, right = 0, up = 0, back = 0, cur = null, qi = skip, wk = 0, wkOk = 0; // wk / wkOk: answers after a gap of 7+ days / right
 let again = [], extra = 0, curItem = null, curIds = [], unscored = 0;
 function sizeSession() {
 if (!home || plugMod) return;
@@ -2506,6 +2538,7 @@ function record(id, ok, format, o) {
 if (placing) return; // the placement check: results only decide where to start (see finish)
 if (curItem && curItem.relearn) return; // asked again in the session: not scored
 const it = S.item(id), b0 = it ? it.b : 0;
+if (it && it.t && U.days(it.t, U.today()) >= 7) { wk++; if (ok || (o && o.hold)) wkOk++; } // a near miss counts as right in statistics (L4-05)
 S.record(id, ok, { format, cost: o && o.cost, hold: !!(o && o.hold) });
 if (ok && S.item(id).b > b0) up++;
 if (!ok && !(o && o.hold)) back++;
@@ -2628,7 +2661,7 @@ end.addEventListener('click', ctx.onExit);
 const prog = U.el('progress', { max: total, value: count - 1, 'aria-label': 'Session progress' });
 host.appendChild(U.el('div', { class: 'runbar' }, [end, prog, U.el('span', { class: 'muted count' }, countText())]));
 host.appendChild(U.el('h2', { id: 'run-h', tabindex: '-1' }, (queue ? (ctx.title || 'Review') + ' · ' : '') + cur.module.title + ' · ' + cur.n + ' ' + LF.LEVELS[cur.n - 1]));
-host.appendChild(U.el('p', { class: 'muted cellstat' }, placing ? 'Question ' + count + (ladder ? ' (up to ' + PLACE_MAX + ')' : ' of ' + total) + '. Not scored: nothing is saved as progress.' : statusLine()));
+if (placing) host.appendChild(U.el('p', { class: 'muted cellstat' }, 'Question ' + count + (ladder ? ' (up to ' + PLACE_MAX + ')' : ' of ' + total) + '. Not scored: nothing is saved as progress.')); // no running score on item screens (audit R8)
 if (item.relearn) host.appendChild(U.el('p', { class: 'badge again' }, 'Again, from memory (not scored)'));
 const cn = capNote();
 if (cn) host.appendChild(U.el('p', { class: 'muted small capnote' }, cn));
@@ -3428,6 +3461,7 @@ if (daily) S.pref('daily.d', U.today());
 const title = queue ? ctx.title || 'Review' : nameOf(cur); // "Verb grid · 1 Remember", as everywhere (U4-19)
 host.appendChild(U.el('h2', { id: 'run-h', tabindex: '-1' }, 'Session done: ' + title));
 host.appendChild(U.el('p', null, right + ' of ' + U.plural('item', total - unscored - skip) + ' fully correct' + (skip ? ' since you came back (' + U.plural('item', queue.length) + ' in all, ' + skip + ' answered before)' : '') + '.' + (extra ? ' ' + U.plural('missed item', extra) + ' asked again from memory (not scored).' : '')));
+if (wk) host.appendChild(U.el('p', { class: 'gapline' }, 'Right after a gap of a week or more: ' + wkOk + ' of ' + wk + '.')); // audit R8
 if (daily && prior.n > 0) host.appendChild(U.el('p', { class: 'daydone' }, 'Today’s 10 minutes is done: ' + U.plural('step', dayN) + ' today (about ' + U.plural('minute', Math.max(1, Math.round(dayS / 60))) + '), ' + prior.n + ' of them before your break. The rest of this summary is about this last part.'));
 const changes = Object.keys(before).map(cid => {
 const now = S.label(S.cellStats(cid)), c = cellOf(cid);
@@ -3442,13 +3476,13 @@ sec.appendChild(U.el('p', { class: 'strongtxt' }, (tom > S.DUE_SHOWN ? S.dueLabe
 host.appendChild(sec);
 if (!queue) host.appendChild(U.el('p', { class: 'muted' }, statusLine()));
 host.appendChild(U.el('p', { class: 'muted small' }, 'Missed items come back first.'));
-host.appendChild(U.el('details', { class: 'rulebox' }, [U.el('summary', null, 'How a level becomes Strong'), U.el('p', { class: 'muted small' }, S.RULE)]));
+host.appendChild(U.el('details', { class: 'rulebox' }, [U.el('summary', null, S.ruleTitle ? S.ruleTitle() : 'How a level becomes Strong'), U.el('p', { class: 'muted small' }, S.RULE)]));
 const acts = [];
 const nx = (!ctx.title || daily) && nextCell(home);
 const ready = !queue && S.cellStats(cur.cell).n >= 8;
 if (!queue) {
 const again = U.el('button', { type: 'button', class: 'btn' + (ready && nx ? '' : ' primary') }, 'Another round');
-again.addEventListener('click', () => { count = 0; right = 0; up = 0; back = 0; qi = 0; skip = 0; again2(); });
+again.addEventListener('click', () => { count = 0; right = 0; up = 0; back = 0; qi = 0; skip = 0; wk = 0; wkOk = 0; again2(); });
 acts.push(again);
 }
 if (nx) acts.push(U.el('a', { href: '#/run/' + nx.cell, class: 'btn' + (ready || queue ? ' primary' : ''), 'data-next': nx.cell }, 'Next: ' + nx.module.title + ' · ' + nx.n + ' ' + LF.LEVELS[nx.n - 1]));
@@ -3476,10 +3510,12 @@ if (h && !host.querySelector('input:focus, button:focus')) h.focus();
 const U = LF.util, S = LF.store;
 LF.map = {};
 const GLYPH = LF.map.GLYPH = { explore: '○', revisit: '◐', strong: '●' };
-LF.map.KEY = '○ New = not tried yet. ◐ Practising = tried, not yet secure. ● Strong. The bar shows recent accuracy; the mark is 80%.';
-LF.map.MORE = [['Strong so far', 'every condition met for the steps so far; the level has more steps to come.'], ['Due for a check', 'Strong under an earlier rule: one short check makes it Strong again.'],
-['Strong · due', 'Strong, with reviews due.'], ['Strong · fading', 'Strong, but no right answer for 5 weeks.']];
-LF.map.KEY_NOBAR = '○ New = not tried yet. ◐ Practising = tried, not yet secure. ● Strong.';
+const W = () => (S.word ? S.word() : 'Strong');
+const keyNoBar = () => '○ New = not tried yet. ◐ Practising = tried, not yet at the practice target. ● ' + W() + ' = met the practice target (80% right, then a check 3+ days later).';
+Object.defineProperty(LF.map, 'KEY', { enumerable: true, get: () => keyNoBar() + ' The bar shows recent accuracy; the mark is 80%.' });
+Object.defineProperty(LF.map, 'MORE', { enumerable: true, get: () => [[W() + ' so far', 'every condition met for the steps so far; the level has more steps to come.'], ['Due for a check', W() + ' under an earlier rule: one short check makes it ' + W() + ' again.'],
+[W() + ' · due', W() + ', with reviews due.'], [W() + ' · fading', W() + ', but no right answer for 5 weeks (longer for a level whose reviews are months apart).']] });
+Object.defineProperty(LF.map, 'KEY_NOBAR', { enumerable: true, get: keyNoBar });
 const needs = st => st.level === 'explore' || st.n < 12 || st.pct < 80;
 const stageOf = (m, n) => (LF.runner && LF.runner.stage ? LF.runner.stage(m.id + '.' + n, m.levels[n]) : null);
 const STEP_PCT = 70;
@@ -3523,8 +3559,22 @@ const sg = stageOf(m, n);
 if (needs(st) || (sg && !sg.done && room)) { pick = { module: m, n }; return true; }
 return false;
 }));
-return pick || firstOpen;
+return pick || firstOpen || LF.map.maintain(pack);
 };
+LF.map.maintain = function (pack) {
+const open = pack.modules.filter(m => !m.soon && m.frame !== 'scenes' && !(LF.scenes && LF.scenes.module === m));
+const path = pack.stages && Array.isArray(pack.stages.path) ? pack.stages.path.map(s => s.split(':')[0]) : [];
+const list = [];
+open.forEach((m, mi) => LF.LEVELS.forEach((_, k) => {
+const n = k + 1, lv = m.levels[n], cid = m.id + '.' + n;
+if (!lv || !lv.pool || !lv.pool().some(id => !S.item(id))) return;
+const c = S.get().cells[cid], p = path.indexOf(cid);
+list.push({ module: m, n, last: (c && c.c1) || '', rank: p >= 0 ? p : path.length + mi * 6 + k });
+}));
+list.sort((a, b) => (a.last < b.last ? -1 : a.last > b.last ? 1 : a.rank - b.rank));
+return list.length ? { module: list[0].module, n: list[0].n, maintain: true } : null;
+};
+LF.map.allStrong = pack => pack.modules.filter(m => !m.soon).every(m => LF.LEVELS.every((_, k) => !m.levels[k + 1] || S.cellStats(m.id + '.' + (k + 1)).level === 'strong'));
 LF.map.bar = function (st) {
 return U.svg('svg', { class: 'mbar', viewBox: '0 0 60 6', width: 60, height: 6, 'aria-hidden': 'true', focusable: 'false', preserveAspectRatio: 'none' }, [
 U.svg('rect', { class: 'mbar-bg', x: 0, y: 0, width: 60, height: 6, rx: 1 }),
@@ -3553,9 +3603,10 @@ U.el('span', { class: 'lvl' }, n + ' ' + l),
 U.el('span', { class: 'state' }, [U.el('span', { class: 'glyph', 'aria-hidden': 'true' }, GLYPH[st.level]), U.el('span', { class: 'word' }, ' ' + word)]),
 st.n ? U.el('span', { class: 'meta' }, st.pct + '% · ' + U.plural('result', st.n)) : U.el('span', { class: 'meta' }, m.blurbs ? m.blurbs[n] : ''),
 st.missed ? U.el('span', { class: 'meta' }, st.missed + ' missed last time') : null,
+st.lg ? U.el('span', { class: 'meta lgap' }, S.gapText(st)) : null,
 LF.map.bar(st),
 isSug ? U.el('span', { class: 'sug' }, 'Suggested next') : null]);
-b.setAttribute('aria-label', m.title + ', level ' + n + ' ' + l + ': ' + word + (st.n ? ', ' + st.pct + ' percent over ' + U.plural('result', st.n) : '') + (st.missed ? ', ' + st.missed + ' missed last time' : '') + (isSug ? ', suggested next' : ''));
+b.setAttribute('aria-label', m.title + ', level ' + n + ' ' + l + ': ' + word + (st.n ? ', ' + st.pct + ' percent over ' + U.plural('result', st.n) : '') + (st.missed ? ', ' + st.missed + ' missed last time' : '') + (st.lg ? ', ' + S.gapText(st) : '') + (isSug ? ', suggested next' : ''));
 b.addEventListener('click', () => onOpen(m, n));
 return U.el('td', null, b);
 });
@@ -3563,12 +3614,12 @@ return U.el('tr', null, [th].concat(cells.filter(Boolean)));
 });
 const lvkey = U.el('span', { class: 'lvkey' }, LF.LEVELS.map((l, k) => (k + 1) + ' ' + l).join(' · '));
 host.appendChild(U.el('div', { class: 'mapwrap' }, U.el('table', { class: 'bloom' }, [
-U.el('caption', null, ['Bloom map: each module at six thinking levels, from remembering forms to creating sentences', lvkey]),
+U.el('caption', null, ['Bloom map: each module practised six ways, from recalling forms to building sentences', lvkey]),
 U.el('thead', null, head), U.el('tbody', null, rows)])));
 const words = Array.prototype.map.call(host.querySelectorAll('.bloom .word'), w => w.textContent.trim());
 const more = LF.map.MORE.filter(x => words.some(w => w.indexOf(x[0]) === 0)).map(x => ' ' + x[0] + ' = ' + x[1]);
 host.appendChild(U.el('p', { class: 'muted small mapkey' }, [LF.map.KEY, more.join(''), sug ? U.el('span', { class: 'sugkey' }, ' ▲ = suggested next.') : null, ' Missed items come back first.']));
-host.appendChild(U.el('details', { class: 'rulebox' }, [U.el('summary', null, 'How a level becomes Strong'), U.el('p', { class: 'muted small' }, S.RULE)]));
+host.appendChild(U.el('details', { class: 'rulebox' }, [U.el('summary', null, S.ruleTitle ? S.ruleTitle() : 'How a level becomes Strong'), U.el('p', { class: 'muted small' }, S.RULE)]));
 };
 })(LF);
 /* js/shell/matrix.js */
@@ -5766,11 +5817,11 @@ if (location.hash === ROUTE && app && app.getAttribute('data-route') === ROUTE) 
 function view(host) {
 const h3 = t => host.appendChild(el('h3', null, t));
 U.clear(host);
-U.add(host, [el('h2', { tabindex: '-1' }, 'Sounds & listening'), el('p', { class: 'intro' }, 'A computer voice on this device reads ' + NAME + ' aloud; nothing is recorded or downloaded. Listening practice counts toward mastery; Listen and repeat (saying it after the voice, or along with it) is for you alone: nothing is stored or counted. ' + WRONG + ' “This sounded wrong” hides an item’s audio on this device.'), settings()]);
+U.add(host, [el('h2', { tabindex: '-1' }, 'Sounds & listening'), el('p', { class: 'intro' }, 'A computer voice on this device reads ' + NAME + ' aloud; nothing is recorded or downloaded. Listening practice is scored like other practice; Listen and repeat (saying it after the voice, or along with it) is for you alone: nothing is stored or counted. ' + WRONG + ' “This sounded wrong” hides an item’s audio on this device.'), settings()]);
 h3('Practise listening');
 if (!L.practice()) host.appendChild(el('p', { class: 'small loff needvoice' }, 'Listening practice is off: no session step needs sound. Turn on "Include listening practice" above to practise here and in Today’s session.'));
 else host.appendChild(el('div', { class: 'lcells needvoice' }, [1, 2].map(n => {
-const s = S.cellStats('L.' + n), w = U.cap(s.level);
+const s = S.cellStats('L.' + n), w = S.label(s);
 return btn([el('span', { class: 'lvl' }, n + ' ' + LF.LEVELS[n - 1]), el('span', { class: 'state' }, w), el('span', { class: 'meta' }, s.n ? s.pct + '% · ' + U.plural('result', s.n) : L.module.blurbs[n])],
 'cellbtn ' + s.level, () => L.start(host, n), { 'data-cell': 'L.' + n, 'aria-label': 'Listening, level ' + n + ' ' + LF.LEVELS[n - 1] + ': ' + w + (s.n ? ', ' + s.pct + ' percent over ' + U.plural('result', s.n) : '') });
 })));
@@ -6531,6 +6582,7 @@ mods.forEach(m => LF.LEVELS.forEach((_, k) => { if (m.levels[k + 1]) pools[m.id 
 S.setPools(pools);
 S.setTwins(pack.stages && pack.stages.twins);
 S.setOrder(pack.stages && pack.stages.order); // before S.init: older saves are renumbered (L4-02)
+S.setWord(pack.statusWord); // the word for the state 'strong' (a pack where "strong" is also a grammar term has its own)
 S.setStages(cid => { const m = /^(\w+)\.([1-6])$/.exec(cid), mod = m && mods.filter(x => x.id === m[1])[0], lv = mod && mod.levels[+m[2]]; return lv && LF.runner.stage ? LF.runner.stage(cid, lv) : null; });
 S.init(pack.storageKey);
 function applyTheme() {
@@ -6646,11 +6698,19 @@ else {
 app.appendChild(U.el('h2', { tabindex: '-1' }, 'Today'));
 const cnt = { strong: 0, revisit: 0, explore: 0 };
 mods.forEach(m => LF.LEVELS.forEach((_, k) => { if (m.levels[k + 1]) cnt[S.cellStats(m.id + '.' + (k + 1)).level]++; }));
-app.appendChild(U.el('p', { class: 'muted summary' }, cnt.strong + ' of ' + (cnt.strong + cnt.revisit + cnt.explore) + ' levels Strong · ' + (due ? U.plural('review', due).replace(/^\d+/, S.dueLabel(due)) : 'no reviews') + ' due'));
+if (S.plan()) app.appendChild(U.el('p', { class: 'muted small planline' }, 'Your plan: ' + S.plan() + '.'));
+app.appendChild(U.el('p', { class: 'muted summary' }, cnt.strong + ' of ' + (cnt.strong + cnt.revisit + cnt.explore) + ' levels ' + S.wordIn() + ' · ' + (due ? U.plural('review', due).replace(/^\d+/, S.dueLabel(due)) : 'no reviews') + ' due'));
+if (cnt.strong && !cnt.revisit && !cnt.explore) {
+const left = mods.filter(m => m.frame !== 'scenes' && !(LF.scenes && LF.scenes.module === m)).reduce((a, m) => a + LF.LEVELS.reduce((b, _, k) => b + (m.levels[k + 1] ? m.levels[k + 1].pool().filter(id => !S.item(id)).length : 0), 0), 0);
+app.appendChild(U.el('p', { class: 'muted maintain' }, 'Every level is ' + S.wordIn() + '. ' + (sug && left
+? 'Today’s 10 minutes keeps them fresh: your due reviews first, then new forms from a level you have finished (' + left + ' forms not met yet, a few a day).'
+: 'You have met every form: Today’s 10 minutes keeps them fresh with your due reviews.')));
+}
 const ds = LF.runner.dailyState(pack), doneToday = ds.done, resume = !doneToday && ds.queue;
 const q = resume || LF.runner.todayQueue(pack);
 const mins = Math.max(1, Math.round(q.reduce((a, s) => a + s.est, 0) / 60));
 const daily = q.length && !doneToday;
+const lastDay = S.lastActive(), away = lastDay ? U.days(lastDay, U.today()) : 0, missed = away >= 2 && away < S.CATCH_GAP;
 const earlier = ds.prior && ds.prior.n ? U.plural('step', ds.prior.n) + ' (about ' + U.plural('minute', Math.max(1, Math.round(ds.prior.s / 60))) + ')' : '';
 const probes = !doneToday && !resume ? q.filter(s => s.probe).length : 0;
 const last = S.get().last, lc = /^#\/run\//.test(last) ? cellOf(last.slice(6)) : null, lf = /^#\/frame\//.test(last) ? frameOf(last.slice(8)) : null;
@@ -6663,8 +6723,9 @@ if (daily) {
 app.appendChild(U.el('section', { class: 'card tcard daily', 'aria-labelledby': 'daily-h' }, [U.el('p', { class: 'kicker' }, 'Today’s 10 minutes'),
 U.el('h3', { id: 'daily-h' }, resume ? 'Continue: about ' + U.plural('minute', mins) + ' left' : probes ? 'Welcome back: a short catch-up first' : 'About ' + U.plural('minute', Math.min(10, mins))),
 U.el('p', { class: 'muted' }, resume ? 'You did ' + earlier + ' earlier today. Still to do: ' + dailyText(q) + '.'
-: probes ? 'About ' + U.plural('minute', mins) + ': ' + U.plural('quick check', probes) + ' first, 2 from each level you practised. Where you still know the rule, older reviews move on. Then a few new forms and an answer of your own.'
+: probes ? 'About ' + U.plural('minute', mins) + ': ' + U.plural('quick check', probes) + ' first, 2 from each level you practised. Where you get them right, that level’s older reviews wait a little longer. Then a few new forms and an answer of your own.'
 : U.cap(dailyText(q)) + '. Reviews first, then new forms, then an answer of your own. Stop any time: what you answer is saved, and you can continue later today.'),
+missed ? U.el('p', { class: 'muted small missed' }, 'Missed a day? Just do today’s 10 minutes; nothing is lost.') : null,
 linkBtn('#/daily', resume ? 'Continue today’s 10 minutes' : 'Start today’s 10 minutes', 'primary')]));
 } else if (doneToday) {
 const revMin = Math.max(1, Math.round(due * 25 / 60));
@@ -6674,6 +6735,7 @@ U.el('p', { class: 'muted' }, (earlier ? 'You did ' + earlier + ' today. ' : '')
 due ? linkBtn('#/review', 'Review (' + S.dueLabel(due) + ' due)', 'primary') : null]));
 if (!due && nx) app.appendChild(sugCard(true));
 } else if (nx) app.appendChild(sugCard(true));
+if (S.planOffered()) app.appendChild(planAsk());
 if (due && daily) app.appendChild(U.el('p', { class: 'muted small revline' }, ['Only reviews today? ', linkBtn('#/review', 'Review (' + S.dueLabel(due) + ' due)', 'ghost')]));
 const more = U.el('details', { class: 'more' }, U.el('summary', null, 'Or choose something else'));
 const list = U.el('div', { class: 'today' });
@@ -6693,6 +6755,40 @@ return;
 const extra = U.el('div', { class: 'today-extra' });
 LF.hooks.today(extra, ctxFor());
 if (extra.firstChild) app.appendChild(extra);
+}
+const PLAN_CHOICES = ['after my immersion lesson', 'after breakfast', 'after lunch', 'on my commute', 'after dinner', 'before bed'];
+function planAsk(o) {
+o = o || {};
+const box = U.el(o.settings ? 'div' : 'section', { class: o.settings ? 'planset' : 'card tcard planask', 'aria-labelledby': o.settings ? null : 'plan-h' });
+const own = U.uid('pl'), sel = U.uid('ps');
+const select = U.el('select', { id: sel, class: 'sel' }, [U.el('option', { value: '' }, 'Choose…')].concat(PLAN_CHOICES.map(c => U.el('option', { value: c }, c)), [U.el('option', { value: '*' }, 'something else: type it')]));
+const input = U.el('input', { type: 'text', id: own, class: 'tin planin', maxlength: String(S.PLAN_MAX), autocomplete: 'off', 'aria-label': 'Your own plan (up to ' + S.PLAN_MAX + ' characters)' });
+const cur = S.plan();
+if (cur && PLAN_CHOICES.indexOf(cur) >= 0) select.value = cur; else if (cur) { select.value = '*'; input.value = cur; }
+input.hidden = select.value !== '*';
+select.addEventListener('change', () => { input.hidden = select.value !== '*'; if (!input.hidden) input.focus(); });
+const note = U.el('p', { class: 'muted small plannote', role: 'status', 'aria-live': 'polite' });
+const save = U.el('button', { type: 'button', class: 'btn', 'data-plan': 'save' }, 'Save my plan'); // never a second primary action on Today
+save.addEventListener('click', () => {
+const t = S.setPlan(select.value === '*' ? input.value : select.value);
+if (!t) { note.textContent = 'Choose a time, or type your own.'; (select.value === '*' ? input : select).focus(); return; }
+if (o.settings) { note.textContent = 'Saved. Today shows: Your plan: ' + t + '.'; drop.hidden = false; return; }
+render();
+});
+const drop = U.el('button', { type: 'button', class: 'btn ghost', 'data-plan': o.settings ? 'remove' : 'no' }, o.settings ? 'Remove my plan' : 'No thanks');
+drop.addEventListener('click', () => {
+S.dropPlan();
+if (o.settings) { select.value = ''; input.value = ''; input.hidden = true; drop.hidden = true; note.textContent = 'Removed. Today will not ask again.'; return; }
+render();
+});
+if (o.settings) drop.hidden = !cur;
+box.appendChild(o.settings ? U.el('p', { class: 'muted small' }, 'Your plan for today’s 10 minutes, shown on Today. Kept on this device; no reminders.')
+: U.el('h3', { id: 'plan-h' }, 'Make a plan?'));
+if (!o.settings) box.appendChild(U.el('p', { class: 'muted' }, 'Deciding when you will practise helps many people keep it up. Kept on this device; no reminders.'));
+box.appendChild(U.el('p', { class: 'planq' }, [U.el('label', { for: sel }, 'When will you do your 10 minutes? '), select, ' ', input]));
+box.appendChild(U.el('div', { class: 'actions' }, [save, drop]));
+box.appendChild(note);
+return box;
 }
 function nextAfter(here) {
 const list = [];
@@ -6772,12 +6868,13 @@ if (pl.path === 'immersion') {
 const ss = S.startStages(), steps = Object.keys(ss).map(id => { const x = cellOf(id); return x ? cellName(x.module, x.n) + ' from step ' + (ss[id] + 1) : null; }).filter(Boolean);
 box.appendChild(U.el('p', { class: 'muted small' }, (c ? 'After your placement check, your next level is ' + cellName(c.module, c.n) + '.' : 'Take the check to set where practice starts.') + (steps.length ? ' Practice starts ' + steps.join('; ') + '.' : '')));
 box.appendChild(U.el('p', null, linkBtn('#/place', c ? 'Take the placement check again' : 'Take the placement check (up to ' + LF.runner.PLACE_MAX + ' answers)')));
-} else if (pl.path === 'new') box.appendChild(U.el('p', { class: 'muted small' }, 'Your next level follows the map from the first level.'));
+} else if (pl.path === 'new') box.appendChild(U.el('p', { class: 'muted small' }, 'Your next level follows the map from the first level.' + (S.placementKept() ? ' Your placement check result is kept: choose “I know some ' + pack.name + '” again to use it.' : '')));
 if (focusVal) { const f = box.querySelector('input[value="' + focusVal + '"]'); if (f) f.focus(); }
 };
 draw();
 return box;
 }
+let undoImport = null, pendingImport = null;
 function progressView() {
 app.appendChild(U.el('h2', { tabindex: '-1' }, 'Progress & settings'));
 const due = LF.runner.dueCount(pack), tom = LF.runner.dueCount(pack, U.addDays(U.today(), 1));
@@ -6789,23 +6886,23 @@ LF.LEVELS.forEach((l, k) => {
 if (!m.levels[k + 1]) return;
 const st = S.cellStats(m.id + '.' + (k + 1));
 stats.push(st);
-segs.push(U.el('a', { href: '#/run/' + m.id + '.' + (k + 1), class: 'lvseg ' + st.level + (st.recheck ? ' recheck' : ''), 'aria-label': (k + 1) + ' ' + l + ': ' + S.label(st) },
+segs.push(U.el('a', { href: '#/run/' + m.id + '.' + (k + 1), class: 'lvseg ' + st.level + (st.recheck ? ' recheck' : ''), 'aria-label': (k + 1) + ' ' + l + ': ' + S.label(st) + (st.lg ? ', ' + S.gapText(st) : '') },
 [U.el('span', { class: 'glyph', 'aria-hidden': 'true' }, LF.map.GLYPH[st.level]), U.el('span', { class: 'segn', 'aria-hidden': 'true' }, String(k + 1))]));
 rows.push(U.el('tr', null, [U.el('th', { scope: 'row' }, m.title + ' · ' + (k + 1) + ' ' + l),
-U.el('td', null, S.label(st)), U.el('td', null, st.n ? st.pct + '%' : '–'), U.el('td', null, String(st.n)), U.el('td', null, String(st.distinct)),
+U.el('td', null, S.label(st)), U.el('td', null, st.lg ? U.plural('day', st.lg) : '–'), U.el('td', null, st.n ? st.pct + '%' : '–'), U.el('td', null, String(st.n)), U.el('td', null, String(st.distinct)),
 U.el('td', null, st.spaced ? 'yes' : 'no'), U.el('td', null, String(st.due)), U.el('td', { class: 'small' }, st.level === 'strong' && !st.recheck ? '–' : st.missing.join('; ') || '–')]));
 });
 const c = { strong: 0, revisit: 0, explore: 0 };
 stats.forEach(s => { c[s.level]++; });
 app.appendChild(U.el('section', { class: 'modprog' }, [U.el('h3', null, m.title),
 U.el('div', { class: 'segbar', role: 'group', 'aria-label': m.title + ': six levels' }, segs),
-U.el('p', { class: 'muted small' }, c.strong + ' Strong · ' + c.revisit + ' Practising · ' + c.explore + ' New')]));
+U.el('p', { class: 'muted small' }, c.strong + ' ' + S.word() + ' · ' + c.revisit + ' Practising · ' + c.explore + ' New')]));
 });
 app.appendChild(U.el('p', { class: 'muted small' }, LF.map.KEY_NOBAR));
-app.appendChild(U.el('details', { class: 'rulebox' }, [U.el('summary', null, 'How a level becomes Strong'), U.el('p', { class: 'muted small' }, S.RULE)]));
+app.appendChild(U.el('details', { class: 'rulebox' }, [U.el('summary', null, S.ruleTitle()), U.el('p', { class: 'muted small' }, S.RULE)]));
 app.appendChild(U.el('details', { class: 'fulltable' }, [U.el('summary', null, 'Full table'), U.el('div', { class: 'mapwrap' }, U.el('table', { class: 'plain' }, [
-U.el('caption', null, 'Mastery by Bloom cell'),
-U.el('thead', null, U.el('tr', null, ['Cell', 'Status', 'Recent accuracy', 'Kept results', 'Different items', 'Checked 3+ days later', 'Due', 'Still needed for Strong'].map(h => U.el('th', { scope: 'col' }, h)))),
+U.el('caption', null, 'Progress by level'),
+U.el('thead', null, U.el('tr', null, ['Cell', 'Status', 'Longest gap recalled', 'Recent accuracy', 'Kept results', 'Different items', 'Checked 3+ days later', 'Due', S.word() === 'Strong' ? 'Still needed for Strong' : 'Still needed to be ' + S.wordIn()].map(h => U.el('th', { scope: 'col' }, h)))),
 U.el('tbody', null, rows)]))]));
 const set = U.el('section', { class: 'settings', 'aria-labelledby': 'set-h' }, U.el('h3', { id: 'set-h' }, 'Settings'));
 const fs = U.el('fieldset', { class: 'choices inline' }, U.el('legend', null, 'Theme'));
@@ -6817,6 +6914,22 @@ fs.appendChild(U.el('label', { for: id, class: 'choice' }, [inp, U.el('span', nu
 });
 set.appendChild(fs);
 set.appendChild(pathSetting());
+const ab = LF.runner && LF.runner.answerBy;
+if (ab && Array.isArray(ab.options)) {
+const abFs = U.el('fieldset', { class: 'choices answerby' }, U.el('legend', null, 'Answer typed questions by'));
+const now = ab.get();
+ab.options.forEach(t => {
+const id = U.uid('ab');
+const inp = U.el('input', { type: 'radio', name: 'answerby', id, value: t[0], checked: now === t[0] });
+inp.addEventListener('change', () => { if (inp.checked) ab.set(t[0]); });
+abFs.appendChild(U.el('label', { for: id, class: 'choice' }, [inp, U.el('span', null, t[1])]));
+});
+abFs.appendChild(U.el('p', { class: 'muted small' }, 'Choosing shows three forms to pick from instead of a box to type in; your progress is kept either way, and the placement check always asks you to type. Choosing alone does not make a level ' + S.wordIn() + ': a level answered mostly by choosing also needs one right typed answer on its topic, 3 or more days after your first right answer.'));
+set.appendChild(abFs);
+}
+const planFs = U.el('fieldset', { class: 'choices' }, U.el('legend', null, 'Your plan'));
+planFs.appendChild(planAsk({ settings: true }));
+set.appendChild(planFs);
 LF.hooks.settings(set, ctxFor());
 app.appendChild(set);
 const msg = U.el('p', { class: 'status', role: 'status', 'aria-live': 'polite' });
@@ -6832,23 +6945,47 @@ setTimeout(() => URL.revokeObjectURL(url), 2000);
 msg.textContent = 'Saved ' + pack.exportName + ' to your downloads.';
 });
 const file = U.el('input', { type: 'file', accept: '.json,application/json', class: 'fileinput' });
-const after = text => { render(); const d2 = app.querySelector('details.data'); if (d2) d2.open = true; const m2 = app.querySelector('.status'); if (m2) m2.textContent = text; if (LF.frame && LF.frame.say) LF.frame.say(text); };
+const after = (text, focusSel) => { render(); const d2 = app.querySelector('details.data'); if (d2) d2.open = true; const m2 = app.querySelector('.status'); if (m2) m2.textContent = text; if (text && LF.frame && LF.frame.say) LF.frame.say(text); const f2 = focusSel && app.querySelector(focusSel); if (f2) f2.focus(); };
+const practisedN = st => Object.keys(st.items).filter(k => !/^L\./.test(k)).length;
+let ask = null;
+if (pendingImport) {
+const yes = U.el('button', { type: 'button', class: 'btn primary', 'data-import': 'replace' }, 'Replace');
+const no = U.el('button', { type: 'button', class: 'btn', 'data-import': 'cancel' }, 'Cancel');
+ask = U.el('div', { class: 'importask', role: 'group', 'aria-label': 'Replace your progress?' }, [
+U.el('p', null, 'Replace your progress (' + U.plural('item', practisedN(S.get())) + ' practised) with this file’s (' + U.plural('item', practisedN(pendingImport.clean)) + ' practised)? You can undo it until you close the page.'),
+U.el('div', { class: 'actions' }, [yes, no])]);
+yes.addEventListener('click', () => {
+const before = JSON.parse(JSON.stringify(S.get())), p = pendingImport.progress;
+pendingImport = null;
+if (!S.replace(p)) return after('Not imported: the file is damaged or from an unknown version. Your current progress is unchanged.');
+undoImport = before;
+applyTheme();
+after('Progress imported.', '[data-import="undo"]');
+});
+no.addEventListener('click', () => { pendingImport = null; after('Not imported. Your current progress is unchanged.', 'input.fileinput'); });
+}
 file.addEventListener('change', () => {
 const fl = file.files && file.files[0];
 if (!fl) return;
 const rd = new FileReader();
 rd.addEventListener('load', () => {
+file.value = '';
 try {
 const p = JSON.parse(String(rd.result));
 if (!p || p.app !== 'language-frames' || p.lang !== lang) throw new Error('This file is not a ' + pack.name + ' Language Frames progress file.');
-if (!S.replace(p.progress)) throw new Error('The file is damaged or from an unknown version.');
-applyTheme();
-after('Progress imported.');
-} catch (e) { msg.textContent = 'Not imported: ' + (e && e.message ? e.message : 'unreadable file') + ' Your current progress is unchanged.'; }
-file.value = '';
+const incoming = S.clean(p.progress);
+if (!incoming) throw new Error('The file is damaged or from an unknown version.');
+pendingImport = { progress: p.progress, clean: incoming };
+after('', '[data-import="replace"]');
+} catch (e) { pendingImport = null; after('Not imported: ' + (e && e.message ? e.message : 'unreadable file') + ' Your current progress is unchanged.'); }
 });
 rd.readAsText(fl);
 });
+let undoBtn = null;
+if (undoImport) {
+undoBtn = U.el('button', { type: 'button', class: 'btn', 'data-import': 'undo' }, 'Undo import');
+undoBtn.addEventListener('click', () => { const was = undoImport; undoImport = null; S.replace(was); applyTheme(); after('Import undone: your earlier progress is back.'); });
+}
 const reset = U.el('button', { type: 'button', class: 'btn danger' }, 'Reset progress');
 const resetOpts = U.el('div', { class: 'resetopts' });
 const resetHook = step => {
@@ -6864,8 +7001,8 @@ S.reset(); after('Progress erased.' + more);
 });
 resetHook('draw');
 resetOpts.hidden = true; // the reset choices appear with the first press
-app.appendChild(U.el('details', { class: 'setgroup data' }, [U.el('summary', { id: 'data-h' }, 'Your data'),
-U.el('div', { class: 'actions wrap' }, [exp, U.el('label', { class: 'btn filebtn' }, ['Import progress (.json)', file]), reset]), resetOpts, msg,
+app.appendChild(U.el('details', { class: 'setgroup data', open: !!pendingImport }, [U.el('summary', { id: 'data-h' }, 'Your data'),
+U.el('div', { class: 'actions wrap' }, [exp, U.el('label', { class: 'btn filebtn' }, ['Import progress (.json)', file]), undoBtn, reset]), ask, resetOpts, msg,
 U.el('p', { class: 'muted small' }, 'Progress is kept only in this browser (one storage key, ' + pack.storageKey + '). If storage is blocked, it lasts until you close the page: export it to keep it. Nothing is sent anywhere.')]));
 }
 render();
