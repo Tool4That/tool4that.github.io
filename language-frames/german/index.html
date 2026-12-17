@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <!-- tool4that:head -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-nW+0yXqKbjz+LAE4S2NNKc0pym4rYfg24c/jsd8h+Q4='; style-src 'unsafe-inline'; img-src data:; font-src data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-YDZqkpA7KpV8FotpJ78ZjuPp6gJGVyGL4OTgsF6nmOk='; style-src 'unsafe-inline'; img-src data:; font-src data:; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <link rel="canonical" href="https://freeapp4that.store/language-frames/german/">
 <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%20100%20100%27%3E%3Ctext%20y%3D%27.9em%27%20font-size%3D%2790%27%3E%F0%9F%A7%A9%3C%2Ftext%3E%3C%2Fsvg%3E">
@@ -221,6 +221,8 @@ summary { cursor: pointer; font-weight: 600; padding: 10px 0; }
 .tcard.daily h3 { display: flex; align-items: center; gap: 6px; }
 .tcard.daily.done h3 .ico { color: var(--st-ok); }
 .tcard.daily .btn { margin-top: var(--sp-2); }
+details.more { margin-top: var(--sp-4); }
+details.more > summary { min-height: 44px; display: flex; align-items: center; }
 .orh { margin: var(--sp-4) 0 0; font-size: var(--fs-xs); font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
 .pathset { margin: var(--sp-3) 0; }
 .pathset .choices { max-width: 46rem; }
@@ -346,6 +348,8 @@ background: var(--bg); border-top: 1px solid var(--line);
 .affix { font-size: var(--fs-form); font-weight: 600; }
 .tin { min-height: 44px; font: inherit; font-size: var(--fs-form); padding: 6px 10px; border: 2px solid var(--border); border-radius: var(--r-m); background: var(--surface); color: var(--text); max-width: 100%; }
 .tin:focus-visible { border-color: var(--focus); }
+.tin.wrong { border-color: var(--st-bad); border-style: dashed; }
+.slotnote { display: block; color: var(--text); font-weight: 600; }
 .tin[readonly] { background: var(--surface2); }
 .two { display: flex; flex-wrap: wrap; gap: 0 var(--sp-5); }
 .two .field { flex: 1 1 260px; }
@@ -451,7 +455,7 @@ p.badge { margin: 0 0 var(--sp-2); }
 .badge.again { border-style: dashed; border-color: var(--st-info); color: var(--text); }
 .capnote { max-width: 60ch; margin: 0 0 var(--sp-2); padding-left: var(--sp-2); border-left: 3px solid var(--line); }
 @media (max-width: 480px) {
-.runbar .count { white-space: normal; text-align: right; line-height: 1.2; font-size: var(--fs-s); max-width: 9em; }
+.runbar .count { white-space: nowrap; text-align: right; line-height: 1.2; font-size: var(--fs-s); }
 }
 .plain th, .plain td { border: 1px solid var(--line); padding: 6px 10px; text-align: left; }
 .plain thead th { background: var(--surface2); }
@@ -547,6 +551,7 @@ main { padding-top: var(--sp-2); padding-bottom: var(--sp-5); }
 .seg-pron { color: var(--g-sep); border: 1px solid currentColor; border-radius: 4px; padding: 0 3px; }
 .seg-pre { font-weight: 700; text-decoration: underline double; text-decoration-thickness: 1px; text-underline-offset: 3px; }
 .tile[aria-pressed="true"] .seg-spell, .tile[aria-pressed="true"] .seg-pron { color: var(--accent-text); }
+mark.fix .seg { color: inherit; }
 mark.fix { background: var(--change-bg); color: var(--text); font-weight: 700; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 3px; border-radius: 3px; padding: 0 1px; }
 .gridwrap.extras { margin: 12px 0; }
 .grid .tshort { display: none; }
@@ -894,6 +899,35 @@ U.norm = s => String(s == null ? '' : s).replace(/\s+/g, ' ').trim().toLowerCase
 U.foldPairs = [];
 U.setFold = pairs => { U.foldPairs = pairs.slice(); };
 U.fold = s => { let t = U.norm(s); U.foldPairs.forEach(p => { t = t.split(p[0]).join(p[1]); }); return t; };
+U.loosePairs = [];
+U.setLoose = pairs => { U.loosePairs = pairs.slice(); };
+U.loose = s => { let t = U.norm(s); U.loosePairs.forEach(p => { t = t.split(p[0]).join(p[1]); }); return U.fold(t); };
+U.marksOnly = (a, b) => U.fold(a) === U.fold(b) || (U.loosePairs.length > 0 && U.loose(a) === U.loose(b));
+let realSet = null, realPack = null;
+U.isReal = function (w) {
+const pack = LF.pack;
+if (!pack || !w) return false;
+if (realPack !== pack) {
+realPack = pack; realSet = new Set();
+const add = s => U.norm(s).split(/[\s/]+/).forEach(x => { x = x.replace(/[.,;:!?"“”()]/g, ''); if (x) realSet.add(x); });
+const f = pack.frame, ents = pack.lexicon && pack.lexicon.entries;
+if (f && f.cell && f.columns && f.rowGroups && ents) ents.forEach(e => f.rowGroups.forEach(g => g.rows.forEach(r => f.columns.forEach(c => {
+try { const cell = f.cell(e.id, r.id, c.id); add((Array.isArray(cell) ? cell : [cell]).map(x => (typeof x === 'string' ? x : (x && x.t) || '')).join('')); } catch (err) { /* no such cell */ }
+}))));
+if (Array.isArray(pack.realWords)) pack.realWords.forEach(add);
+}
+const x = U.norm(w).replace(/[.,;:!?"“”()]/g, '');
+return realSet.has(x) || (typeof pack.realWords === 'function' && !!pack.realWords(x));
+};
+U.realSlip = function (typed, accepts) {
+const tw = U.norm(typed).split(' ');
+for (const a of accepts || []) {
+const aw = U.norm(a).split(' ');
+if (aw.length !== tw.length || !U.marksOnly(a, typed)) continue;
+for (let k = 0; k < tw.length; k++) if (tw[k] !== aw[k] && U.isReal(tw[k])) return tw[k];
+}
+return null;
+};
 U.caseMatters = false;
 U.setCase = on => { U.caseMatters = !!on; };
 const keepCase = s => String(s == null ? '' : s).replace(/\s+/g, ' ').trim();
@@ -901,6 +935,7 @@ function caseOk(typed, want, initial) {
 if (typed === want) return true;
 return initial !== false && typed.slice(1) === want.slice(1) && typed.charAt(0).toLowerCase() === want.charAt(0).toLowerCase();
 }
+const nearOrReal = (typed, want) => { const w = U.realSlip(typed, [want]); return w ? { status: 'wrong', real: w, suggestion: want } : { status: 'near', suggestion: want }; };
 U.judge = function (input, accepts, strip, o) {
 const n = U.norm(input), raw = keepCase(input), initial = o && o.initial;
 if (!n) return { status: 'empty' };
@@ -918,7 +953,11 @@ if (!caseMiss) caseMiss = { status: 'near', suggestion: accepts[k], reason: 'cas
 if (caseMiss) return caseMiss;
 for (const c of cands) {
 const f = U.fold(c[0]);
-for (let k = 0; k < acc.length; k++) if (U.fold(acc[k]) === f) return { status: 'near', suggestion: accepts[k] };
+for (let k = 0; k < acc.length; k++) if (U.fold(acc[k]) === f) return nearOrReal(c[0], accepts[k]);
+}
+if (U.loosePairs.length) for (const c of cands) {
+const l = U.loose(c[0]);
+for (let k = 0; k < acc.length; k++) if (U.loose(acc[k]) === l) return nearOrReal(c[0], accepts[k]);
 }
 return { status: 'wrong' };
 };
@@ -1003,6 +1042,7 @@ S.DUE_SHOWN = 40;
 S.dueLabel = n => (n > S.DUE_SHOWN ? S.DUE_SHOWN + '+' : String(n));
 S.LOAD_LOW = 30;
 S.LOAD_HIGH = 60;
+const LR = 12;
 let key = null, state = blank(), pools = {};
 function blank() { return { v: 1, m: 3, theme: 'auto', items: {}, cells: {}, prefs: {}, last: '', nd: { d: '', n: 0 }, rv: { d: '', n: 0 }, learn: [] }; }
 const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
@@ -1047,7 +1087,8 @@ const o = out.cells[k] = { first: typeof c.first === 'string' ? c.first.slice(0,
 if (day(c.c0)) o.c0 = c.c0;
 if (day(c.c1)) o.c1 = c.c1;
 if (c.rs === true) o.rs = true;
-if (day(c.dd)) { o.dd = c.dd; o.dn = int(c.dn, 0, 1e6); o.dk = int(c.dk, 0, o.dn); }
+if (Array.isArray(c.lr)) { const lr = c.lr.slice(-LR).filter(x => x === 0 || x === 1); if (lr.length) o.lr = lr; }
+else if (day(c.dd)) { const dn = Math.min(LR, int(c.dn, 0, 1e6)), dk = Math.min(dn, int(c.dk, 0, 1e6)); if (dn) o.lr = Array(dn - dk).fill(0).concat(Array(dk).fill(1)); }
 if (day(c.dc)) o.dc = c.dc;
 if (day(c.dp) && o.dc) o.dp = c.dp;
 });
@@ -1060,7 +1101,15 @@ dueNow(out, cid, today);
 cleanPath(out);
 const dy = cleanDay(p.dy);
 if (dy) out.dy = dy;
+const cu = cleanCatch(p.cu);
+if (cu) out.cu = cu;
 return out;
+}
+const ids20 = a => (Array.isArray(a) ? a.filter(id => typeof id === 'string' && ID.test(id)).slice(0, 20) : []);
+function cleanCatch(x) {
+if (!x || typeof x !== 'object' || !day(x.d)) return null;
+const p = ids20(x.p);
+return { d: x.d, p, ok: ids20(x.ok).filter(id => p.indexOf(id) >= 0), x: (Array.isArray(x.x) ? x.x : []).filter(c => typeof c === 'string' && CELL.test(c)).slice(0, 40) };
 }
 const PARTS = ['review', 'focus', 'scene', 'produce'];
 const SCENE = /^[\p{L}\p{N} ’'.,!?¿¡:()-]{0,80}$/u;
@@ -1085,8 +1134,10 @@ if (own(pr, 'place.ok')) {
 const ok = typeof pr['place.ok'] === 'string' ? pr['place.ok'].split(',').filter(c => CELL.test(c)) : [];
 if (ok.length) pr['place.ok'] = ok.join(','); else delete pr['place.ok'];
 }
-if (pr.path !== 'immersion') { delete pr['place.next']; delete pr['place.ok']; }
+Object.keys(pr).forEach(k => { const m = /^place\.stage\.(.+)$/.exec(k); if (m && !(CELL.test(m[1]) && Number.isInteger(pr[k]) && pr[k] >= 0 && pr[k] <= 9)) delete pr[k]; });
+if (pr.path !== 'immersion') forgetPlace(pr);
 }
+const forgetPlace = pr => Object.keys(pr).forEach(k => { if (/^place\./.test(k)) delete pr[k]; });
 S.clean = clean;
 const dueNow = (st, cid, today) => Object.keys(st.items).forEach(k => { if (k.indexOf(cid + ':') === 0 && st.items[k].d > today) st.items[k].d = today; });
 function strongM2(st, cid) {
@@ -1137,7 +1188,7 @@ try { window.localStorage.setItem(key, JSON.stringify(state)); return true; } ca
 };
 S.get = () => state;
 S.replace = function (p) { const c = clean(p); if (!c) return false; state = c; S.save(); return true; };
-S.reset = function () { const t = state.theme, pr = state.prefs; state = blank(); state.theme = t; state.prefs = pr; ['path', 'place.next', 'place.ok', 'daily.d'].forEach(k => { delete pr[k]; }); S.save(); };
+S.reset = function () { const t = state.theme, pr = state.prefs; state = blank(); state.theme = t; state.prefs = pr; ['path', 'daily.d'].forEach(k => { delete pr[k]; }); forgetPlace(pr); S.save(); };
 S.setTheme = function (t) { state.theme = t; S.save(); };
 S.setLast = function (r) { if (ROUTE.test(r) && state.last !== r) { state.last = r; S.save(); } };
 S.pref = function (name, value) {
@@ -1160,16 +1211,61 @@ if (dy) state.dy = dy; else delete state.dy;
 }
 S.save();
 };
+S.CATCH_GAP = 7; S.CATCH_DAYS = 3; S.CATCH_NEW = 3;
+const reviewable = k => !/^L\./.test(k);
+S.lastActive = function () { let t = ''; Object.keys(state.items).forEach(k => { const x = state.items[k]; if (reviewable(k) && x.t > t) t = x.t; }); return t; };
+S.catchUp = function (d) {
+d = d || U.today();
+let cu = state.cu;
+if (!(cu && U.days(cu.d, d) >= 0 && U.days(cu.d, d) < S.CATCH_DAYS)) {
+const last = S.lastActive();
+if (!last || U.days(last, d) < S.CATCH_GAP) return null;
+const byCell = {};
+S.due(d).forEach(k => { const c = S.cellOf(k); (byCell[c] = byCell[c] || []).push(k); });
+const lists = Object.keys(byCell).filter(c => byCell[c].length >= 3).map(c => byCell[c].sort((a, b) => {
+const x = state.items[a], y = state.items[b];
+return (x.d < y.d ? -1 : x.d > y.d ? 1 : 0) || (x.b || 0) - (y.b || 0) || (a < b ? -1 : 1);
+}).slice(0, 2));
+const p = [];
+for (let k = 0; k < 2; k++) lists.forEach(l => { if (l[k] && p.length < 20) p.push(l[k]); });
+cu = state.cu = { d, p, ok: [], x: [] };
+S.save();
+}
+const done = id => cu.ok.indexOf(id) >= 0 || cu.x.indexOf(S.cellOf(id)) >= 0;
+return { d: cu.d, first: cu.d === d, all: cu.p.slice(), probes: cu.d === d ? cu.p.filter(id => !done(id)) : [] };
+};
+const catching = d => !!(state.cu && U.days(state.cu.d, d) >= 0 && U.days(state.cu.d, d) < S.CATCH_DAYS);
+const jitter = id => { let h = 0; for (let k = 0; k < id.length; k++) h = (h * 31 + id.charCodeAt(k)) % 997; return (h % 3) - 1; };
+function probed(id, ok, d) {
+const cu = state.cu, cid = S.cellOf(id);
+if (!cu || cu.d !== d || cu.p.indexOf(id) < 0 || cu.x.indexOf(cid) >= 0) return;
+if (!ok) { cu.x.push(cid); return; }
+if (cu.ok.indexOf(id) < 0) cu.ok.push(id);
+const mine = cu.p.filter(k => S.cellOf(k) === cid);
+if (!mine.every(k => cu.ok.indexOf(k) >= 0)) return;
+Object.keys(state.items).forEach(k => {
+const it = state.items[k];
+if (S.cellOf(k) !== cid || mine.indexOf(k) >= 0 || !(it.b >= 2) || it.d > d) return;
+it.d = U.addDays(d, Math.max(1, BOX[it.b] + jitter(k)));
+});
+}
 const practised = st => !!(Object.keys(st.items).length || Object.keys(st.cells).length || st.learn.length);
 S.placement = () => ({ path: own(state.prefs, 'path') ? state.prefs.path : practised(state) ? 'known' : '', next: state.prefs['place.next'] || '', ok: String(state.prefs['place.ok'] || '').split(',').filter(Boolean) });
+S.startStages = function () {
+const pr = state.prefs, stages = {};
+if (pr.path === 'immersion') Object.keys(pr).forEach(k => { const m = /^place\.stage\.(.+)$/.exec(k); if (m) stages[m[1]] = pr[k]; });
+return stages;
+};
 S.setPath = function (p) {
 if (PATHS.indexOf(p) < 0) return;
 state.prefs.path = p;
-if (p !== 'immersion') { delete state.prefs['place.next']; delete state.prefs['place.ok']; }
+if (p !== 'immersion') forgetPlace(state.prefs);
 S.save();
 };
-S.setPlacement = function (next, ok) {
+S.setPlacement = function (next, ok, stages) {
 state.prefs.path = 'immersion';
+forgetPlace(state.prefs);
+Object.keys(stages || {}).forEach(c => { const v = stages[c]; if (CELL.test(c) && Number.isInteger(v) && v > 0 && v <= 9) state.prefs['place.stage.' + c] = v; });
 if (next && CELL.test(next)) state.prefs['place.next'] = next; else delete state.prefs['place.next'];
 const list = (ok || []).filter(c => CELL.test(c)).join(',');
 if (list && prefOk(list)) state.prefs['place.ok'] = list; else delete state.prefs['place.ok'];
@@ -1191,7 +1287,10 @@ S.learnDone = function (k) { if (LEARN.test(k) && state.learn.indexOf(k) < 0) { 
 S.reviewedToday = d => (state.rv.d === (d || U.today()) ? state.rv.n : 0);
 S.load = d => S.reviewedToday(d) + S.due(d).length;
 S.newAllowance = function (d) {
-const L = S.load(d), cap = L <= S.LOAD_LOW ? S.NEW_PER_DAY : L >= S.LOAD_HIGH ? 0 : Math.round(S.NEW_PER_DAY * (S.LOAD_HIGH - L) / (S.LOAD_HIGH - S.LOAD_LOW));
+d = d || U.today();
+const L = S.load(d);
+let cap = L <= S.LOAD_LOW ? S.NEW_PER_DAY : L >= S.LOAD_HIGH ? 0 : Math.round(S.NEW_PER_DAY * (S.LOAD_HIGH - L) / (S.LOAD_HIGH - S.LOAD_LOW));
+if (catching(d)) cap = Math.max(cap, S.CATCH_NEW);
 return Math.max(0, cap - S.newToday(d));
 };
 const boxFor = g => { let k = 0; while (k < 5 && BOX[k + 1] <= g) k++; return k; };
@@ -1214,10 +1313,11 @@ state.rv.n++;
 it.r.push(ok ? 1 : 0);
 if (it.r.length > 3) it.r = it.r.slice(-3);
 it.t = d;
-if (!ok) it.b = 1;
+if (!ok && o.hold) it.b = Math.max(1, it.b || 0);
+else if (!ok) it.b = 1;
 else if (!(it.d > d)) it.b = Math.min(5, Math.max((it.b || 0) + 1, it.b ? boxFor(gap) : 0));
 else it.b = Math.max(1, it.b || 0);
-it.d = U.addDays(d, BOX[it.b]);
+it.d = U.addDays(d, !ok && o.hold ? 1 : BOX[it.b]);
 it.k = o.format === 'choice' ? 'c' : 'p';
 if (ok) it.ld = d;
 if (ok && it.k === 'p') { it.p = 1; it.pd = d; }
@@ -1228,15 +1328,16 @@ c.n = (c.n || 0) + 1;
 if (ok && d !== c.first) c.later = true;
 if (ok) { if (!c.c0 || d < c.c0) c.c0 = d; if (!c.c1 || d > c.c1) c.c1 = d; }
 if (c.c0 && U.days(c.c0, d) >= 3) {
-if (c.dd !== d) { c.dd = d; c.dn = 0; c.dk = 0; }
-c.dn++;
-if (ok) c.dk++;
-const pre = cid + ':';
+c.lr = (c.lr || []).concat(ok ? 1 : 0).slice(-LR);
+delete c.dd; delete c.dn; delete c.dk;
+const pre = cid + ':', from = U.addDays(c.c0, 3);
 let right = 0;
-Object.keys(state.items).forEach(k => { if (k.indexOf(pre) === 0 && state.items[k].ld === d) right++; });
-if (right >= checkItems(cid) && c.dk / c.dn >= 0.75) { if (c.dc !== d) { if (c.dc) c.dp = c.dc; c.dc = d; } }
+Object.keys(state.items).forEach(k => { if (k.indexOf(pre) === 0 && state.items[k].ld >= from) right++; });
+const good = c.lr.reduce((a, b) => a + b, 0);
+if (right >= checkItems(cid) && good / c.lr.length >= 0.75) { if (!c.dc) c.dc = d; }
 else if (c.dc === d) { if (c.dp) c.dc = c.dp; else delete c.dc; delete c.dp; }
 }
+probed(id, ok && !o.hold, d);
 S.save();
 };
 const needItems = cid => Math.min(6, pools[cid] || 6);
@@ -1245,7 +1346,9 @@ S.due = function (d) {
 d = d || U.today();
 return Object.keys(state.items).filter(k => { const it = state.items[k]; return it.b >= 1 && it.d <= d && !/^L\./.test(k); });
 };
-S.RULE = 'Strong = at least 12 results over 6 different items, 80% or more correct, then a check 3 or more days later: 4 different items right on one day (75% of that day\'s answers or more), including one typed answer on this topic.';
+S.RULE = 'Strong = at least 12 results over 6 different items, 80% or more correct, then, 3 or more days later, 4 different items right (75% of your later answers or more), including one typed answer on this topic; in a level with steps, all its steps.';
+let stages = null;
+S.setStages = fn => { stages = typeof fn === 'function' ? fn : null; };
 S.cellStats = function (cid, today) {
 today = today || U.today();
 let n = 0, correct = 0, missed = 0, distinct = 0, due = 0, choice = 0, produce = 0;
@@ -1272,15 +1375,19 @@ const missing = [];
 if (n < needN) missing.push(U.plural('more result', needN - n));
 if (distinct < need) missing.push(U.plural('more different item', distinct ? need - distinct : need));
 if (n && correct / n < 0.8) missing.push('80% or more correct');
-if (!checked) missing.push('a check 3 or more days after your first right answer: ' + U.plural('different item', checkItems(cid)) + ' right on one day');
+if (!checked) missing.push('a check 3 or more days after your first right answer: ' + U.plural('different item', checkItems(cid)) + ' right (75% of your later answers or more)');
 if (choiceCell && !prodOk) missing.push('one typed answer on this topic, 3 or more days after your first right answer');
+let sg = null;
+if (n && stages) { try { sg = stages(cid); } catch (e) { sg = null; } }
+const sofar = !!(sg && !sg.done && !missing.length) ? { k: sg.index + 1, of: sg.of } : null;
+if (sg && !sg.done) missing.push((sg.of - sg.index === 1 ? 'step ' + sg.of : 'steps ' + (sg.index + 1) + '–' + sg.of) + ' of this level (not met yet)');
 const strong = n > 0 && !missing.length;
-const recheck = !strong && !!(c && c.rs);
+const recheck = !strong && !!(c && c.rs) && !checked;
 const level = n === 0 ? 'explore' : strong ? 'strong' : 'revisit';
 const fading = strong && !!(c && c.c1) && U.days(c.c1, today) > 35;
-return { n, correct, pct, missed, level, attempts: c ? c.n : 0, later: !!(c && c.later), distinct, due, recheck, fading, spaced: checked, checked, missing };
+return { n, correct, pct, missed, level, attempts: c ? c.n : 0, later: !!(c && c.later), distinct, due, recheck, fading, spaced: checked, checked, missing, sofar };
 };
-S.label = st => (st.level === 'explore' ? 'New' : st.level === 'revisit' ? (st.recheck ? 'Due for a check' : 'Practising')
+S.label = st => (st.level === 'explore' ? 'New' : st.level === 'revisit' ? (st.sofar ? 'Strong so far · step ' + st.sofar.k + ' of ' + st.sofar.of : st.recheck ? 'Due for a check' : 'Practising')
 : st.fading ? 'Strong · fading' : st.due ? 'Strong · due' : 'Strong');
 })(LF);
 /* js/shell/keys.js */
@@ -1784,7 +1891,13 @@ if (td.querySelector('.covbtn')) return;
 td.classList.add('cov');
 const hide = on => Array.prototype.forEach.call(td.querySelectorAll(COVER_SEGS), s => { if (on) s.setAttribute('aria-hidden', 'true'); else s.removeAttribute('aria-hidden'); });
 hide(true);
-const b = U.el('button', { type: 'button', class: 'covbtn', 'aria-pressed': 'false', 'aria-label': 'Show the ending' });
+const tr = td.closest('tr'), tbl = td.closest('table'), idx = tr ? Array.prototype.indexOf.call(tr.children, td) : -1;
+const heads = tbl && tbl.tHead ? tbl.tHead.rows[tbl.tHead.rows.length - 1] : null;
+const nm = el => { if (!el) return ''; const c = el.cloneNode(true); Array.prototype.forEach.call(c.querySelectorAll('button, .sr'), x => x.remove()); return c.textContent.replace(/\s+/g, ' ').trim(); };
+const first = el => (el && el.firstElementChild && !el.firstElementChild.matches('button') ? el.firstElementChild : el);
+const rh = tr && (tr.querySelector('th') || tr.children[0]);
+const rowName = nm(first(rh)), colName = heads && idx >= 0 ? nm(first(heads.children[idx])) : '', cap = tbl && tbl.caption ? nm(tbl.caption) : '';
+const b = U.el('button', { type: 'button', class: 'covbtn', 'aria-pressed': 'false', 'aria-label': 'Ending for ' + [rowName, colName].filter(Boolean).join(', ') + (cap ? ' (' + cap + ')' : '') });
 b.addEventListener('click', () => {
 const open = b.getAttribute('aria-pressed') !== 'true';
 b.setAttribute('aria-pressed', String(open));
@@ -1803,19 +1916,30 @@ const SESSION = 8, REVIEW_MAX = 15, REVIEW_MIN = 10, AGAIN_MAX = 2;
 LF.runner = {};
 LF.LEVELS = ['Remember', 'Understand', 'Apply', 'Analyze', 'Evaluate', 'Create'];
 const reduced = () => window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-const STAGE_KNOWN = 6;
+const STAGE_KNOWN = 10, STAGE_LATER = 6, STAGE_PCT = 0.8;
 const stagesFor = cell => { const c = cell && LF.pack && LF.pack.stages && LF.pack.stages.cells; return (c && c[cell]) || null; };
 function stageOf(st, id) { for (let k = 0; k < st.length; k++) if (st[k].test(id)) return k; return st.length - 1; }
 const everRight = it => !!it && (!!it.ld || it.r.indexOf(1) >= 0);
-function stageState(st, pool) {
-const size = st.map(() => 0), known = st.map(() => 0);
-pool.forEach(id => { const k = stageOf(st, id); size[k]++; if (everRight(S.item(id))) known[k]++; });
-let cur = st.length - 1;
-for (let k = 0; k < st.length; k++) if (known[k] < Math.min(STAGE_KNOWN, size[k])) { cur = k; break; }
-return { cur, size, known };
+const startOf = cell => { const p = cell && S.startStages ? S.startStages() : null; return (p && p[cell]) || 0; };
+function stageState(st, pool, cell) {
+const start = startOf(cell);
+const size = st.map(() => 0), known = st.map(() => 0), later = st.map(() => 0), seen = st.map(() => 0), last = st.map(() => 0);
+pool.forEach(id => {
+const k = stageOf(st, id), it = S.item(id);
+size[k]++;
+if (!it) return;
+if (everRight(it)) known[k]++;
+if (it.b >= 2) later[k]++;
+seen[k]++;
+if (it.r[it.r.length - 1] === 1) last[k]++;
+});
+const met = k => k < start || known[k] >= Math.min(STAGE_KNOWN, size[k]) && later[k] >= Math.min(STAGE_LATER, size[k]) && (!size[k] || (seen[k] > 0 && last[k] / seen[k] >= STAGE_PCT));
+let cur = st.length - 1, all = true;
+for (let k = 0; k < st.length; k++) if (!met(k)) { cur = k; all = false; break; }
+return { cur, size, known, all };
 }
-function stagedFresh(st, fresh, pool) {
-const cur = stageState(st, pool).cur, now = [], early = [];
+function stagedFresh(st, fresh, pool, cell, maxStage) {
+const cur = Math.min(stageState(st, pool, cell).cur, maxStage == null ? Infinity : maxStage), now = [], early = [];
 fresh.forEach(id => { const k = stageOf(st, id); if (k === cur) now.push(id); else if (k < cur) early.push(id); });
 const coreFirst = list => { const c = [], r = []; U.shuffle(list).forEach(id => { const g = st[stageOf(st, id)]; (g.core && g.core(id) ? c : r).push(id); }); return c.concat(r); };
 const a = coreFirst(now), b = coreFirst(early), out = [];
@@ -1825,18 +1949,31 @@ return out;
 LF.runner.stage = function (cell, level) {
 const st = stagesFor(cell);
 if (!st) return null;
-const k = stageState(st, level.pool()).cur;
-return { index: k, of: st.length, title: st[k].title };
+const s = stageState(st, level.pool(), cell);
+return { index: s.cur, of: st.length, title: st[s.cur].title, done: s.all };
 };
 function learnFor(cell, level, id) {
 const st = stagesFor(cell);
-if (!st || S.item(id)) return null;
+if (!st) return moduleCard(cell, id);
+if (S.item(id)) return null;
 const k = stageOf(st, id), key = cell + '#' + (k + 1);
 if (!st[k].learn || S.learnSeen(key)) return null;
 if (stageState(st, level.pool()).known[k] > 0) return null;
 return { key, k, of: st.length, stage: st[k] };
 }
 LF.runner.learnFor = learnFor;
+function moduleCard(cell, id) {
+const m = /^([A-Za-z0-9]+)\.([1-6])$/.exec(cell || ''), pack = LF.pack;
+if (!m || S.item(id) || !pack) return null;
+const mod = pack.modules.filter(x => x.id === m[1])[0];
+if (!mod || mod.soon || sceneMod(mod) || !mod.levels[+m[2]]) return null;
+for (let n = 1; n <= 6; n++) if (S.learnSeen(m[1] + '.' + n + '#0')) return null;
+const pre = m[1] + '.';
+if (Object.keys(S.get().items).some(k => k.indexOf(pre) === 0)) return null;
+const given = pack.stages && pack.stages.modules && pack.stages.modules[m[1]];
+const rule = (mod.blurb || '') + (mod.blurbs && mod.blurbs[+m[2]] ? ' This level: ' + mod.blurbs[+m[2]] : '');
+return { key: cell + '#0', k: -1, of: 0, module: true, stage: { title: mod.title, learn: given ? Object.assign({ rule }, given) : { rule } } };
+}
 function order(level, exclude, o) {
 o = o || {};
 const today = o.day || U.today(), pool = level.pool(), st = stagesFor(o.cell);
@@ -1851,7 +1988,7 @@ else seen.push(id);
 });
 const old = U.shuffle(seen).sort((a, b) => (S.item(a).t < S.item(b).t ? -1 : S.item(a).t > S.item(b).t ? 1 : 0));
 due.sort((a, b) => { const x = S.item(a), y = S.item(b); return x.d < y.d ? -1 : x.d > y.d ? 1 : x.b - y.b; });
-return U.shuffle(missed).concat(due, (st ? stagedFresh(st, fresh, pool) : U.shuffle(fresh)).slice(0, newRoom(level, today, o)), old);
+return U.shuffle(missed).concat(due, (st ? stagedFresh(st, fresh, pool, o.cell, o.maxStage) : U.shuffle(fresh)).slice(0, newRoom(level, today, o)), old);
 }
 LF.runner.order = order;
 function newRoom(level, today, o) {
@@ -1882,6 +2019,24 @@ let k = list.length - 1;
 while (k >= 0 && !(list[k].r === 'end' && list[k].t)) k--;
 return k < 0 ? null : { stem: segText(list.slice(0, k)), end: list[k].t, change: list.slice(0, k).some(x => x.r === 'change') };
 }
+LF.runner.realForm = function (pack, item, fd, typed) {
+let t = U.norm(typed);
+if (!t) return false;
+const strip = (fd && fd.strip) || [], acc = ((fd && fd.accept) || []).map(U.norm);
+const cands = [t];
+strip.forEach(w => { const p = U.norm(w) + ' '; if (t.indexOf(p) === 0) cands.push(t.slice(p.length)); });
+if (cands.some(c => acc.indexOf(c) >= 0)) return false;
+const ref = item ? refFor(pack, item) : null;
+if (ref && pack.frame && pack.frame.cell) {
+const f = pack.frame, forms = [];
+rowsOf(pack).forEach(r => f.columns.forEach(c => {
+if (!c.available && c.id !== ref.col) return;
+try { const cell = f.cell(ref.entry, r.id, c.id), sp = splitForm(cell); forms.push(U.norm(segText(cell))); if (ref.ending && sp) forms.push(U.norm(sp.end)); } catch (e) { /* no such cell */ }
+}));
+if (cands.some(c => c && forms.indexOf(c) >= 0)) return true;
+}
+return cands.some(c => !!U.realSlip(c, acc));
+};
 LF.runner.diagnose = function (pack, item, fd, typed) {
 const ref = refFor(pack, item);
 if (pack.stages && pack.stages.diagnose) { const d = pack.stages.diagnose(item, typed, ref); if (d) return d; }
@@ -1993,21 +2148,31 @@ if (lc && !learned.has(lc.key)) { learned.add(lc.key); est += LEARN_SEC; }
 return Object.assign({ cell: c.cell, ids: ids.slice(), est, kind: k, part, fresh }, extra || {});
 };
 const add = st => { if (!st || st.ids.some(i => used.has(i))) return false; st.ids.forEach(i => used.add(i)); steps.push(st); return true; };
+const cu = S.catchUp ? S.catchUp(day) : null;
 const allow = Math.floor(S.newAllowance(day) + 1e-9);
+if (cu) cu.probes.forEach(id => { const c = byId(S.cellOf(id)); if (c && !c.level.batch && steps.length < DAILY_BEHIND && secs() < DAILY_SEC * 0.7) add(make(c, [id], 'review', { probe: true })); });
 const dues = dueSteps(pack, day, 40);
 const backlog = () => dues.some(s => !s.ids.some(i => used.has(i)));
 dues.forEach(s => { if (steps.length < DAILY_REVIEWS && secs() < DAILY_SEC * 0.6) add(make(byId(s.cell), s.ids, 'review')); });
 const behind = backlog();
-if (behind) dues.forEach(s => { if (steps.length < DAILY_BEHIND && secs() < DAILY_SEC * 0.8) add(make(byId(s.cell), s.ids, 'review')); });
+if (behind) dues.forEach(s => { if (steps.length < DAILY_BEHIND && secs() < DAILY_SEC * (cu ? 0.7 : 0.8)) add(make(byId(s.cell), s.ids, 'review')); });
 const sg = o.suggest !== undefined ? o.suggest : LF.map && LF.map.suggest ? LF.map.suggest(pack) : null;
 const sc = sg ? all.filter(c => c.module === sg.module && c.n === sg.n)[0] : null;
 let tail = [];
 const SC = LF.scenes;
 if (SC && SC.pickForToday && SC.flow && SC.queue) {
 try {
-const p = SC.pickForToday(S), flow = SC.flow(p.id);
-const reply = flow.filter(id => SC.items[id] && SC.items[id].kind === 'reply')[0], q0 = (p.items || []).filter(id => SC.items[id] && SC.items[id].kind === 'mcq')[0];
-[q0, reply].forEach(id => { if (!id) return; const q = SC.queue([id])[0], st = make(byId(q.cell), q.ids, 'scene', { scene: p.title }); if (st) tail.push(st); });
+const p = SC.pickForToday(S);
+const ofScene = n => { const c = byId('M5.' + n); return c ? c.level.pool().filter(id => id.indexOf('M5.' + n + ':' + p.id + '.') === 0) : []; };
+const t = id => (S.item(id) ? S.item(id).t : '');
+const pick = (list, freshOk) => { const un = list.filter(id => !S.item(id)), seen = list.filter(id => S.item(id)).sort((a, b) => (t(a) < t(b) ? -1 : t(a) > t(b) ? 1 : 0));
+return (freshOk && un[0]) || seen[0] || un[0] || null; };
+const reply = pick(ofScene(6), allow >= 1);
+const norm = s => U.fold(String(s || '').replace(/\[\[|\]\]/g, '')).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+const model = reply ? norm((byId('M5.6') ? byId('M5.6').level.make([reply]) : {}).model) : '';
+const qs = ofScene(2), clean = qs.filter(id => { const it = byId('M5.2').level.make([id]); return !model || norm(it.prompt).indexOf(model) < 0; });
+const q0 = pick(clean.length ? clean : qs, allow - (reply && !S.item(reply) ? 1 : 0) >= 1);
+(clean.length ? [q0, reply] : [reply, q0]).forEach(id => { if (!id) return; const q = SC.queue([id])[0], st = make(byId(q.cell), q.ids, 'scene', { scene: p.title }); if (st) tail.push(st); });
 if (nFresh(tail) > allow) tail = tail.filter(s => !(s.fresh && !produced(s.kind))); // the reply before the question
 if (nFresh(tail) > allow || !tail.some(s => produced(s.kind))) tail = [];
 } catch (e) { tail = []; }
@@ -2021,7 +2186,7 @@ return false;
 }));
 }
 tail.forEach(s => s.ids.forEach(i => used.add(i)));
-const cap = Math.max(0, Math.min(behind ? 1 : DAILY_NEW, allow - nFresh(tail)));
+const cap = Math.max(0, Math.min(cu ? S.CATCH_NEW : behind ? 1 : DAILY_NEW, allow - nFresh(tail)));
 let fresh = 0;
 const focus = (max, until) => {
 let n = 0;
@@ -2079,9 +2244,54 @@ let next = miss ? miss.cell : null;
 if (!next) { const u = list.filter(c => !tested.some(t => t.cell === c.cell))[0]; next = u ? u.cell : null; }
 return { right: known.length, total: tested.length, next, known, all: !miss };
 };
+const PLACE_MAX = 16, PLACE_TYPED = ['type'];
+LF.runner.PLACE_MAX = PLACE_MAX;
+const typedKind = k => PLACE_TYPED.indexOf(k) >= 0 || (!!LF.kinds[k] && LF.kinds[k].format === 'produce' && /type$/.test(k));
+LF.runner.placementLadder = function (pack) {
+const list = placeCells(pack), sc = pack.stages || {};
+let order0 = Array.isArray(sc.place) ? sc.place.slice() : [];
+if (!order0.length) (Array.isArray(sc.path) ? sc.path : []).forEach(s => { const c = s.split(':')[0]; if (sc.cells && sc.cells[c] && order0.indexOf(c) < 0) order0.push(c); });
+const L = order0.map(cell => ({ cell, c: list.filter(x => x.cell === cell)[0], st: stagesFor(cell) })).filter(x => x.c && x.st && x.st.length > 1 && !x.c.level.batch)
+.map(x => Object.assign(x, { rung: 0, rr: [], start: null, passed: -1, asked: [] }));
+const answers = [], used = new Set();
+let li = 0, last = null, stopped = false;
+const itemFor = (x, k) => {
+const pool = x.c.level.pool().filter(id => stageOf(x.st, id) === k && !used.has(id));
+const core = x.st[k].core ? pool.filter(id => x.st[k].core(id)) : [];
+for (const id of U.shuffle(core).concat(U.shuffle(pool.filter(id => core.indexOf(id) < 0))).slice(0, 25)) { const kd = kindOf(x.c, [id]); if (kd && typedKind(kd)) return { id, kind: kd }; }
+return null;
+};
+const has = (x, k) => !!itemFor(x, k);
+L.forEach(x => { x.typed = x.st.map((_, k) => has(x, k)); });
+const rungs = L.reduce((a, x) => a + x.typed.filter(Boolean).length, 0), need = rungs * 2 <= PLACE_MAX ? 2 : 1;
+function next(placed) {
+if (last) { const ok = placed[last.ids[0]] === true; answers.push(ok); L[li].rr.push(ok); last = null; }
+if (answers.length === 3 && answers.every(a => !a)) { stopped = true; return null; }
+while (li < L.length && answers.length < PLACE_MAX) {
+const x = L[li], rr = x.rr;
+const right = rr.filter(Boolean).length, miss = rr.length - right;
+const pass = !x.typed[x.rung] || right >= need + miss, fail = miss >= 2;
+if (pass) { x.passed = x.rung; x.rung++; x.rr = []; if (x.rung >= x.st.length) { x.start = x.st.length - 1; li++; } continue; }
+if (fail) { x.start = x.rung; li++; continue; }
+const p = itemFor(x, x.rung);
+if (!p) { x.typed[x.rung] = false; continue; } // no typed item left on this rung: passed over
+used.add(p.id); x.asked.push(p.id);
+last = { cell: x.cell, ids: [p.id], est: estOf(p.kind), kind: p.kind };
+return last;
+}
+return null;
+}
+function result() {
+const stages = {};
+L.forEach(x => { const s = stopped ? 0 : x.start != null ? x.start : x.passed >= 0 ? x.passed + 1 : 0; if (s > 0) stages[x.cell] = Math.min(s, x.st.length - 1); });
+return { stages, asked: answers.length, right: answers.filter(Boolean).length, stopped, ladders: L.map(x => ({ cell: x.cell, start: stages[x.cell] || 0, of: x.st.length, title: x.st[stages[x.cell] || 0].title, asked: x.asked.length })) };
+}
+return { max: PLACE_MAX, size: L.length, next, result };
+};
 LF.runner.start = function (host, ctx) {
 const pack = ctx.pack, lang = pack.code, queue = ctx.queue || null;
 const daily = !!(queue && ctx.daily), placing = !!(queue && ctx.placement), placed = {};
+const ladder = placing && ctx.ladder ? ctx.ladder : null;
 let curEst = 0;
 const prior = daily && ctx.prior ? ctx.prior : { n: 0, s: 0, t: 0 };
 const day0 = U.today();
@@ -2099,7 +2309,7 @@ const cellOf = id => all.filter(c => c.cell === id)[0];
 const home = queue ? null : all.filter(c => c.module === ctx.module && c.n === ctx.n)[0];
 const plugMod = !!home && !pack.modules.some(m => m === home.module);
 const used = new Set(), before = {};
-let total = queue ? queue.length : SESSION, overflow = plugMod;
+let total = ladder ? ladder.max : queue ? queue.length : SESSION, overflow = plugMod;
 let count = 0, right = 0, up = 0, back = 0, cur = null, qi = 0;
 let again = [], extra = 0, curItem = null, curIds = [], unscored = 0;
 function sizeSession() {
@@ -2117,15 +2327,15 @@ return overflow ? met + '. This level is new to you, so this round starts it any
 }
 function statusLine() {
 const s = S.cellStats(cur.cell);
-return S.label(s) + (s.n ? ' · ' + s.pct + '% of the last ' + U.plural('result', s.n) : '') + (s.missed ? ' · ' + s.missed + ' to revisit' : '');
+return S.label(s) + (s.n ? ' · ' + s.pct + '% of the last ' + U.plural('result', s.n) : '') + (s.missed ? ' · ' + s.missed + ' missed last time' : '');
 }
 function record(id, ok, format, o) {
 if (placing) return; // the placement check: results only decide where to start (see finish)
 if (curItem && curItem.relearn) return; // asked again in the session: not scored
 const it = S.item(id), b0 = it ? it.b : 0;
-S.record(id, ok, { format, cost: o && o.cost });
+S.record(id, ok, { format, cost: o && o.cost, hold: !!(o && o.hold) });
 if (ok && S.item(id).b > b0) up++;
-if (!ok) back++;
+if (!ok && !(o && o.hold)) back++;
 }
 const againable = kind => (!!R[kind] && kind !== 'sort') || (!R[kind] && !!LF.kinds[kind] && LF.kinds[kind].again === true);
 function scheduleAgain() {
@@ -2134,14 +2344,18 @@ again.push({ at: count + 3, cell: cur.cell, ids: curIds.slice() });
 extra++;
 total++;
 }
+const startStage = {};
+const maxStageOf = c => { if (!(c.cell in startStage)) { const sg = LF.runner.stage(c.cell, c.level); startStage[c.cell] = sg ? sg.index : null; } return startStage[c.cell]; };
 function pickIds(level) {
-let ids = order(level, used, { overflow, cell: cur.cell });
-if (!ids.length) { used.clear(); ids = order(level, used, { overflow, cell: cur.cell }); }
+const ms = maxStageOf(cur);
+let ids = order(level, used, { overflow, cell: cur.cell, maxStage: ms });
+if (!ids.length) { used.clear(); ids = order(level, used, { overflow, cell: cur.cell, maxStage: ms }); }
 ids = level.pick ? level.pick(ids) : ids.slice(0, level.batch || 1);
 ids.forEach(id => used.add(id));
 return ids;
 }
 function next() {
+if (ladder && qi >= queue.length && count < total) { const st = ladder.next(placed); if (st) queue.push(st); else total = count; }
 if (count >= total) return summary();
 const natural = total - count - again.length;
 const a = again.filter(x => x.at <= count + 1 || natural <= 0)[0];
@@ -2161,7 +2375,11 @@ cur = q ? cellOf(q.cell) : cur || all.filter(c => c.module === ctx.module && c.n
 if (!cur) { count++; return next(); }
 count++;
 if (!before[cur.cell]) before[cur.cell] = S.label(S.cellStats(cur.cell));
-const ids = q && q.ids ? q.ids : pickIds(cur.level);
+let ids = q && q.ids ? q.ids : pickIds(cur.level);
+if (count >= total && ids.length === 1 && !placing) {
+const lc0 = learnFor(cur.cell, cur.level, ids[0]);
+if (lc0 && lc0.k > 0) { const alt = order(cur.level, used, { overflow: true, cell: cur.cell, maxStage: lc0.k - 1 }).filter(id => id !== ids[0] && !learnFor(cur.cell, cur.level, id))[0]; if (alt) { used.add(alt); ids = [alt]; } }
+}
 curIds = ids;
 curEst = q && q.est ? q.est : EST_DEF;
 const lc = queue && !daily ? null : learnFor(cur.cell, cur.level, ids[0]);
@@ -2187,7 +2405,7 @@ const end = U.el('button', { type: 'button', class: 'btn ghost endbtn', 'aria-la
 end.addEventListener('click', ctx.onExit);
 host.appendChild(U.el('div', { class: 'runbar' }, [end, U.el('progress', { max: total, value: count - 1, 'aria-label': 'Session progress' }), U.el('span', { class: 'muted count' }, daily ? 'Learn · ' + timeLeft() : 'Learn')]));
 host.appendChild(U.el('h2', { id: 'run-h', tabindex: '-1' }, 'Learn: ' + lc.stage.title));
-host.appendChild(U.el('p', { class: 'muted cellstat' }, cur.module.title + ' · ' + cur.n + ' ' + LF.LEVELS[cur.n - 1] + ' · step ' + (lc.k + 1) + ' of ' + lc.of + ' · a quick look before practice, not scored'));
+host.appendChild(U.el('p', { class: 'muted cellstat' }, cur.module.title + ' · ' + cur.n + ' ' + LF.LEVELS[cur.n - 1] + (lc.module ? ' · a first look at this part, not scored' : ' · step ' + (lc.k + 1) + ' of ' + lc.of + ' · a quick look before practice, not scored')));
 const card = U.el('section', { class: 'card item learncard', 'aria-labelledby': 'run-h' });
 if (L.rule) card.appendChild(U.el('p', { class: 'prompt' }, U.rich(L.rule, lang)));
 card.appendChild(excerpt(L));
@@ -2256,8 +2474,11 @@ fb.className = 'feedback show ' + kind;
 fb.appendChild(U.el('p', { class: 'fbtitle', id: fb.getAttribute('data-title') }, [U.icon(kind === 'ok' ? 'ok' : kind === 'bad' ? 'bad' : 'info'), U.el('span', { class: 'fbt' }, title)]));
 parts.filter(Boolean).forEach(p => fb.appendChild(typeof p === 'string' ? U.el('p', null, U.rich(p, lang)) : p));
 Array.prototype.forEach.call(fb.querySelectorAll('.tl'), t => LF.hooks.example(t, t.textContent, lang));
-show(fb);
+const ae = document.activeElement;
+if (kind === 'info' && ae && host.contains(ae) && ae.matches && ae.matches('input.tin, textarea') && !ae.readOnly) { reveal(fb); say(fb.textContent); }
+else show(fb);
 }
+const say = msg => { if (LF.frame && LF.frame.say && msg) LF.frame.say(String(msg).replace(/\s+/g, ' ').trim().slice(0, 300)); };
 function show(fb) {
 try { fb.focus({ preventScroll: true }); } catch (e) { fb.focus(); }
 reveal(fb);
@@ -2281,11 +2502,12 @@ const nx = U.el('button', { type: 'button', class: 'btn' + (primary ? ' primary'
 nx.addEventListener('click', next);
 return nx;
 }
-function finish(f, ok, title, parts) {
+const NEAR_LATER = () => (placing || (curItem && curItem.relearn) ? null : 'Not counted as right yet: it comes back tomorrow.');
+function finish(f, ok, title, parts, near) {
 if (ok && !(curItem && curItem.relearn)) right++;
 if (placing && curIds.length && !(curIds[0] in placed)) placed[curIds[0]] = !!ok;
-if (!ok) scheduleAgain();
-feedback(f.fb, ok ? 'ok' : 'bad', title, parts);
+if (!ok && !near) scheduleAgain();
+feedback(f.fb, near ? 'info' : ok ? 'ok' : 'bad', title, parts);
 U.clear(f.actions);
 const k = f.bar.querySelector('.keys');
 if (k) k.remove();
@@ -2298,8 +2520,14 @@ const cn = host.querySelector('.runbar .count');
 if (cn && daily) { curEst = 0; cn.textContent = count >= total ? 'Last one' : timeLeft(); }
 if (!placing) LF.hooks.finished(f.fb, { item: curItem, ok, n: cur.n, cell: cur.cell, module: cur.module, card: f.card, daily });
 }
-function nearMsg(sugg, typed) {
-if (U.caseOnly(sugg, typed)) return U.el('p', null, ['Did you mean ', U.el('span', { lang, class: 'tl' }, U.marked(sugg, typed, pack.chars)), '? ', U.rich(pack.caseNote || 'Right word, but check the capital letters.', lang)]);
+function nearMsg(sugg0, typed) {
+const sugg = String(sugg0).replace(/[.!?]+$/, '');
+typed = typed == null ? typed : String(typed).trim().replace(/[.!?]+$/, '');
+if (U.caseOnly(sugg0, typed) || U.caseOnly(sugg, typed)) {
+const a = String(sugg), b = String(typed || ''), n = Array.prototype.filter.call(a, (ch, k) => b[k] != null && ch !== b[k] && ch.toLowerCase() === b[k].toLowerCase()).length;
+const note = !/\p{Lu}/u.test(a) ? 'Endings and small words are lower case.' : String(pack.caseNote || 'Right word, but check the capital letter.').replace('the capital letter', n > 1 ? 'the capital letters' : 'the capital letter');
+return U.el('p', null, ['Did you mean ', U.el('span', { lang, class: 'tl' }, U.marked(sugg, typed, pack.chars)), '? ', U.rich(note, lang)]);
+}
 return U.el('p', null, ['Did you mean ', U.el('span', { lang, class: 'tl' }, U.marked(sugg, typed, pack.chars)),
 '? Type the real letters (' + LF.keys.letters(pack).join(' ') + '): use the letter keys. ' + (pack.nearNote || (pack.asciiHint || '') + ' is not counted as correct.')]);
 }
@@ -2348,19 +2576,31 @@ function go() {
 if (done) return;
 const res = judge();
 if (res.some(r => r.status === 'empty')) { feedback(f.fb, 'info', 'Type an answer first.', []); return; }
-if (res.every(r => r.status === 'correct' || r.status === 'near') && res.some(r => r.status === 'near')) {
-feedback(f.fb, 'info', res.some(r => r.status === 'near' && r.reason !== 'case') ? 'Almost: check the special letters.' : 'Almost: check the capital letters.', res.map((r, k) => (r.status === 'near' ? nearMsg(r.suggestion, fields[k].input.value) : null)));
-return; // not counted; the learner can fix it
-}
+const real = [];
+res.forEach((r, k) => {
+if (r.real) real.push(k);
+else if (r.status === 'near' && r.reason !== 'case' && LF.runner.realForm(pack, item, fields[k].fd, fields[k].input.value)) { r.status = 'wrong'; real.push(k); }
+});
 done = true;
+const expected = expectedOf(item);
+const ansKids = () => [U.el('p', null, ['Answer: ', U.el('strong', { lang, class: 'tl' }, expected)]), item.why ? U.el('p', null, U.rich(item.why, lang)) : null, miniFrame(item)];
+if (res.every(r => r.status === 'correct' || r.status === 'near') && res.some(r => r.status === 'near')) {
+record(item.id, false, 'produce', { hold: true });
+missFlow(f, res.map((r, k) => (r.status === 'near' ? nearMsg(r.suggestion, fields[k].input.value) : null)).concat(NEAR_LATER()), answerBox(ansKids()), {
+near: true, title: res.some(r => r.status === 'near' && r.reason !== 'case') ? 'Almost: check the special letters.' : 'Almost: check the capital letters.',
+inputs: fields.map(x => x.input),
+judge: () => { const r2 = judge(); return r2.some(r => r.status === 'empty') ? 'empty' : r2.every(r => r.status === 'correct') ? 'correct' : 'wrong'; },
+enter: fn => { onEnter = fn; } });
+return;
+}
 const ok = res.every(r => r.status === 'correct');
 record(item.id, ok, 'produce');
-const expected = expectedOf(item);
 if (ok) { fields.forEach(x => { x.input.readOnly = true; }); finish(f, true, 'Correct.', [item.why]); return; }
-const diag = fields.length === 1 ? diagnose(item, fields[0].fd, fields[0].input.value) : null;
+let diag = fields.length === 1 ? diagnose(item, fields[0].fd, fields[0].input.value) : null;
+if (real.length && (!diag || /letters are right/.test(diag))) diag = real.map(k => '[[' + (res[k].real || U.norm(fields[k].input.value)) + ']] is a different word: here the marks change the meaning.').join(' ');
 const ref = refOf(item);
 const rule = ref && pack.frame.skeletonFor ? pack.frame.skeletonFor([ref.col], ref.entry) : item.skeletonLine || null;
-const ans = answerBox([U.el('p', null, ['Answer: ', U.el('strong', { lang, class: 'tl' }, expected)]), item.why ? U.el('p', null, U.rich(item.why, lang)) : null, miniFrame(item)]);
+const ans = answerBox(ansKids());
 missFlow(f, [diag ? U.el('p', { class: 'diag' }, U.rich(diag, lang)) : null, rule && rule !== skl ? U.el('p', { class: 'skeleton small' }, U.rich(rule, lang)) : null], ans, {
 inputs: fields.map(x => x.input),
 judge: () => { const res = judge(); return res.some(r => r.status === 'empty') ? 'empty' : res.every(r => r.status === 'correct' || r.status === 'near') ? 'correct' : 'wrong'; },
@@ -2375,14 +2615,15 @@ ans.addEventListener('toggle', () => { if (ans.open && LF.frame && LF.frame.alig
 return ans;
 }
 function missFlow(f, parts, ans, o) {
-finish(f, false, o.title || 'Not quite.', parts.concat(ans));
+finish(f, false, o.title || 'Not quite.', parts.concat(ans), !!o.near);
 if (placing) { ans.open = true; o.inputs.forEach(i => { i.readOnly = true; }); return; } // a check, not practice
 retype(f, ans, o);
 }
 function retype(f, ans, o) {
 let misses = 0;
-const note = U.el('p', { class: 'retry' }, 'Now type it again from memory (not scored). Stuck? Open "Show the answer".');
+const note = U.el('p', { class: 'retry', id: U.uid('retry') }, 'Now type it again from memory (not scored). Stuck? Open "Show the answer".');
 f.fb.insertBefore(note, f.fb.children[1] || null); // the instruction is read first
+const tell = t => { note.textContent = t; say(t); };
 o.inputs.forEach(i => { i.value = ''; i.readOnly = false; });
 keyRow(f);
 U.clear(f.actions);
@@ -2391,14 +2632,14 @@ f.actions.appendChild(again);
 f.actions.appendChild(nextBtn(false));
 const go2 = () => {
 const st = o.judge();
-if (st === 'empty') { note.textContent = 'Type the answer first (not scored).'; return; }
+if (st === 'empty') { tell('Type the answer first (not scored).'); return; }
 if (st !== 'correct') {
 misses++;
-if (misses >= 2) { ans.open = true; note.textContent = 'Not yet. The answer is open below: type it once, then go on.'; }
-else note.textContent = 'Not yet: try once more, or open "Show the answer".';
+if (misses >= 2) { ans.open = true; tell('Not yet. The answer is open below: type it once, then go on.'); }
+else tell('Not yet: try once more, or open "Show the answer".');
 return;
 }
-note.textContent = 'Typed correctly. Not scored: your result above stays as it was.';
+tell('Typed correctly. Not scored: your result above stays as it was.');
 ans.open = true;
 o.inputs.forEach(i => { i.readOnly = true; });
 const k = f.bar.querySelector('.keys');
@@ -2410,7 +2651,13 @@ nx.focus();
 };
 o.enter(go2);
 again.addEventListener('click', go2);
-show(f.fb); // the key row made the sticky bar taller: measure again
+reveal(f.fb, true);
+const i0 = o.inputs[0], tid = f.fb.querySelector('.fbtitle') && f.fb.querySelector('.fbtitle').id;
+if (i0) {
+i0.setAttribute('aria-describedby', [tid, note.id].filter(Boolean).join(' '));
+try { i0.focus({ preventScroll: true }); } catch (e) { i0.focus(); }
+requestAnimationFrame(() => reveal(i0, true));
+} else show(f.fb);
 }
 function radios(legend, opts, name) {
 const fs = U.el('fieldset', { class: 'choices' }, U.el('legend', null, legend));
@@ -2461,15 +2708,16 @@ inp.parentNode.appendChild(U.el('span', { class: 'tag bad' }, [U.icon('bad'), ' 
 finish(f, false, title, parts);
 const note = U.el('p', { class: 'retry' }, 'Now choose the correct answer (not scored).');
 f.fb.insertBefore(note, f.fb.children[1] || null);
+const tell = t => { note.textContent = t; say(t); };
 U.clear(f.actions);
 const again = U.el('button', { type: 'button', class: 'btn primary' }, 'Check again');
 f.actions.appendChild(again);
 f.actions.appendChild(nextBtn(false));
 again.addEventListener('click', () => {
-if (open.some(x => x.g.val() < 0)) { note.textContent = 'Choose an answer first (not scored).'; return; }
+if (open.some(x => x.g.val() < 0)) { tell('Choose an answer first (not scored).'); return; }
 const all = open.every(x => x.opts[x.g.val()].ok);
 open.forEach(x => markChoices(x.g, x.opts));
-note.textContent = all ? 'Right. Not scored: your result above stays as it was.' : 'Not this one either: the correct answer is marked.';
+tell(all ? 'Right. Not scored: your result above stays as it was.' : 'Not this one either: the correct answer is marked.');
 U.clear(f.actions);
 const nx = nextBtn(true);
 f.actions.appendChild(nx);
@@ -2543,7 +2791,8 @@ if (chooser.hidden) return;
 const c = selected ? item.cards.filter(x => x.id === selected)[0] : null;
 chooser.appendChild(U.el('p', { class: 'small chooserlbl' }, c ? ['Put ', U.el('strong', { lang }, c.label), ' in:'] : 'Select a ' + cardN + ' above, then choose its ' + binN + ' here.'));
 chooser.appendChild(U.el('div', { class: 'binrow' }, item.bins.map(bn => {
-const pb = U.el('button', { type: 'button', class: 'btn binpick', 'data-bin': bn.id, disabled: !c }, bn.label);
+const full = U.plain(bn.label), cut = full.split(/[,:(]/)[0].trim(), short = bn.short || (cut.length <= 24 ? cut : cut.split(' ').slice(0, 3).join(' ') + '…');
+const pb = U.el('button', { type: 'button', class: 'btn binpick', 'data-bin': bn.id, disabled: !c, 'aria-label': short === full ? null : full, title: short === full ? null : full }, short);
 pb.addEventListener('click', () => { if (selected) put(selected, bn.id); });
 return pb;
 })));
@@ -2607,7 +2856,7 @@ if (firstCard) firstCard.focus();
 };
 R.build = function (item) {
 const f = frameFor(item);
-const line = []; let done = false, sel = null;
+const line = []; let done = false, sel = null, held = false; // held: a near miss already recorded
 const defs = item.slotList || [{ id: 'V', label: item.slots.finite, empty: '[' + U.plain(item.slots.finite).toLowerCase() + ']' }, { id: 'E', label: item.slots.end, empty: '[sentence end]' }];
 const slotFields = defs.map(d => ({ d, k: field({ label: d.label, size: 14 }) }));
 const val = id => { const s = slotFields.filter(x => x.d.id === id)[0]; return s ? s.k.input.value : ''; };
@@ -2622,7 +2871,8 @@ const tools = U.el('div', { class: 'tiletools', role: 'group', 'aria-label': 'Se
 const preview = U.el('p', { class: 'preview', lang });
 const live = U.el('p', { class: 'sr', 'aria-live': 'polite' });
 if (slotFields.length) f.card.appendChild(U.el('div', { class: 'two' }, slotFields.map(s => s.k.wrap)));
-f.card.appendChild(U.el('h3', { class: 'small-h' }, 'Tiles'));
+const tilesH = U.el('h3', { class: 'small-h' }, 'Tiles');
+f.card.appendChild(tilesH);
 f.card.appendChild(bank);
 f.card.appendChild(U.el('h3', { class: 'small-h' }, 'Your sentence'));
 f.card.appendChild(sent);
@@ -2701,6 +2951,7 @@ tools.appendChild(b);
 });
 }
 const words = line.map(id => T(id).label());
+tilesH.hidden = !bank.querySelector('.tile'); // no empty heading once every tile is placed
 preview.textContent = words.length && item.preview ? item.preview(line.slice()) : words.length ? (item.lead ? item.lead + words.join(' ') : U.cap(words.join(' '))) + '.' : '';
 if (focusId) {
 const scope = where === 'bank' ? bank : sent;
@@ -2715,12 +2966,24 @@ const b = checkBtn(f, () => {
 if (done) return;
 const values = {};
 slotFields.forEach(s => { values[s.d.id] = s.k.input.value; });
-const r = item.check({ line: line.slice(), values, finite: val('V'), end: val('E') });
-if (r.status === 'near') { feedback(f.fb, 'info', U.caseOnly(r.suggestion, r.typed) ? 'Almost: check the capital letters.' : 'Almost: check the special letters.', [nearMsg(r.suggestion, r.typed)]); return; }
+let r = item.check({ line: line.slice(), values, finite: val('V'), end: val('E') });
+if (r.status === 'near' && !held && !U.caseOnly(r.suggestion, r.typed) && LF.runner.realForm(pack, null, { accept: [r.suggestion] }, r.typed)) {
+r = Object.assign({}, r, { status: 'wrong', problems: ['[[' + U.norm(r.typed) + ']] is a different word: here the marks change the meaning ([[' + r.suggestion + ']]).'].concat(r.problems || []) });
+}
+if (r.status === 'near') {
+if (!held) { held = true; record(item.id, false, 'produce', { hold: true }); }
+feedback(f.fb, 'info', U.caseOnly(r.suggestion, r.typed) ? 'Almost: check the capital letters.' : 'Almost: check the special letters.', [nearMsg(r.suggestion, r.typed), NEAR_LATER(), 'Fix it and check again (not scored).']);
+return;
+}
 if (r.status === 'informal') { feedback(f.fb, 'info', r.title || 'Heard in speech, but not the standard written order.', (r.informal || []).concat('Not counted: change the order and check again.')); return; }
 done = true; b.disabled = true; sel = null;
 slotFields.forEach(s => { s.k.input.readOnly = true; });
 const ok = r.status === 'correct';
+if (held) {
+draw(); hint.remove();
+finish(f, false, ok ? 'Fixed: structure correct. Not scored: the near miss stays as your result.' : 'Not quite.', [ok || !(r.problems || []).length ? null : U.el('ul', { class: 'whylist' }, r.problems.map(p => U.el('li', { class: 'bad' }, U.rich(p, lang)))), (r.modelLabel || 'Model sentence: ') + r.model, r.why], true);
+return;
+}
 record(item.id, ok, 'produce');
 draw();
 hint.remove();
@@ -2749,11 +3012,20 @@ from: () => U.el('span', { class: 'form', lang }, mine), to: () => U.el('span', 
 note: moved => (moved.length ? 'To move: ' + moved.map(w => '[[' + w + ']]').join(', ') + '.' : null) }) : null;
 const box = U.el('section', { class: 'rebuild', 'aria-labelledby': hid }, [
 U.el('h3', { id: hid, tabindex: '-1' }, 'Rebuild it (not scored)'),
-U.el('p', null, 'Your tiles are back in your order. Move them into the order of the model, then check again.'),
+U.el('p', null, slotFields.length ? 'Fix the typed boxes and put the tiles in the model’s order, then check again.' : 'Your tiles are back in your order. Move them into the order of the model, then check again.'),
 U.el('p', { class: 'model' }, [r0.modelLabel || 'Model sentence: ', U.rich(r0.model, lang)]), mv, msg]);
 f.card.insertBefore(box, f.card.children[1] || null);
 done = false; sel = null;
 slotFields.forEach(s => { s.k.input.readOnly = false; });
+const mw = U.norm(U.plain(r0.model)).replace(/[.,!?¡¿;:]/g, ' ').split(/\s+/).filter(Boolean);
+slotFields.forEach(s => {
+const v = U.norm(s.k.input.value).replace(/[.,!?¡¿;:]/g, ' ').split(/\s+/).filter(Boolean);
+if (v.length && v.every(w => mw.indexOf(w) >= 0)) return;
+const note = U.el('span', { class: 'slotnote small', id: U.uid('sn') }, 'Check this box.');
+s.k.input.classList.add('wrong'); s.k.input.setAttribute('aria-invalid', 'true'); s.k.input.setAttribute('aria-describedby', note.id);
+s.k.wrap.appendChild(note);
+s.k.input.addEventListener('input', () => { s.k.input.classList.remove('wrong'); s.k.input.removeAttribute('aria-invalid'); note.remove(); }, { once: true });
+});
 f.card.insertBefore(hint, preview);
 keyRow(f);
 draw();
@@ -2834,6 +3106,17 @@ const inputs = o.inputs || Array.prototype.slice.call(f.card.querySelectorAll('i
 missFlow(f, (o.parts || []).slice(), answerBox(kids), { inputs, title: o.title,
 judge: () => { const s = o.judge ? o.judge() : 'wrong'; return s === 'near' ? 'correct' : s; },
 enter: fn => { enter = fn; } });
+},
+near(o) {
+if (over) return;
+over = true;
+o = o || {};
+if (o.record !== false) record(item.id, false, fmt, { hold: true });
+const kids = (o.answer || []).filter(Boolean).map(p => (typeof p === 'string' ? U.el('p', null, U.rich(p, lang)) : p));
+const inputs = o.inputs || Array.prototype.slice.call(f.card.querySelectorAll('input.tin, textarea'));
+missFlow(f, (o.parts || []).concat(NEAR_LATER()), answerBox(kids), { inputs, near: true, title: o.title || 'Almost: check the special letters.',
+judge: () => { const s = o.judge ? o.judge() : 'wrong'; return s === 'correct' || s === 'empty' ? s : 'wrong'; },
+enter: fn => { enter = fn; } });
 }
 };
 K.render({ pack, lang, cell: cur.cell, module: cur.module, n: cur.n, review: !!queue }, item, api);
@@ -2856,6 +3139,7 @@ if (a0 && host.contains(a0)) requestAnimationFrame(() => reveal(a0, true));
 if (!host.contains(document.activeElement)) { const h = host.querySelector('#run-h'); if (h) { try { h.focus({ preventScroll: true }); } catch (e) { h.focus(); } } }
 }
 function placeSummary() {
+if (ladder) return ladderSummary();
 const res = LF.runner.placementResult(pack, queue, placed), byCell = id => all.filter(c => c.cell === id)[0];
 S.setPlacement(res.next, res.known);
 const nc = res.next ? byCell(res.next) : null;
@@ -2868,6 +3152,31 @@ const mods2 = [];
 res.known.map(byCell).filter(Boolean).forEach(c => { let m = mods2.filter(x => x.m === c.module)[0]; if (!m) mods2.push(m = { m: c.module, n: [] }); m.n.push(LF.LEVELS[c.n - 1]); });
 if (mods2.length) sec.appendChild(U.el('p', null, 'You answered these right, so they wait until later: ' + mods2.map(x => x.m.title + ' (' + x.n.join(', ') + ')').join('; ') + '.'));
 sec.appendChild(U.el('p', { class: 'muted small' }, 'The check is not scored: nothing was saved as progress. Every level stays open on the map. You can change where you start in Progress & settings.'));
+host.appendChild(sec);
+const acts = [];
+if (nc) acts.push(U.el('a', { href: '#/run/' + nc.cell, class: 'btn primary', 'data-next': nc.cell }, 'Start: ' + nameOf(nc)));
+const done = U.el('button', { type: 'button', class: 'btn' + (nc ? '' : ' primary') }, 'Done');
+done.addEventListener('click', ctx.onExit);
+acts.push(done);
+host.appendChild(U.el('div', { class: 'actions' }, acts));
+host.querySelector('#run-h').focus();
+}
+function ladderSummary() {
+const res = ladder.result(), byCell = id => all.filter(c => c.cell === id)[0];
+S.setPlacement('', [], res.stages);
+const sg = LF.map && LF.map.suggest ? LF.map.suggest(pack) : null, nc = sg ? all.filter(c => c.module === sg.module && c.n === sg.n)[0] : null;
+if (nc) S.setPlacement(nc.cell, [], res.stages);
+host.appendChild(U.el('h2', { id: 'run-h', tabindex: '-1' }, 'Check done'));
+const sec = U.el('section', { class: 'card changes placesum', 'aria-labelledby': 'pl-h' }, U.el('h3', { id: 'pl-h' }, 'Where you start'));
+const placedL = res.ladders.filter(x => x.start > 0);
+if (res.stopped || !placedL.length) sec.appendChild(U.el('p', { class: 'strongtxt' }, 'From your ' + U.plural('answer', res.asked) + ': start at the beginning. Each level brings its steps one at a time, with a short Learn card before each.'));
+else {
+sec.appendChild(U.el('p', { class: 'strongtxt' }, 'From your ' + U.plural('answer', res.asked) + ', an estimate of where practice starts:'));
+sec.appendChild(U.el('ul', { class: 'whylist' }, res.ladders.map(x => { const c = byCell(x.cell); return c ? U.el('li', null, [nameOf(c) + ': ', x.start > 0 ? 'starts at step ' + (x.start + 1) + ' of ' + x.of + ', ' : 'starts at the beginning, ', U.rich(x.title, lang), '.']) : null; })));
+sec.appendChild(U.el('p', null, 'The earlier steps stay open: their items still come now and then, and every Learn card can be skipped.'));
+}
+if (nc) sec.appendChild(U.el('p', null, 'Suggested next now starts at ' + nameOf(nc) + '.'));
+sec.appendChild(U.el('p', { class: 'muted small' }, 'This is an estimate and it is not scored: nothing was saved as progress and no level is marked as known. If a level feels too easy or too hard, change where you start in Progress & settings, or take the check again.'));
 host.appendChild(sec);
 const acts = [];
 if (nc) acts.push(U.el('a', { href: '#/run/' + nc.cell, class: 'btn primary', 'data-next': nc.cell }, 'Start: ' + nameOf(nc)));
@@ -2899,7 +3208,8 @@ const tom = LF.runner.dueCount(pack, U.addDays(U.today(), 1));
 sec.appendChild(U.el('p', { class: 'strongtxt' }, (tom > S.DUE_SHOWN ? S.dueLabel(tom) + ' items' : U.plural('item', tom)) + ' due tomorrow.'));
 host.appendChild(sec);
 if (!queue) host.appendChild(U.el('p', { class: 'muted' }, statusLine()));
-host.appendChild(U.el('p', { class: 'muted small' }, S.RULE + ' Missed items come back first.'));
+host.appendChild(U.el('p', { class: 'muted small' }, 'Missed items come back first.'));
+host.appendChild(U.el('details', { class: 'rulebox' }, [U.el('summary', null, 'How a level becomes Strong'), U.el('p', { class: 'muted small' }, S.RULE)]));
 const acts = [];
 const nx = (!ctx.title || daily) && nextCell(home);
 const ready = !queue && S.cellStats(cur.cell).n >= 8;
@@ -2934,23 +3244,46 @@ const U = LF.util, S = LF.store;
 LF.map = {};
 const GLYPH = LF.map.GLYPH = { explore: '○', revisit: '◐', strong: '●' };
 LF.map.KEY = '○ New = not tried yet. ◐ Practising = tried, not yet secure. ● Strong. The bar shows recent accuracy; the mark is 80%.';
+LF.map.MORE = [['Strong so far', 'every condition met for the steps so far; the level has more steps to come.'], ['Due for a check', 'Strong under an earlier rule: one short check makes it Strong again.'],
+['Strong · due', 'Strong, with reviews due.'], ['Strong · fading', 'Strong, but no right answer for 5 weeks.']];
+LF.map.KEY_NOBAR = '○ New = not tried yet. ◐ Practising = tried, not yet secure. ● Strong.';
 const needs = st => st.level === 'explore' || st.n < 12 || st.pct < 80;
+const stageOf = (m, n) => (LF.runner && LF.runner.stage ? LF.runner.stage(m.id + '.' + n, m.levels[n]) : null);
+LF.map.stepDone = function (m, n, s) {
+const st = S.cellStats(m.id + '.' + n);
+if (st.level === 'strong') return true;
+if (s && S.startStages && (S.startStages()[m.id + '.' + n] || 0) >= s) return true;
+const sg = stageOf(m, n);
+if (s && sg) return !needs(st) && (sg.done || sg.index >= s);
+return !needs(st) && (!sg || sg.done);
+};
 LF.map.suggest = function (pack) {
 let firstOpen = null, pick = null;
 const pl = S.placement ? S.placement() : { path: '', next: '', ok: [] }, placed = pl.path === 'immersion';
 const open = pack.modules.filter(m => !m.soon);
+const known = (m, n, st) => placed && st.level === 'explore' && pl.ok.indexOf(m.id + '.' + n) >= 0;
 if (placed && pl.next) {
 const m = /^(.+)\.([1-6])$/.exec(pl.next), mod = m && open.filter(x => x.id === m[1])[0];
 if (mod && mod.levels[+m[2]]) { const st = S.cellStats(pl.next); if (st.level !== 'strong' && needs(st)) return { module: mod, n: +m[2] }; }
 }
+const path = pack.stages && Array.isArray(pack.stages.path) ? pack.stages.path : [];
+path.some(step => {
+const p = /^([A-Za-z0-9]+)\.([1-6])(?::(\d+))?$/.exec(step), m = p && open.filter(x => x.id === p[1])[0], n = p ? +p[2] : 0;
+if (!m || !m.levels[n] || known(m, n, S.cellStats(m.id + '.' + n))) return false;
+if (!LF.map.stepDone(m, n, p[3] ? +p[3] : 0)) { pick = { module: m, n }; return true; }
+return false;
+});
+if (pick) return pick;
+const room = !S.newAllowance || S.newAllowance(U.today()) >= 1;
 open.some(m => LF.LEVELS.some((_, k) => {
 const n = k + 1;
 if (!m.levels[n]) return false;
 const st = S.cellStats(m.id + '.' + n);
 if (st.level === 'strong') return false;
 if (!firstOpen) firstOpen = { module: m, n };
-if (placed && st.level === 'explore' && pl.ok.indexOf(m.id + '.' + n) >= 0) return false;
-if (needs(st)) { pick = { module: m, n }; return true; }
+if (known(m, n, st)) return false;
+const sg = stageOf(m, n);
+if (needs(st) || (sg && !sg.done && room)) { pick = { module: m, n }; return true; }
 return false;
 }));
 return pick || firstOpen;
@@ -2981,10 +3314,10 @@ const b = U.el('button', { type: 'button', class: 'cellbtn ' + st.level + (isSug
 U.el('span', { class: 'lvl' }, n + ' ' + l),
 U.el('span', { class: 'state' }, [U.el('span', { class: 'glyph', 'aria-hidden': 'true' }, GLYPH[st.level]), U.el('span', { class: 'word' }, ' ' + word)]),
 st.n ? U.el('span', { class: 'meta' }, st.pct + '% · ' + U.plural('result', st.n)) : U.el('span', { class: 'meta' }, m.blurbs ? m.blurbs[n] : ''),
-st.missed ? U.el('span', { class: 'meta' }, st.missed + ' to revisit') : null,
+st.missed ? U.el('span', { class: 'meta' }, st.missed + ' missed last time') : null,
 LF.map.bar(st),
 isSug ? U.el('span', { class: 'sug' }, 'Suggested next') : null]);
-b.setAttribute('aria-label', m.title + ', level ' + n + ' ' + l + ': ' + word + (st.n ? ', ' + st.pct + ' percent over ' + U.plural('result', st.n) : '') + (st.missed ? ', ' + st.missed + ' to revisit' : '') + (isSug ? ', suggested next' : ''));
+b.setAttribute('aria-label', m.title + ', level ' + n + ' ' + l + ': ' + word + (st.n ? ', ' + st.pct + ' percent over ' + U.plural('result', st.n) : '') + (st.missed ? ', ' + st.missed + ' missed last time' : '') + (isSug ? ', suggested next' : ''));
 b.addEventListener('click', () => onOpen(m, n));
 return U.el('td', null, b);
 });
@@ -2994,7 +3327,9 @@ const lvkey = U.el('span', { class: 'lvkey' }, LF.LEVELS.map((l, k) => (k + 1) +
 host.appendChild(U.el('div', { class: 'mapwrap' }, U.el('table', { class: 'bloom' }, [
 U.el('caption', null, ['Bloom map: each module at six thinking levels, from remembering forms to creating sentences', lvkey]),
 U.el('thead', null, head), U.el('tbody', null, rows)])));
-host.appendChild(U.el('p', { class: 'muted small mapkey' }, [LF.map.KEY, sug ? U.el('span', { class: 'sugkey' }, ' ▲ = suggested next.') : null, ' Missed items come back first.']));
+const words = Array.prototype.map.call(host.querySelectorAll('.bloom .word'), w => w.textContent.trim());
+const more = LF.map.MORE.filter(x => words.some(w => w.indexOf(x[0]) === 0)).map(x => ' ' + x[0] + ' = ' + x[1]);
+host.appendChild(U.el('p', { class: 'muted small mapkey' }, [LF.map.KEY, more.join(''), sug ? U.el('span', { class: 'sugkey' }, ' ▲ = suggested next.') : null, ' Missed items come back first.']));
 host.appendChild(U.el('details', { class: 'rulebox' }, [U.el('summary', null, 'How a level becomes Strong'), U.el('p', { class: 'muted small' }, S.RULE)]));
 };
 })(LF);
@@ -3654,6 +3989,7 @@ DE.verbs = [
 'use strict';
 const DE = LF.de;
 LF.util.setFold([['ä', 'ae'], ['ö', 'oe'], ['ü', 'ue'], ['ß', 'ss']]);
+LF.util.setLoose([['ä', 'a'], ['ö', 'o'], ['ü', 'u']]);
 const PRON = ['ich', 'du', 'er/sie/es', 'wir', 'ihr', 'sie/Sie'];
 const SAY = ['ich', 'du', 'er', 'wir', 'ihr', 'sie'];
 DE.PERSONS = PRON;
@@ -6608,6 +6944,8 @@ reportUrl: 'https://github.com/Tool4That/tool4that.github.io/issues/new',
 chars: ['ä', 'ö', 'ü', 'ß', 'Ä', 'Ö', 'Ü'],
 asciiHint: 'ae / oe / ue / ss',
 genderColours: true, // case tables with gender columns: the "Gender colours" setting (icons.js)
+realWords: ['schon', 'schön', 'hatte', 'hätte', 'wurde', 'würde', 'konnte', 'könnte', 'musste', 'müsste', 'mochte', 'möchte', 'durfte', 'dürfte', 'zahlen', 'zählen', 'drucken', 'drücken',
+'mutter', 'mütter', 'vater', 'väter', 'bruder', 'brüder', 'tochter', 'töchter', 'apfel', 'äpfel', 'garten', 'gärten', 'vogel', 'vögel', 'boden', 'böden', 'mantel', 'mäntel', 'laden', 'läden', 'ofen', 'öfen'],
 intro: [
 'Immersion courses such as Rosetta Stone teach German by exposure: you hear [[er fährt]] and [[ihr fahrt]], or [[den Mann]] and [[dem Mann]], and are left to work out why they differ. Language Frames spells out the grammar "why": each form sits in a frame (persons × tenses, cases × genders), with the endings marked and the rule behind each change explained.',
 'English interface, levels A1 to B1. Start anywhere on the map: higher levels are suggested, never locked. Your progress stays on this device.'
@@ -6974,7 +7312,15 @@ learn: { matrix: 'cases', section: 'articles', choice: 'der', rows: ['nom', 'akk
 learn: { matrix: 'cases', section: 'preps', rows: ['wechsel'], rule: 'Two-way prepositions take the Akkusativ for movement to a place (wohin?) and the Dativ for a location (wo?).' } },
 { title: 'Genitiv', test: id => /^M3\.1:(q:gen$|a:[^:]+:[^:]+:gen$|n:[^:]+:gen$)/.test(id) || prep('gen')(id),
 learn: { matrix: 'cases', section: 'articles', choice: 'der', rows: ['nom', 'gen'], rule: 'Genitiv = the owner, mostly written: [[das Auto des Mannes]]. Masculine and neuter nouns add -s or -es.' } },
-{ title: 'Weak nouns and the rest', test: () => false }
+{ title: 'Weak nouns and the rest', test: () => false,
+learn: { matrix: 'cases', section: 'nouns', choice: 'Student', rule: 'Weak nouns: [[der Student → den, dem, des Studenten]]; also [[der Kollege, der Junge, der Herr → den Herrn]]. Mostly male persons and animals ending in -e, and words in -ent or -ist. In casual speech the ending is often dropped; written German keeps it.' } }
+],
+'M2.3': [
+{ title: 'Prefix verbs in the Präsens', test: id => /^M2\.3:[^:]+:main$/.test(id) },
+{ title: 'Prefix verbs in the Perfekt', test: id => /^M2\.3:[^:]+:perf$/.test(id) },
+{ title: 'Prefix verbs after weil', test: id => /^M2\.3:[^:]+:weil$/.test(id) },
+{ title: 'zu + infinitive', test: id => /^M2\.3:[^:]+:zu$/.test(id) },
+{ title: 'Prefix verbs in the Präteritum', test: id => /^M2\.3:/.test(id) }
 ],
 'M3.3': [
 { title: 'Akkusativ in a sentence', test: id => /^M3\.3:(np:(sehen|kaufen|wo|fuer|durch|ohne):|kn:)/.test(id),
@@ -7003,7 +7349,11 @@ return null;
 }
 LF.util.setCase(true);
 LF.pack.caseNote = 'Right word, but check the capital letter: German nouns and formal [[Sie]] / [[Ihnen]] take a capital; other words do not (except at the start of a sentence).';
-LF.pack.stages = { cells, ref, twins: { 'M4.5': 'M4.6', 'M5.2': 'M5.3', 'M5.4': 'M5.3', 'M5.5': 'M5.6' } };
+const path = ['M1.1:1', 'M1.3:1', 'M4.1', 'M1.2', 'M3.1:1', 'M2.1', 'M3.3:1', 'M1.3:2', 'M4.3', 'M4.2', 'M1.3:3', 'M1.1:2', 'M3.1:2', 'M3.3:2', 'M1.4', 'M4.4', 'M3.2', 'M1.5',
+'M1.3:4', 'M3.3:3', 'M2.3', 'M1.6', 'M4.5', 'M3.4', 'M1.3:5', 'M2.2', 'M3.5', 'M4.6', 'M1.3:7', 'M3.3:5', 'M2.4', 'M2.5', 'M3.6', 'M2.6', 'M1.3:6'];
+const place = ['M1.3', 'M1.1', 'M3.3', 'M3.1'];
+const modules = { M4: { rule: 'The finite verb is always the 2nd element in a statement: [[Morgen fahre ich.]] After [[weil, dass, wenn]] it goes to the end: [[…, weil ich morgen fahre.]] Other verb parts go to the end too: [[Ich habe … gekauft.]]' } };
+LF.pack.stages = { cells, ref, path, place, modules, twins: { 'M4.5': 'M4.6', 'M5.2': 'M5.6', 'M5.4': 'M5.3', 'M5.5': 'M5.6' } };
 })(LF);
 /* js/lang/de/sounds.js */
 (function (LF) {
@@ -7440,6 +7790,7 @@ tds[0].appendChild(SP.button(all, { label: all().text, cls: 'rowsay' }));
 tds.slice(1).filter(td => !td.classList.contains('sk')).forEach((td, k) => { td.classList.add('lsay'); td._say = () => D.utter(x.entry, x.row, cols[k]); if (pref('tap')) tapCell(td, true); });
 Promise.resolve().then(() => {
 const at = tds[0].closest('.pair') || tds[0].closest('.gridwrap'), pv = at && at.previousElementSibling;
+if (at && at.closest('.learnframe, .learncard, .miniframe')) return;
 if (at && at.parentNode && !(pv && pv.classList.contains('lbar'))) at.parentNode.insertBefore(el('div', { class: 'lbar' }, [voiceBox(true), el('div', { class: 'row needvoice' }, [speed(), tapBox()])]), at);
 });
 });
@@ -7475,12 +7826,13 @@ function go() {
 const v = clean(f.input.value), r = L.grade(v, item.answer, D.caps);
 if (done) return;
 if (r.status === 'empty') return api.info('Type what you heard first.', []);
-if (r.status !== 'correct' && r.status !== 'wrong') return api.info(r.status === 'caps' ? 'Almost: ' + NAME + ' nouns start with a capital letter.' : 'Almost: check the special letters.', [diffEl(item.answer, v), 'Not counted: fix it and check again.']);
+const near = r.status !== 'correct' && r.status !== 'wrong' && !(r.status !== 'caps' && LF.runner.realForm(api.pack, item, { accept: [item.answer] }, v));
 done = f.input.readOnly = true;
 const tips = D.tipsFor(item.answer).slice(0, 2).map(tipEl);
 if (r.status === 'correct') { api.done(true, 'Correct.', [heard(item.answer), item.why].concat(tips)); return; }
-api.missed({ parts: tips, answer: [diffEl(item.answer, v), heard(item.answer), item.why], inputs: [f.input],
-judge: () => { const s = L.grade(clean(f.input.value), item.answer, D.caps).status; return s === 'correct' || s === 'empty' ? s : s === 'wrong' ? 'wrong' : 'near'; } });
+const retyped = () => { const s = L.grade(clean(f.input.value), item.answer, D.caps).status; return s === 'correct' || s === 'empty' ? s : s === 'wrong' ? 'wrong' : 'near'; };
+if (near) { api.near({ title: r.status === 'caps' ? 'Almost: ' + NAME + ' nouns start with a capital letter.' : 'Almost: check the special letters.', parts: [diffEl(item.answer, v)], answer: [heard(item.answer), item.why], inputs: [f.input], judge: retyped }); return; }
+api.missed({ parts: tips, answer: [diffEl(item.answer, v), heard(item.answer), item.why], inputs: [f.input], judge: retyped });
 }
 api.checkButton(go);
 }, again: true };
@@ -7711,18 +8063,27 @@ let best = null;
 [false, true].some(fold => {
 vars.forEach(v => {
 if (used[v.k] || (fold && v.kind) || i + v.w.length > tt.length) return;
-if (v.w.every((x, j) => (fold ? U.fold(x) === U.fold(tt[i + j]) : x === tt[i + j])) && (!best || v.w.length > best.v.w.length)) best = { v, fold };
+if (v.w.every((x, j) => (fold ? U.marksOnly(x, tt[i + j]) : x === tt[i + j])) && (!best || v.w.length > best.v.w.length)) best = { v, fold };
 });
 return best;
 });
-if (best) { used[best.v.k] = 1; order.push(best.v.k); hits.push(best); i += best.v.w.length; }
+if (best) { best.at = i; used[best.v.k] = 1; order.push(best.v.k); hits.push(best); i += best.v.w.length; }
 else if (opt.indexOf(tt[i]) >= 0) i++;
 else return { status: 'compare' };
 }
 const r = { problems: [], tips: [], info: [], order };
 const miss = P.filter((p, k) => !used[k]);
 if (miss.length) { const m = miss.length === 1 && re.miss && re.miss[miss[0].text]; if (!m) return { status: 'compare' }; r.problems.push(m); }
-hits.forEach(h => { const v = h.v; if (v.kind === 'x') r.problems.push(v.msg); else if (v.kind === 'i') r.info.push(v.msg); else if (v.kind === 'o') r.tips.push(v.msg); else if (h.fold) r.near = true; });
+const real = U.isReal;
+hits.forEach(h => {
+const v = h.v;
+if (v.kind === 'x') r.problems.push(v.msg); else if (v.kind === 'i') r.info.push(v.msg); else if (v.kind === 'o') r.tips.push(v.msg);
+else if (h.fold) {
+const wrongWord = v.w.map((x, j) => tt[h.at + j]).filter((t, j) => t !== v.w[j] && real(t))[0];
+if (wrongWord) r.problems.push('[[' + wrongWord + ']] is a different word: here the marks change the meaning ([[' + v.w.join(' ') + ']]).');
+else r.near = true;
+}
+});
 if (!miss.length && D.order) {
 const o = D.order(P, re.t, order);
 r.problems = r.problems.concat(o.problems || []); r.info = r.info.concat(o.informal || []); r.tips = r.tips.concat(o.tips || []); r.frame = o.frame;
@@ -7784,9 +8145,10 @@ function go() {
 if (done) return;
 const r = SC.checkReply(it.re, k.input.value);
 if (r.status === 'empty') return api.info('Type your reply first.', []);
-if (r.status === 'near') return api.info('Almost: check the special letters (' + pack.chars.join(' ') + ').', ['Compare: ' + q(it.model)]);
 if (r.status === 'info') return api.info('Understood, but not what this scene asks for.', r.info.concat(r.tips, 'Not counted: change it and check again.'));
 done = true; b.disabled = true; k.input.readOnly = true;
+if (r.status === 'near') return api.near({ title: 'Almost: check the special letters (' + pack.chars.join(' ') + ').', parts: ['Compare: ' + q(it.model)], answer: [modelEl(it.model)], inputs: [k.input],
+judge: () => SC.checkReply(it.re, k.input.value).status });
 if (r.status === 'compare') return api.done(false, 'Not checked: your words differ from the model. Compare them yourself.', [modelEl(it.model), 'If yours says the same thing correctly, that is fine too. Not scored.'], { record: false, scored: false });
 const ok = r.status === 'correct', fr = r.frame && LF.fields ? LF.fields.table(r.frame.columns, r.frame.rows, lang, r.frame.caption) : null;
 const note = 'Checked for structure (word order, verb and case forms), not style.';
@@ -7812,8 +8174,7 @@ api.checkButton(() => {
 const r = sc.rate(), n = sc.ticks().length;
 api.done(true, 'Self-check done' + (r >= 0 ? ': ' + LF.journal.RATES[r] : '') + '.', [n + ' of ' + it.checks.length + ' checklist points ticked.',
 'Self-ratings are just for you: they never count toward mastery. They are kept only if you save this text to your journal.',
-ui.savePanel(entry, sc.el),
-ui.yours({ base: it.model.join(' '), checks: it.checks, src: 'Make it yours · ' + src, task: 'y:' + it.id, scene: it.scene })], { record: false, scored: false });
+ui.savePanel(entry, sc.el, false)], { record: false, scored: false });
 }).textContent = 'Finish';
 sc.focus();
 });
@@ -7919,6 +8280,7 @@ pending = null;
 if (s && st.lfRun) run(root, s, st.lfToday); else if (s) show(root, s, st.lfToday); else listView(root);
 } };
 LF.on('today', (root, ctx) => {
+if (ctx && ctx.dailyScene) return; // Today's 10 minutes already ends with this scene
 const s = byId(SC.pickForToday(S).id);
 const started = Object.keys(S.get().items).length > 0;
 const go = btn('Read the scene', started ? '' : 'ghost', () => { pending = s; ctx.go(ROUTE); });
@@ -8124,7 +8486,7 @@ saved = r.entry;
 b.textContent = 'Remove from my journal';
 tell((auto ? 'Saved to your journal automatically.' : 'Saved to your journal.') + (r.stored ? '' : ' ' + J.NOT_STORED) + (r.warn ? ' ' + r.warn : ''));
 }
-const open = onOpen ? btn('Open my journal', 'ghost', onOpen) : U.el('a', { href: ROUTE, class: 'btn ghost' }, 'Open my journal');
+const open = onOpen === false ? null : onOpen ? btn('Open my journal', 'ghost', onOpen) : U.el('a', { href: ROUTE, class: 'btn ghost' }, 'Open my journal');
 U.add(wrap, [U.el('div', { class: 'actions wrap' }, [b, open]), msg]);
 if (watch) watch.addEventListener('change', () => { if (saved) { const g = get(), r = J.update(saved.id, { ticks: g.ticks, rate: g.rate }); if (r) saved = r.entry; } });
 if (S.pref('journalAuto') === true) save(true);
@@ -8165,7 +8527,7 @@ const pv = x.card && x.card.querySelector('.preview'), inp = x.card && x.card.qu
 const base = ((pv && pv.textContent) || (inp && inp.value) || '').trim();
 if (!base) return;
 const D = LF.sceneData;
-fb.appendChild(ui.yours({ base, checks: D && D.checks ? D.checks : [], src: 'Make it yours · ' + (x.module ? x.module.title + ' · ' : '') + LF.LEVELS[5], task: 'y:' + x.item.id, cell: x.cell || (x.module ? x.module.id + '.6' : ''), item: x.item.id }));
+fb.appendChild(ui.yours({ base, checks: D && D.checks ? D.checks : [], src: 'Make it yours · ' + (x.module ? x.module.title + ' · ' : '') + LF.LEVELS[5], task: 'y:' + x.item.id, cell: x.cell || (x.module ? x.module.id + '.6' : ''), item: x.item.id }, false)); // in a session: no link out
 });
 const remember = st => { try { history.replaceState(st, ''); } catch (e) { /* no history api: the list opens */ } };
 const privacy = () => U.el('p', { class: 'muted small' }, 'Your writing stays in this browser (storage key ' + J.key() + ') and is never sent anywhere.' + (J.stored() ? '' : ' Storage is full or blocked here: entries last until you close the page, so download them to keep them.'));
@@ -8206,7 +8568,7 @@ if (LF.views.scenes) root.appendChild(U.el('p', null, U.el('a', { href: '#/frame
 } else {
 root.appendChild(U.el('p', { class: 'muted small' }, U.plural('entry', all.length, 'entries') + '.'));
 root.appendChild(U.el('ul', { class: 'jlist' }, all.map(e => {
-const ob = btn(e.src + ' · ' + fmtDay(e.d), 'jopen', () => entryView(root, e.id), { 'data-id': e.id });
+const ob = btn(e.src + ' · ' + fmtDay(e.d), 'jopen', () => entryView(root, e.id), { 'data-id': e.id, 'aria-label': e.src + ', ' + fmtDay(e.d) + ': ' + String(e.text || '').replace(/\s+/g, ' ').trim().slice(0, 40) });
 if (note && note.focusId === e.id) focus = ob;
 return U.el('li', { class: 'card jentry' }, [U.el('h3', { class: 'jhead' }, ob),
 e.prompt ? U.el('p', { class: 'muted small jprompt' }, U.rich(e.prompt, lang)) : null,
@@ -8362,6 +8724,7 @@ const pools = {};
 mods.forEach(m => LF.LEVELS.forEach((_, k) => { if (m.levels[k + 1]) pools[m.id + '.' + (k + 1)] = m.levels[k + 1].pool().length; }));
 S.setPools(pools);
 S.setTwins(pack.stages && pack.stages.twins);
+S.setStages(cid => { const m = /^(\w+)\.([1-6])$/.exec(cid), mod = m && mods.filter(x => x.id === m[1])[0], lv = mod && mod.levels[+m[2]]; return lv && LF.runner.stage ? LF.runner.stage(cid, lv) : null; });
 S.init(pack.storageKey);
 function applyTheme() {
 const t = S.get().theme;
@@ -8424,7 +8787,7 @@ window.addEventListener('hashchange', () => { depth++; render(); });
 function linkBtn(href, text, cls) { return U.el('a', { href, class: 'btn ' + (cls || '') }, text); }
 function firstRun(sug) {
 app.appendChild(U.el('h2', { tabindex: '-1' }, 'Learn why ' + pack.name + ' works the way it does'));
-app.appendChild(U.el('p', { class: 'lead' }, 'Every form sits in a frame, with the change marked and the rule behind it explained.'));
+app.appendChild(U.el('p', { class: 'lead' }, pack.lead || 'Every form sits in a frame, with the change marked and the rule behind it explained.'));
 app.appendChild(U.el('p', { class: 'lead' }, 'Practise in short rounds of about 3 minutes, from remembering forms to building your own sentences.'));
 const m0 = mods[0], pl = S.placement(), startNew = '#/run/' + m0.id + '.1';
 if (!pl.path) {
@@ -8436,20 +8799,22 @@ return a;
 app.appendChild(U.el('section', { class: 'doors', 'aria-labelledby': 'doors-h' }, [U.el('h3', { id: 'doors-h' }, 'Where do you start?'),
 U.el('div', { class: 'doorgrid' }, [
 door(startNew, 'new', 'I’m new to ' + pack.name, 'Start at the beginning with ' + m0.title + ', one small step at a time (about 3 minutes).'),
-door('#/place', 'immersion', 'I know some ' + pack.name + ' from an immersion course', 'Take a short check: ' + LF.runner.PLACE_N + ' questions, about 4 minutes, not scored. Suggested next then starts at your first gap.')]),
+door('#/place', 'immersion', 'I know some ' + pack.name + ' from an immersion course', 'Take a short check: up to ' + LF.runner.PLACE_MAX + ' typed answers, about 5 minutes, not scored. It sets where practice starts.')]),
 U.el('p', { class: 'muted small' }, ['You can change this later in Progress & settings, or ', U.el('a', { href: '#/map' }, 'choose a level on the map'), '.'])]));
 } else if (pl.path === 'immersion' && !pl.next) {
+app.appendChild(U.el('h3', null, 'Where do you start?'));
+app.appendChild(U.el('p', null, 'You chose: I know some ' + pack.name + '. Take the check, or start at the beginning.'));
 const back = linkBtn(startNew, 'Start at the beginning instead');
 back.addEventListener('click', () => S.setPath('new'));
-app.appendChild(U.el('div', { class: 'actions' }, [linkBtn('#/place', 'Take the placement check (' + LF.runner.PLACE_N + ' questions)', 'primary'), back]));
+app.appendChild(U.el('div', { class: 'actions' }, [linkBtn('#/place', 'Take the placement check (up to ' + LF.runner.PLACE_MAX + ' answers)', 'primary'), back]));
 } else {
 const c = sug || { module: m0, n: 1 };
 if (pl.path === 'immersion') app.appendChild(U.el('p', { class: 'placed' }, 'Your placement check put Suggested next at ' + cellName(c.module, c.n) + '.'));
 app.appendChild(U.el('div', { class: 'actions' }, [
-linkBtn('#/run/' + c.module.id + '.' + c.n, 'Start: ' + c.module.title + ' · ' + LF.LEVELS[c.n - 1] + ' (~3 min)', 'primary'),
+linkBtn('#/run/' + c.module.id + '.' + c.n, 'Start: ' + cellName(c.module, c.n) + ' (~3 min)', 'primary'),
 linkBtn('#/map', 'Choose on the map')]));
 }
-const det = U.el('details', { class: 'about' }, U.el('summary', null, 'Learning with an immersion course too?'));
+const det = U.el('details', { class: 'about' }, U.el('summary', null, 'How this works with an immersion course'));
 pack.intro.forEach(p => det.appendChild(U.el('p', null, U.rich(p, lang))));
 app.appendChild(det);
 }
@@ -8478,35 +8843,43 @@ const q = resume || LF.runner.todayQueue(pack);
 const mins = Math.max(1, Math.round(q.reduce((a, s) => a + s.est, 0) / 60));
 const daily = q.length && !doneToday;
 const earlier = ds.prior && ds.prior.n ? U.plural('step', ds.prior.n) + ' (about ' + U.plural('minute', Math.max(1, Math.round(ds.prior.s / 60))) + ')' : '';
-if (q.length) {
-const dc = U.el('section', { class: 'card tcard daily' + (doneToday ? ' done' : ''), 'aria-labelledby': 'daily-h' }, [U.el('p', { class: 'kicker' }, 'Today’s 10 minutes'),
-U.el('h3', { id: 'daily-h' }, doneToday ? [U.icon('ok'), ' Done for today'] : resume ? 'Continue: about ' + U.plural('minute', mins) + ' left' : 'About ' + U.plural('minute', mins)),
-U.el('p', { class: 'muted' }, doneToday ? (earlier ? 'You did ' + earlier + ' today. ' : '') + 'Want more? Another mixed round: about ' + U.plural('minute', mins) + ', ' + dailyText(q) + '.'
-: resume ? 'You did ' + earlier + ' earlier today. Still to do: ' + dailyText(q) + '.'
-: U.cap(dailyText(q)) + '. Reviews first, then new forms, then an answer of your own. Stop any time: what you answer is saved, and you can continue later today.'),
-linkBtn('#/daily', doneToday ? 'Another round' : resume ? 'Continue today’s 10 minutes' : 'Start today’s 10 minutes', daily ? 'primary' : '')]);
-app.appendChild(dc);
-}
-if (daily) app.appendChild(U.el('h3', { class: 'orh' }, 'Or choose'));
-const list = U.el('div', { class: 'today' });
+const probes = !doneToday && !resume ? q.filter(s => s.probe).length : 0;
 const last = S.get().last, lc = /^#\/run\//.test(last) ? cellOf(last.slice(6)) : null, lf = /^#\/frame\//.test(last) ? frameOf(last.slice(8)) : null;
 const pm = !lc && !lf ? /^#\/([a-z]+)\/(.+)$/.exec(last) : null, pr = pm ? plugRoute(pm[1]) : null;
 const lst = lc && S.cellStats(lc.module.id + '.' + lc.n), cont = lc ? lst.level !== 'strong' : !!(lf || pr);
 let nx = sug;
 if (nx && lc && cont && nx.module === lc.module && nx.n === lc.n) nx = nextAfter(lc); // never the Continue cell twice
-const main = daily ? 'daily' : due ? 'review' : cont ? 'continue' : 'next';
-const contBtn = text => linkBtn(last, text, main === 'continue' ? 'primary' : '');
-if (lc && cont) list.appendChild(tcard('Continue', cellName(lc.module, lc.n), S.label(lst), contBtn('Continue')));
-else if (lf) list.appendChild(tcard('Continue', lf.title, null, contBtn('Open ' + lf.title)));
-else if (pr) { let t = ''; try { t = pr.label ? String(pr.label(pm[2]) || '') : ''; } catch (e) { t = ''; } list.appendChild(tcard('Continue', t || pm[2], null, contBtn('Continue'))); }
-const many = due > S.DUE_SHOWN;
-list.appendChild(due ? tcard('Review', (many ? S.dueLabel(due) + ' items' : U.plural('item', due)) + ' due',
-many ? 'A 10-minute review covers the most urgent; the rest wait for the next one. Spaced reviews make forms stick.' : 'A mix from the levels you have practised. Spaced reviews make forms stick.',
-linkBtn('#/review', 'Review (' + S.dueLabel(due) + ' due)', main === 'review' ? 'primary' : ''))
-: tcard('Review', 'Nothing due right now', LF.runner.dueCount(pack, U.addDays(U.today(), 1)) + ' due tomorrow.', null));
-if (nx) list.appendChild(tcard('Suggested next', cellName(nx.module, nx.n), nx.module.blurbs && nx.module.blurbs[nx.n] ? nx.module.blurbs[nx.n] : null, linkBtn('#/run/' + nx.module.id + '.' + nx.n, 'Start', main === 'next' ? 'primary' : '')));
-app.appendChild(list);
-app.appendChild(U.el('p', null, linkBtn('#/map', 'Open the map', 'ghost')));
+const sugCard = primary => (nx ? tcard('Suggested next', cellName(nx.module, nx.n), nx.module.blurbs && nx.module.blurbs[nx.n] ? nx.module.blurbs[nx.n] : null, linkBtn('#/run/' + nx.module.id + '.' + nx.n, 'Start', primary ? 'primary' : '')) : null);
+if (daily) {
+app.appendChild(U.el('section', { class: 'card tcard daily', 'aria-labelledby': 'daily-h' }, [U.el('p', { class: 'kicker' }, 'Today’s 10 minutes'),
+U.el('h3', { id: 'daily-h' }, resume ? 'Continue: about ' + U.plural('minute', mins) + ' left' : probes ? 'Welcome back: a short catch-up first' : 'About ' + U.plural('minute', Math.min(10, mins))),
+U.el('p', { class: 'muted' }, resume ? 'You did ' + earlier + ' earlier today. Still to do: ' + dailyText(q) + '.'
+: probes ? 'About ' + U.plural('minute', mins) + ': ' + U.plural('quick check', probes) + ' first, 2 from each level you practised. Where you still know the rule, older reviews move on. Then a few new forms and an answer of your own.'
+: U.cap(dailyText(q)) + '. Reviews first, then new forms, then an answer of your own. Stop any time: what you answer is saved, and you can continue later today.'),
+linkBtn('#/daily', resume ? 'Continue today’s 10 minutes' : 'Start today’s 10 minutes', 'primary')]));
+} else if (doneToday) {
+const revMin = Math.max(1, Math.round(due * 25 / 60));
+app.appendChild(U.el('section', { class: 'card tcard daily done', 'aria-labelledby': 'daily-h' }, [U.el('p', { class: 'kicker' }, 'Today’s 10 minutes'),
+U.el('h3', { id: 'daily-h' }, [U.icon('ok'), ' Done for today']),
+U.el('p', { class: 'muted' }, (earlier ? 'You did ' + earlier + ' today. ' : '') + (due ? 'Optional: ' + U.plural('review', due).replace(/^\d+/, S.dueLabel(due)) + ' still due (about ' + U.plural('minute', Math.min(10, revMin)) + ').' : 'Nothing is due. Optional: the next level.')),
+due ? linkBtn('#/review', 'Review (' + S.dueLabel(due) + ' due)', 'primary') : null]));
+if (!due && nx) app.appendChild(sugCard(true));
+} else if (nx) app.appendChild(sugCard(true));
+const more = U.el('details', { class: 'more' }, U.el('summary', null, 'Or choose something else'));
+const list = U.el('div', { class: 'today' });
+if (lc && cont) list.appendChild(tcard('Continue', cellName(lc.module, lc.n), S.label(lst), linkBtn(last, 'Continue')));
+else if (lf) list.appendChild(tcard('Continue', lf.title, null, linkBtn(last, 'Open ' + lf.title)));
+else if (pr) { let t = ''; try { t = pr.label ? String(pr.label(pm[2]) || '') : ''; } catch (e) { t = ''; } list.appendChild(tcard('Continue', t || pm[2], null, linkBtn(last, 'Continue'))); }
+if (daily || (doneToday && due)) { const sc = sugCard(false); if (sc) list.appendChild(sc); }
+if (due && daily) list.appendChild(U.el('p', { class: 'muted small' }, ['Only reviews today? ', linkBtn('#/review', 'Review (' + S.dueLabel(due) + ' due)', 'ghost')]));
+if (doneToday && q.length) list.appendChild(tcard('Another round', 'About ' + U.plural('minute', Math.min(10, mins)), U.cap(dailyText(q)) + '.', linkBtn('#/daily', 'Another round')));
+more.appendChild(list);
+const extra = U.el('div', { class: 'today-extra' });
+LF.hooks.today(extra, Object.assign(ctxFor(), { more: true, top: app, dailyScene: daily && q.some(s => s.part === 'scene') }));
+if (extra.firstChild) more.appendChild(extra);
+more.appendChild(U.el('p', null, linkBtn('#/map', 'Open the map', 'ghost')));
+app.appendChild(more);
+return;
 }
 const extra = U.el('div', { class: 'today-extra' });
 LF.hooks.today(extra, ctxFor());
@@ -8554,6 +8927,8 @@ if (!resume) S.setDaily(null); // another round after the day's session starts i
 LF.runner.start(app, { pack, queue, title: 'Today’s 10 minutes', daily: true, prior: resume ? ds.prior : null, onExit: end });
 }
 function placeView() {
+const ladder = LF.runner.placementLadder(pack);
+if (ladder.size) return LF.runner.start(app, { pack, queue: [], ladder, title: 'Placement check', placement: true, onExit: end });
 const queue = LF.runner.placementQueue(pack);
 if (!queue.length) return nothing('No check available', 'This language has no placement check yet. Start at the beginning, or choose a level on the map.');
 LF.runner.start(app, { pack, queue, title: 'Placement check', placement: true, onExit: end });
@@ -8576,7 +8951,7 @@ const draw = focusVal => {
 U.clear(box);
 const pl = S.placement();
 const fs = U.el('fieldset', { class: 'choices' }, U.el('legend', null, 'Where you start'));
-[['new', 'New to ' + pack.name + ': start at the beginning'], ['immersion', 'I know some ' + pack.name + ' (immersion course): start where the placement check found a gap']].forEach(t => {
+[['new', 'New to ' + pack.name + ': start at the beginning'], ['immersion', 'I know some ' + pack.name + ' (immersion course): start where the placement check placed me']].forEach(t => {
 const id = U.uid('pa');
 const inp = U.el('input', { type: 'radio', name: 'path', id, value: t[0], checked: pl.path === t[0] });
 inp.addEventListener('change', () => { S.setPath(t[0]); draw(t[0]); });
@@ -8585,8 +8960,9 @@ fs.appendChild(U.el('label', { for: id, class: 'choice' }, [inp, U.el('span', nu
 box.appendChild(fs);
 const c = pl.next ? cellOf(pl.next) : null;
 if (pl.path === 'immersion') {
-box.appendChild(U.el('p', { class: 'muted small' }, c ? 'Your placement check put Suggested next at ' + cellName(c.module, c.n) + '.' : 'Take the check to set where Suggested next starts.'));
-box.appendChild(U.el('p', null, linkBtn('#/place', c ? 'Take the placement check again' : 'Take the placement check (' + LF.runner.PLACE_N + ' questions)')));
+const ss = S.startStages(), steps = Object.keys(ss).map(id => { const x = cellOf(id); return x ? cellName(x.module, x.n) + ' from step ' + (ss[id] + 1) : null; }).filter(Boolean);
+box.appendChild(U.el('p', { class: 'muted small' }, (c ? 'Your placement check put Suggested next at ' + cellName(c.module, c.n) + '.' : 'Take the check to set where practice starts.') + (steps.length ? ' Practice starts ' + steps.join('; ') + '.' : '')));
+box.appendChild(U.el('p', null, linkBtn('#/place', c ? 'Take the placement check again' : 'Take the placement check (up to ' + LF.runner.PLACE_MAX + ' answers)')));
 } else if (pl.path === 'new') box.appendChild(U.el('p', { class: 'muted small' }, 'Suggested next walks the map from the first level.'));
 if (focusVal) { const f = box.querySelector('input[value="' + focusVal + '"]'); if (f) f.focus(); }
 };
@@ -8616,7 +8992,8 @@ app.appendChild(U.el('section', { class: 'modprog' }, [U.el('h3', null, m.title)
 U.el('div', { class: 'segbar', role: 'group', 'aria-label': m.title + ': six levels' }, segs),
 U.el('p', { class: 'muted small' }, c.strong + ' Strong · ' + c.revisit + ' Practising · ' + c.explore + ' New')]));
 });
-app.appendChild(U.el('p', { class: 'muted small' }, S.RULE + ' ' + LF.map.KEY));
+app.appendChild(U.el('p', { class: 'muted small' }, LF.map.KEY_NOBAR));
+app.appendChild(U.el('details', { class: 'rulebox' }, [U.el('summary', null, 'How a level becomes Strong'), U.el('p', { class: 'muted small' }, S.RULE)]));
 app.appendChild(U.el('details', { class: 'fulltable' }, [U.el('summary', null, 'Full table'), U.el('div', { class: 'mapwrap' }, U.el('table', { class: 'plain' }, [
 U.el('caption', null, 'Mastery by Bloom cell'),
 U.el('thead', null, U.el('tr', null, ['Cell', 'Status', 'Recent accuracy', 'Kept results', 'Different items', 'Checked 3+ days later', 'Due', 'Still needed for Strong'].map(h => U.el('th', { scope: 'col' }, h)))),
@@ -8646,7 +9023,7 @@ setTimeout(() => URL.revokeObjectURL(url), 2000);
 msg.textContent = 'Saved ' + pack.exportName + ' to your downloads.';
 });
 const file = U.el('input', { type: 'file', accept: '.json,application/json', class: 'fileinput' });
-const after = text => { render(); const m2 = app.querySelector('.status'); if (m2) m2.textContent = text; };
+const after = text => { render(); const m2 = app.querySelector('.status'); if (m2) m2.textContent = text; if (LF.frame && LF.frame.say) LF.frame.say(text); };
 file.addEventListener('change', () => {
 const fl = file.files && file.files[0];
 if (!fl) return;
@@ -8672,11 +9049,12 @@ return notes.length ? ' ' + notes.join(' ') : '';
 };
 let armed = false;
 reset.addEventListener('click', () => {
-if (!armed) { armed = true; reset.textContent = 'Press again to erase all progress'; msg.textContent = 'This erases your progress on this device. Export first if you want a copy.' + resetHook('armed'); return; }
+if (!armed) { armed = true; resetOpts.hidden = false; reset.textContent = 'Press again to erase all progress'; msg.textContent = 'This erases your progress on this device. Export first if you want a copy.' + resetHook('armed'); return; }
 const more = resetHook('erase');
 S.reset(); after('Progress erased.' + more);
 });
 resetHook('draw');
+resetOpts.hidden = true; // the reset choices appear with the first press
 app.appendChild(U.el('section', { class: 'data', 'aria-labelledby': 'data-h' }, [U.el('h3', { id: 'data-h' }, 'Your data'),
 U.el('div', { class: 'actions wrap' }, [exp, U.el('label', { class: 'btn filebtn' }, ['Import progress (.json)', file]), reset]), resetOpts, msg,
 U.el('p', { class: 'muted small' }, 'Progress is kept only in this browser (one storage key, ' + pack.storageKey + '). If storage is blocked, it lasts until you close the page: export it to keep it. Nothing is sent anywhere.')]));
