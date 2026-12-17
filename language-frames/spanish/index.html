@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <!-- tool4that:head -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-R7XyReTsJTNC+psixfEQsstHGK/+DKv3aI/PAIJy420='; style-src 'unsafe-inline'; img-src data:; font-src data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-qsiIz8RH4pdr9vNIXY0cea722VTf/Bpk5lHH6rUf0Ew='; style-src 'unsafe-inline'; img-src data:; font-src data:; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <link rel="canonical" href="https://freeapp4that.store/language-frames/spanish/">
 <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%20100%20100%27%3E%3Ctext%20y%3D%27.9em%27%20font-size%3D%2790%27%3E%F0%9F%A7%A9%3C%2Ftext%3E%3C%2Fsvg%3E">
@@ -337,6 +337,9 @@ details.setgroup[open] { padding-bottom: var(--sp-3); }
 .grid td .form { white-space: nowrap; }
 .grid thead th { background: var(--surface2); font-size: 0.9rem; }
 .grid th[scope="row"] { white-space: nowrap; }
+.grid.ex { width: 100%; }
+.grid.ex th[scope="row"] { white-space: normal; width: 38%; min-width: 6.5em; overflow-wrap: anywhere; }
+.grid.ex td { overflow-wrap: anywhere; }
 .grid .sk { color: var(--muted); font-size: 0.88rem; }
 .grid thead th.sk { max-width: 7em; }
 .form { font-size: 1.08rem; }
@@ -1159,19 +1162,46 @@ S.LOAD_HIGH = 60;
 const LR = 12;
 let order = {}, key = null, state = blank(), pools = {};
 function blank() { return { v: 1, m: 3, theme: 'auto', items: {}, cells: {}, prefs: stamp({}), last: '', nd: { d: '', n: 0 }, rv: { d: '', n: 0 }, learn: [] }; }
-function stamp(pr) { Object.keys(order).forEach(c => { pr['stv.' + c] = order[c].v; }); return pr; }
+const stvKey = (cell, o) => 'stv.' + (o.stamp || cell);
+function stamp(pr) { Object.keys(order).forEach(c => { pr[stvKey(c, order[c])] = order[c].v; }); return pr; }
+function remapCount(cnt, st) {
+const src = [];
+(st.from || []).forEach((t, i) => [].concat(t).forEach(j => { (src[j] = src[j] || []).push(i); }));
+let s = 0;
+while (s < src.length && ((src[s] && src[s].every(i => i < cnt)) || (st.implied && typeof st.implied[s] === 'number' && cnt >= st.implied[s]))) s++;
+return s;
+}
+function renumber(out, cell, st) {
+const sk = 'place.stage.' + cell, from = st.from || [];
+if (typeof out.prefs[sk] === 'number') { const s = remapCount(out.prefs[sk], st); if (s > 0) out.prefs[sk] = s; else delete out.prefs[sk]; }
+const learn = [];
+out.learn.forEach(x => {
+const m = x.indexOf(cell + '#') === 0 ? +x.slice(cell.length + 1) : 0;
+(m > 0 && from[m - 1] != null ? [].concat(from[m - 1]).map(j => cell + '#' + (j + 1)) : [x]).forEach(y => { if (learn.indexOf(y) < 0) learn.push(y); });
+});
+out.learn = learn;
+const c = out.cells[cell];
+if (c && c.sm) { const s = remapCount(c.sm, st); if (s > 0) c.sm = s; else delete c.sm; }
+}
+function credit(out, cell, o) {
+const c = out.cells[cell], ids = Object.keys(out.items).filter(id => id.indexOf(cell + ':') === 0);
+if (!c || !ids.length) return;
+const keep = state, ks = stages;
+let st = null, sm = 0;
+state = out; stages = null;
+try { st = S.cellStats(cell); } catch (e) { st = null; } finally { state = keep; stages = ks; }
+const ofId = id => { try { return o.of(id); } catch (e) { return -1; } };
+if (st && (st.level === 'strong' || (st.n >= 12 && st.pct >= 70))) sm = o.stages;
+else while (sm < o.stages && ids.some(id => ofId(id) === sm && out.items[id].r.indexOf(1) >= 0)) sm++;
+sm = int(sm, 0, 99);
+if (sm > (c.sm || 0)) c.sm = sm;
+}
 function reorder(out, p) {
 Object.keys(order).forEach(cell => {
-const o = order[cell], k = 'stv.' + cell, was = p.prefs && typeof p.prefs[k] === 'number' ? p.prefs[k] : 1, from = o.from || [];
+const o = order[cell], k = stvKey(cell, o), was = p.prefs && typeof p.prefs[k] === 'number' ? p.prefs[k] : 1;
 if (was < o.v) {
-const sk = 'place.stage.' + cell;
-if (typeof out.prefs[sk] === 'number') {
-let s = 0;
-while (s < from.length && from.indexOf(s) >= 0 && from.indexOf(s) < out.prefs[sk]) s++;
-if (s > 0) out.prefs[sk] = s; else delete out.prefs[sk];
-}
-out.learn = out.learn.map(x => { const m = x.indexOf(cell + '#') === 0 ? +x.slice(cell.length + 1) : 0; return m > 0 && from[m - 1] != null ? cell + '#' + (from[m - 1] + 1) : x; });
-if (out.cells[cell]) delete out.cells[cell].sm;
+if (typeof o.of === 'function') credit(out, cell, o);
+else (Array.isArray(o.before) ? o.before : []).concat([o]).filter(st => st.v > was).forEach(st => renumber(out, cell, st));
 }
 out.prefs[k] = o.v;
 });
@@ -2012,7 +2042,7 @@ const splits = {};
 cols.forEach(c => { const ok = group.rows.every(r => splitAt(f.cell(entryId, r.id, c.id)) !== null); splits[c.id] = ok; });
 const head = [U.el('th', { scope: 'col' }, 'Person')];
 cols.forEach(c => {
-if (sk && c.skeletonLabel) head.push(U.el('th', { scope: 'col', class: 'sk' }, [U.el('span', { lang }, c.label), ' ', c.skeletonLabel]));
+if (sk && c.skeletonLabel) head.push(U.el('th', { scope: 'col', class: 'sk' }, [U.el('span', { lang }, c.label), ' ', U.rich(c.skeletonLabel, lang)]));
 head.push(U.el('th', { scope: 'col', lang }, c.label));
 });
 const body = group.rows.map(row => {
@@ -2789,13 +2819,19 @@ if (order(c.level, used, { day, cell: c.cell }).some(id => !S.item(id))) return 
 }
 return null;
 };
+const held = !!(pack.stages && pack.stages.nextWhenHeld);
+const room = (nx, u) => u - (order(nx.level, used, { day, cell: nx.cell }).filter(id => !S.item(id)).slice(0, 1).some(id => learnFor(nx.cell, nx.level, id)) ? LEARN_SEC : 0);
 if (sc && sc.level.batch) {
 const ids = order(sc.level, used, { day, cell: sc.cell });
-if (ids.length && (cap > 0 || ids.some(id => S.item(id)))) add(make(sc, sc.level.pick ? sc.level.pick(ids) : ids.slice(0, sc.level.batch), 'focus'));
+let bt = ids.length && (cap > 0 || ids.some(id => S.item(id))) ? make(sc, sc.level.pick ? sc.level.pick(ids) : ids.slice(0, sc.level.batch), 'focus') : null;
+if (bt && held && secs() + secs(tail) + bt.est - (bt.learn || 0) > DAILY_SEC * 1.15) bt = null;
+add(bt);
+if (held && cap > 0 && !(bt && bt.fresh)) { const nx = nextStep(); if (nx) focus(nx, 3, room(nx, DAILY_SEC - secs(tail)), { newOnly: true }); }
 } else if (sc) {
 const until = DAILY_SEC - secs(tail);
 let n = focus(sc, DAILY_FOCUS, until, {});
-if (fresh < cap && !sc.level.pool().some(id => !S.item(id) && !used.has(id))) { const nx = nextStep(); if (nx) n += focus(nx, 3, until, { newOnly: true }); }
+const left = held ? order(sc.level, used, { day, cell: sc.cell }) : sc.level.pool().filter(id => !used.has(id));
+if (fresh < cap && !left.some(id => !S.item(id))) { const nx = nextStep(); if (nx) n += focus(nx, 3, held ? room(nx, until) : until, { newOnly: true }); }
 if (n < DAILY_FOCUS) focus(sc, DAILY_FOCUS - n, until, { seen: true });
 if (secs() + secs(tail) < DAILY_SEC * 0.7) focus(sc, DAILY_FOCUS, DAILY_SEC * 0.85 - secs(tail), {});
 }
@@ -3080,7 +3116,7 @@ function excerpt(L) {
 const box = U.el('div', { class: 'learnframe' }), f = pack.frame;
 if (L.examples) {
 const body = L.examples.map(r => U.el('tr', null, [U.el('th', { scope: 'row' }, U.rich(r[0], lang)), U.el('td', { lang }, r[1])]));
-box.appendChild(U.el('div', { class: 'gridwrap' }, U.el('table', { class: 'grid' }, [U.el('caption', null, U.rich(L.caption || 'Examples', lang)), U.el('tbody', null, body)])));
+box.appendChild(U.el('div', { class: 'gridwrap' }, U.el('table', { class: 'grid ex' }, [U.el('caption', null, U.rich(L.caption || 'Examples', lang)), U.el('tbody', null, body)])));
 } else if (L.entries && LF.frame && LF.frame.table) {
 const col = f.columns.filter(c => c.id === L.col);
 const line = f.skeletonFor ? f.skeletonFor([L.col], L.entries[0]) : null;
@@ -9645,10 +9681,10 @@ const due = LF.runner.dueCount(pack);
 if (!started) firstRun(sug);
 else {
 app.appendChild(U.el('h2', { tabindex: '-1' }, 'Today'));
-const cnt = { strong: 0, revisit: 0, explore: 0 };
-mods.forEach(m => LF.LEVELS.forEach((_, k) => { if (m.levels[k + 1]) cnt[S.cellStats(m.id + '.' + (k + 1)).level]++; }));
+const cnt = { strong: 0, revisit: 0, explore: 0, sofar: 0 };
+mods.forEach(m => LF.LEVELS.forEach((_, k) => { if (m.levels[k + 1]) { const st = S.cellStats(m.id + '.' + (k + 1)); cnt[st.level]++; if (st.level === 'revisit' && st.sofar) cnt.sofar++; } }));
 if (S.plan()) app.appendChild(U.el('p', { class: 'muted small planline' }, 'Your plan: ' + S.plan() + '.'));
-app.appendChild(U.el('p', { class: 'muted summary' }, cnt.strong + ' of ' + (cnt.strong + cnt.revisit + cnt.explore) + ' levels ' + S.wordIn() + ' · ' + (due ? U.plural('review', due).replace(/^\d+/, S.dueLabel(due)) : 'no reviews') + ' due'));
+app.appendChild(U.el('p', { class: 'muted summary' }, (cnt.strong + cnt.sofar) + ' of ' + (cnt.strong + cnt.revisit + cnt.explore) + ' levels ' + S.wordIn() + (cnt.sofar ? ' so far' : '') + ' · ' + (due ? U.plural('review', due).replace(/^\d+/, S.dueLabel(due)) : 'no reviews') + ' due'));
 if (cnt.strong && !cnt.revisit && !cnt.explore) {
 const left = mods.filter(m => m.frame !== 'scenes' && !(LF.scenes && LF.scenes.module === m)).reduce((a, m) => a + LF.LEVELS.reduce((b, _, k) => b + (m.levels[k + 1] ? m.levels[k + 1].pool().filter(id => !S.item(id)).length : 0), 0), 0);
 app.appendChild(U.el('p', { class: 'muted maintain' }, 'Every level is ' + S.wordIn() + '. ' + (sug && left
