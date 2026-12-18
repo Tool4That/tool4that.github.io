@@ -366,6 +366,7 @@ CHROME_CSS = ("""
   color: #FFFFFF; background: transparent; font-weight: 700; font-size: 15px; text-decoration: none; }
 .corner a:hover { background: #26395A; border-color: #8FA3BF; }
 .corner a:focus-visible { outline: 3px solid #8CC4F2; outline-offset: 2px; }
+""" if ANY_SOURCE or GIVE_ON else "") + ("""
 .corner .give-pill { padding: 0 16px 0 13px; }
 .corner .give-pill .heart { color: #FF8FB3; }
 @media (max-width: 440px) { .corner .give-pill { padding: 0; } .give-pill-t { """ + VH + """; } }
@@ -374,7 +375,7 @@ CHROME_CSS = ("""
 .foot-give a[aria-current] { text-decoration: none; }
 .heart { color: #B0275C; flex: none; }
 @media (prefers-color-scheme: dark) { .heart { color: #FF8FB3; } }
-""") if GIVE_ON or ANY_SOURCE else ""
+""" if GIVE_ON else "")
 # The home page's card (splash "card" or "both"): one full-width card under the category cards.
 GIVE_CARD_CSS = """
 .givecard { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 18px; margin: 0 0 34px; padding: 20px 22px; background: var(--sheet); border: 1px solid var(--rule); border-radius: 10px; }
@@ -594,7 +595,7 @@ if all(SYS_WORD.values()) and len(set(SYS_WORD.values())) < len(SYS_WORD): probl
 # "give" is the give page's folder; give.json and the site's "source" are checked here too
 problems += [f'category "{c["slug"]}": "give" is a reserved folder name' for c in CATS if c["slug"] == "give"] + GIVE_BAD + source_problems(SOURCE, "tools.json")
 if problems:
-    sys.exit("tools.json problems, nothing written:\n  " + "\n  ".join(problems))
+    sys.exit("tools.json or give.json problems, nothing written:\n  " + "\n  ".join(problems))
 # Each tool page with the site bar carries its Menu as it was when the page was prepared, so after a tool of that
 # category is added, renamed, or moved (or a tool leaves the category), its pages need prepare_tool.py --refresh-nav.
 # The same pages carry the system colors as SYS_PALETTE and the tool's "system" had them, so a change to either needs
