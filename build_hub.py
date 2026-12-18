@@ -3,6 +3,10 @@
 
 Usage:  python3 build_hub.py
 Each tool's size and SHA-256 are computed from its file; "updated" changes only when the file changes.
+give.json (optional, read only) lists the causes for /give/: with at least one active cause the page is written, every
+hub footer links to it, and the home page shows it as a card, a header button, or both ("splash"). Without one, the
+page is removed and no page links to it. tools.json's optional "source" (and a series' own "source") shows a GitHub
+mark at the top right of the hub pages' header.
 An extra that is a second .html download (e.g. an offline edition) gets its own size, SHA-256, and date the same way.
 A series (tools.json "series") groups tools inside a category and gets its own page at /<series-slug>/.
 A category with a "nav_label" (Cybersecurity) gets the site bar and the system colors on its own page and its series
@@ -11,8 +15,9 @@ section (TABS). Those pages alone run script: the bar's menus and the tabs, each
 policy. Every other page stays plain and script-free.
 Standard library only.
 """
-import datetime, hashlib, html, importlib.util, json, sys
+import datetime, hashlib, html, importlib.util, json, re, sys
 from pathlib import Path
+from urllib.parse import urlsplit, parse_qsl
 
 ROOT = Path(__file__).resolve().parent
 CFG_PATH = ROOT / "tools.json"
@@ -275,7 +280,155 @@ def sys_key(label):
             f'{SYS_WORD["unix"]} for {e(name["unix"])} systems (Linux and FreeBSD), and {SYS_WORD["cisco"]} for {e(name["cisco"])}. '
             'A three-color band marks pages that cover every system.</span></p>\n')
 
-def head(title, desc, url, image, extra="", csp=None):
+# ---- Give back (give.json) and the source link (tools.json "source")
+# give.json is the owner's list of causes. The build only reads it (tools.json is rewritten on every build with its
+# non-ASCII text escaped; this file keeps names exactly as typed). Tool4That never handles money: each cause is one
+# outbound link, and the page says so. With no active cause there is no page and no link to it anywhere.
+GIVE_PATH = ROOT / "give.json"
+GIVE_KINDS = ("nonprofit", "personal-gift")
+GIVE_STATUSES = ("active", "completed", "retired")
+GIVE_SPLASH = ("card", "header", "both")
+GIVE_KEYS = {"slug", "name", "kind", "why", "url", "status", "checked", "note"}
+GIVE_TOP = {"title", "intro", "splash", "card", "outro", "causes"}
+GIVE_STALE_DAYS = 180   # the build prints a reminder for an active cause last checked longer ago than this
+GIVE_LEAVE = "These links leave this site. Tool4That receives nothing and never handles your gift."
+GIVE_GIFT_LABEL = "A personal gift, not a tax-deductible donation"
+# query keys that only track a visit; a cause's address may carry none of them
+TRACKING_KEYS = re.compile(r"^(utm_\w+|gclid|gbraid|wbraid|dclid|fbclid|msclkid|yclid|twclid|igshid|mc_cid|mc_eid|_hsenc|_hsmi|mkt_tok|li_fat_id|ttclid|_ga|_gl)$", re.I)
+SLUG_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
+GIVE = json.loads(GIVE_PATH.read_text(encoding="utf-8")) if GIVE_PATH.is_file() else None
+def text_ok(x): return isinstance(x, str) and bool(x.strip())
+def give_problems(g):
+    """What is wrong with give.json, one line each (empty when it is fine or absent)."""
+    if g is None: return []
+    if not isinstance(g, dict): return ["give.json: must be one JSON object"]
+    out = [f'give.json: unknown key "{k}" (keys that start with _ are notes)' for k in g if k not in GIVE_TOP and not k.startswith("_")]
+    for k in ("title", "intro"):
+        if not text_ok(g.get(k)): out.append(f'give.json: needs a "{k}"')
+    if g.get("splash", "card") not in GIVE_SPLASH: out.append('give.json: "splash" must be ' + ", ".join(f'"{s}"' for s in GIVE_SPLASH))
+    card = g.get("card", {})
+    if not isinstance(card, dict) or any(k not in ("heading", "text", "button") or not text_ok(v) for k, v in card.items()):
+        out.append('give.json: "card" holds only "heading", "text", and "button", each a line of text')
+    if "outro" in g and not text_ok(g["outro"]): out.append('give.json: "outro" must be text (or leave it out)')
+    causes = g.get("causes")
+    if not isinstance(causes, list): return out + ['give.json: needs "causes", a list']
+    seen = set()
+    for i, c in enumerate(causes):
+        if not isinstance(c, dict): out.append(f"give.json: cause {i + 1} must be an object"); continue
+        w = f'give.json cause "{c.get("slug") or i + 1}"'
+        out += [f'{w}: unknown key "{k}"' for k in c if k not in GIVE_KEYS and not k.startswith("_")]
+        if not isinstance(c.get("slug"), str) or not SLUG_RE.match(c["slug"]): out.append(f"{w}: slug must be lower-case letters, digits, and single hyphens")
+        elif c["slug"] in seen: out.append(f"{w}: slug used twice")
+        else: seen.add(c["slug"])
+        for k in ("name", "why"):
+            if not text_ok(c.get(k)): out.append(f'{w}: needs a "{k}"')
+        if c.get("kind") not in GIVE_KINDS: out.append(f'{w}: kind must be ' + " or ".join(f'"{k}"' for k in GIVE_KINDS))
+        if c.get("status") not in GIVE_STATUSES: out.append(f'{w}: status must be ' + ", ".join(f'"{s}"' for s in GIVE_STATUSES))
+        if "note" in c and not text_ok(c["note"]): out.append(f'{w}: "note" must be text (or leave it out)')
+        try:
+            if datetime.date.fromisoformat(c.get("checked", "")) > datetime.date.today(): out.append(f"{w}: checked is in the future")
+        except (TypeError, ValueError):
+            out.append(f'{w}: checked must be a date, YYYY-MM-DD')
+        u = urlsplit(c.get("url") or "") if isinstance(c.get("url"), str) else None
+        if not u or u.scheme != "https" or not u.hostname or u.username or u.password:
+            out.append(f"{w}: url must be a full https:// address")
+        else:
+            bad = [k for k, _ in parse_qsl(u.query, keep_blank_values=True) if TRACKING_KEYS.match(k)]
+            if bad: out.append(f"{w}: url carries tracking parameters ({', '.join(bad)}); remove them")
+    return out
+GIVE_BAD = give_problems(GIVE)
+GIVE_ON = bool(GIVE) and not GIVE_BAD and any(c["status"] == "active" for c in GIVE["causes"])
+SPLASH = GIVE.get("splash", "card") if GIVE_ON else None
+SOURCE = cfg.get("source")
+def source_problems(src, where):
+    if src is None: return []
+    if not isinstance(src, dict) or set(src) - {"url", "label"}: return [f'{where} "source": an object with "url" and an optional "label"']
+    u = urlsplit(src.get("url") or "")
+    if u.scheme != "https" or not u.hostname: return [f'{where} "source": url must be a full https:// address']
+    if "label" in src and not text_ok(src["label"]): return [f'{where} "source": label must be text']
+    return []
+ANY_SOURCE = bool(SOURCE) or any(s.get("source") for s in cfg.get("series", []))
+
+HEART_PATH = '<path d="M12 20.6s-7.4-4.5-9.2-9.1C1.5 8.2 3.5 4.6 7.1 4.6c2 0 3.6 1.1 4.9 2.9 1.3-1.8 2.9-2.9 4.9-2.9 3.6 0 5.6 3.6 4.3 6.9-1.8 4.6-9.2 9.1-9.2 9.1z" fill="currentColor"/>'
+def heart(size=18, cls="heart"):
+    return f'<svg class="{cls}" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="{size}" height="{size}" aria-hidden="true" focusable="false">{HEART_PATH}</svg>'
+# GitHub's mark (Octicons "mark-github", MIT), the shape GitHub asks sites to use when they link to it
+GH_MARK = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="22" height="22" aria-hidden="true" focusable="false"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>')
+EXT_ICON = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+VH = "position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap;border:0"
+# Style for the header corner (the GitHub mark, the home page's heart button) and the footer's Give back link. Added
+# to every hub page only while one of them shows, so with neither every page keeps its bytes.
+CHROME_CSS = ("""
+.toprow { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 12px; margin: 0 0 26px; }
+.toprow .logo, .hero-top .toprow .logo { margin: 0; }
+.corner { display: flex; align-items: center; gap: 8px; margin-left: auto; }
+.corner a { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-width: 44px; min-height: 44px; padding: 0; border: 1.5px solid #5A7090; border-radius: 999px;
+  color: #FFFFFF; background: transparent; font-weight: 700; font-size: 15px; text-decoration: none; }
+.corner a:hover { background: #26395A; border-color: #8FA3BF; }
+.corner a:focus-visible { outline: 3px solid #8CC4F2; outline-offset: 2px; }
+.corner .give-pill { padding: 0 16px 0 13px; }
+.corner .give-pill .heart { color: #FF8FB3; }
+@media (max-width: 440px) { .corner .give-pill { padding: 0; } .give-pill-t { """ + VH + """; } }
+.foot-give { margin: 4px 0 0; }
+.foot-give a { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; color: var(--ink-2); font-weight: 600; font-size: 14px; }
+.foot-give a[aria-current] { text-decoration: none; }
+.heart { color: #B0275C; flex: none; }
+@media (prefers-color-scheme: dark) { .heart { color: #FF8FB3; } }
+""") if GIVE_ON or ANY_SOURCE else ""
+# The home page's card (splash "card" or "both"): one full-width card under the category cards.
+GIVE_CARD_CSS = """
+.givecard { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 18px; margin: 0 0 34px; padding: 20px 22px; background: var(--sheet); border: 1px solid var(--rule); border-radius: 10px; }
+.givecard .heart-badge { flex: none; display: grid; place-items: center; width: 48px; height: 48px; border-radius: 12px; background: #FBE3EC; }
+.givecard-body { flex: 1 1 280px; min-width: 0; }
+.givecard h2 { margin: 0 0 4px; font-size: 19px; }
+.givecard p { margin: 0; color: var(--ink-2); font-size: 15px; max-width: 62ch; }
+.give-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; }
+@media (prefers-color-scheme: dark) { .givecard .heart-badge { background: #3A1626; } }
+"""
+# The give page.
+GIVE_PAGE_CSS = """
+.vh { """ + VH + """; }
+.givep .crumb a { display: inline-flex; align-items: center; min-height: 44px; }
+.leave { display: flex; gap: 10px; align-items: flex-start; margin: 0 0 24px; padding: 14px 16px; background: var(--sheet); border: 1px solid var(--rule); border-left: 4px solid var(--go); border-radius: 8px; font-weight: 600; max-width: 75ch; }
+.leave svg { flex: none; margin-top: 3px; }
+.causes { list-style: none; margin: 0 0 30px; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 16px; }
+.cause { display: flex; flex-direction: column; gap: 10px; padding: 20px; background: var(--sheet); border: 1px solid var(--rule); border-radius: 10px; scroll-margin-top: 12px; }
+.cause:target { border-color: var(--go); box-shadow: 0 0 0 2px var(--go); }
+.cause-name { margin: 0; font-size: 19px; line-height: 1.25; overflow-wrap: anywhere; }
+.kind { align-self: flex-start; margin: 0; padding: 2px 9px; border-radius: 6px; background: var(--go-soft); color: var(--go); font-size: 13px; font-weight: 700; }
+.kind.gift { display: inline-flex; gap: 6px; align-items: center; background: #E6EDF7; color: #1E3A66; }
+.cause .why, .cause .cnote { margin: 0; color: var(--ink-2); font-size: 15px; overflow-wrap: anywhere; }
+.cause .cnote { font-size: 14px; }
+.checked { margin: 0; font-size: 13px; color: var(--muted); }
+.cause .give-btn { margin-top: auto; align-self: flex-start; max-width: 100%; text-align: center; overflow-wrap: anywhere; }
+.past { margin: 0 0 18px; padding-top: 4px; border-top: 1px solid var(--rule); max-width: 75ch; }
+.past > summary { display: flex; list-style: none; align-items: center; min-height: 44px; cursor: pointer; font-weight: 700; color: var(--focus); width: max-content; max-width: 100%; }
+.past > summary::-webkit-details-marker { display: none; }
+.past > summary::after { content: "\\00a0\\25B8"; content: "\\00a0\\25B8" / ""; }
+.past[open] > summary::after { content: "\\00a0\\25BE"; content: "\\00a0\\25BE" / ""; }
+.past > summary:hover { text-decoration: underline; }
+.past p, .past li { color: var(--ink-2); font-size: 15px; }
+.past ul { margin: 0 0 12px; padding-left: 20px; }
+.past li { margin: 6px 0; overflow-wrap: anywhere; }
+.outro { margin: 8px 0 24px; color: var(--muted); font-size: 14px; max-width: 75ch; }
+@media (prefers-color-scheme: dark) { .kind { color: var(--go-2); } .kind.gift { background: #1F2F47; color: #C9D8EE; } }
+"""
+def corner(base, home=False, source=None):
+    """The header's top-right links: on the home page the heart button (splash "header" or "both"), then the GitHub
+    mark when tools.json (or this series) has a "source". Empty when neither shows."""
+    src, links = source or SOURCE, []
+    if home and SPLASH in ("header", "both"):
+        links.append(f'<a class="give-pill" href="{base}give/">{heart(20)}<span class="give-pill-t">Give back</span></a>')
+    if src:
+        label = src.get("label") or "Source on GitHub"
+        links.append(f'<a class="gh" href="{e(src["url"])}" aria-label="{e(label)}" title="{e(label)}" rel="noopener noreferrer">{GH_MARK}</a>')
+    return f'<div class="corner">{"".join(links)}</div>' if links else ""
+def top(base, home=False, source=None):
+    """The logo, with the corner links at the right of its row when there are any (otherwise the logo alone, as before)."""
+    c = corner(base, home, source)
+    return f'<div class="toprow">{LOGO(base)}{c}</div>' if c else LOGO(base)
+
+def head(title, desc, url, image, extra="", csp=None, chrome=True):
     return f"""<!doctype html>
 <html lang="en">
 <head>
@@ -297,7 +450,7 @@ def head(title, desc, url, image, extra="", csp=None):
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
-<style>{STYLE}{extra}</style>
+<style>{STYLE}{CHROME_CSS if chrome else ""}{extra}</style>
 </head>
 """
 
@@ -412,11 +565,12 @@ for sec in SECTIONS:
     if sec.get("category") not in CAT_SLUGS: problems.append(f'section "{sec.get("slug")}": unknown category "{sec.get("category")}"')
 for s in SERIES:
     if s.get("category") not in CAT_SLUGS: problems.append(f'series "{s["slug"]}": unknown category "{s.get("category")}"')
-    if "/" in s["slug"] or s["slug"] in CAT_SLUGS | {"all"}: problems.append(f'series "{s["slug"]}": slug must be one folder name, not a category or "all"')
+    if "/" in s["slug"] or s["slug"] in CAT_SLUGS | {"all", "give"}: problems.append(f'series "{s["slug"]}": slug must be one folder name, not a category, "all", or "give"')
+    problems += source_problems(s.get("source"), f'series "{s["slug"]}":')
     if s.get("section") and (s.get("category"), s["section"]) not in SEC_KEYS: problems.append(f'series "{s["slug"]}": unknown section "{s.get("section")}" in its category')
 def sectioned_cat(cat): return any(sec["category"] == cat for sec in SECTIONS)
 for t in cfg["tools"]:
-    if t["slug"] in CAT_SLUGS | SER_SLUGS | {"all"}: problems.append(f'tool "{t["slug"]}": slug is a reserved folder name')
+    if t["slug"] in CAT_SLUGS | SER_SLUGS | {"all", "give"}: problems.append(f'tool "{t["slug"]}": slug is a reserved folder name')
     if t.get("category") not in CAT_SLUGS: problems.append(f'tool "{t["slug"]}": unknown category "{t.get("category")}"')
     if t.get("series") and t["series"] not in SER_SLUGS: problems.append(f'tool "{t["slug"]}": unknown series "{t["series"]}"')
     elif t.get("series") and next(s for s in SERIES if s["slug"] == t["series"])["category"] != t.get("category"): problems.append(f'tool "{t["slug"]}": its series belongs to another category')
@@ -437,6 +591,8 @@ for s in SERIES:
 for s, w in SYS_WORD.items():
     if not w: problems.append(f'system colors: SYS_PALETTE gives {s} the values {" and ".join(prep.SYS_PALETTE[prep.SYS_SHORT[s]][:2])}, which HUE_WORDS in build_hub.py gives no single color word; the color key needs one')
 if all(SYS_WORD.values()) and len(set(SYS_WORD.values())) < len(SYS_WORD): problems.append("system colors: two systems share one color word (" + ", ".join(f"{s}: {w}" for s, w in SYS_WORD.items()) + "); the color key tells the systems apart by word")
+# "give" is the give page's folder; give.json and the site's "source" are checked here too
+problems += [f'category "{c["slug"]}": "give" is a reserved folder name' for c in CATS if c["slug"] == "give"] + GIVE_BAD + source_problems(SOURCE, "tools.json")
 if problems:
     sys.exit("tools.json problems, nothing written:\n  " + "\n  ".join(problems))
 # Each tool page with the site bar carries its Menu as it was when the page was prepared, so after a tool of that
@@ -482,8 +638,12 @@ def series_in_sec(cat, sec): return [s for s in SERIES if s["category"] == cat a
 def sections_in(cat): return [sec for sec in SECTIONS if sec["category"] == cat and (loose_in(cat, sec["slug"]) or series_in_sec(cat, sec["slug"]))]
 NAME = e(cfg["name"])
 LOGO = lambda base: f'<p class="logo"><a href="{base}">{mark(size=40)}<span>Tool<b>4</b>That</span></a></p>'
-FOOT = """<footer>
-  <div class="wrap">Independent projects, free to use. Not affiliated with any government agency. Planning aids, not professional advice.<br>Tool4That started on GitHub at <a href="https://tool4that.github.io/">tool4that.github.io</a>, which stays online as the backup copy of this site. Main site: <a href="https://freeapp4that.store/">freeapp4that.store</a>.</div>
+def foot(base, here=False):
+    """The footer of every hub page: the disclaimer, where the site lives, and, while give.json lists an active cause,
+    a heart and "Give back" right under that line (marked as the current page on the give page itself)."""
+    give = (f'<p class="foot-give"><a href="{base}give/"' + (' aria-current="page"' if here else "") + f'>{heart(16)}Give back</a></p>') if GIVE_ON else ""
+    return f"""<footer>
+  <div class="wrap">Independent projects, free to use. Not affiliated with any government agency. Planning aids, not professional advice.<br>Tool4That started on GitHub at <a href="https://tool4that.github.io/">tool4that.github.io</a>, which stays online as the backup copy of this site. Main site: <a href="https://freeapp4that.store/">freeapp4that.store</a>.{give}</div>
 </footer>
 </body>
 </html>
@@ -508,12 +668,22 @@ def tile(c):
     names = "".join(f" &middot; {e(g['title'])}" for g in groups)
     return (f'      <li class="tile"><a href="{e(c["slug"])}/">{mark(c.get("icon", "four"), 48)}<span class="tile-body"><span class="tile-t">{e(c["title"])}</span>'
             f'<span class="tile-s">{e(c["tagline"])}</span><span class="tile-n">{n} tool{"s" if n != 1 else ""}{names} &rarr;</span></span></a></li>\n')
+def give_card():
+    """The home page's Give back card (splash "card" or "both"), full width under the category cards."""
+    if SPLASH not in ("card", "both"): return ""
+    card = GIVE.get("card", {})
+    return (f'  <aside class="givecard" aria-labelledby="h-give">\n'
+            f'    <span class="heart-badge">{heart(26)}</span>\n'
+            f'    <div class="givecard-body"><h2 id="h-give">{e(card.get("heading", "Enjoy these tools? Give back."))}</h2>\n'
+            f'    <p>{e(card.get("text", GIVE["intro"]))}</p></div>\n'
+            f'    <a class="btn give-btn" href="give/">{e(card.get("button", "See the causes"))}</a>\n'
+            '  </aside>\n')
 title = f"{cfg['name']}: free tools that run in your browser"
 desc = cfg.get("description", "Need a tool for that? Free single-file tools that run in your browser, with no sign-up and no tracking.")
-home = head(title, desc, SITE + "/", SITE + "/og-image.png") + f"""<body>
+home = head(title, desc, SITE + "/", SITE + "/og-image.png", GIVE_CARD_CSS if SPLASH in ("card", "both") else "") + f"""<body>
 <header class="hero">
   <div class="wrap">
-    {LOGO("./")}
+    {top("./", home=True)}
     <h1>Need a tool for that? There's a {NAME}.</h1>
     <p class="lede">Free, single-file tools that run entirely in your browser. Open them here, or download one and use it offline.</p>
     <ul class="points"><li>No sign-ups</li><li>No tracking</li><li>Nothing uploaded</li><li>Free</li></ul>
@@ -526,7 +696,7 @@ home = head(title, desc, SITE + "/", SITE + "/og-image.png") + f"""<body>
 {"".join(tile(c) for c in CATS)}    </ul>
     <p class="all-link">Or <a href="all/">browse all {total} tools on one page</a>.</p>
   </section>
-""" + HOW + "</main>\n" + FOOT
+""" + give_card() + HOW + "</main>\n" + foot("./")
 (ROOT / "index.html").write_text(home, encoding="utf-8", newline="\n")
 
 # ---- one page per category, plus an all-tools page
@@ -624,10 +794,10 @@ def listing(c, base, lvl=2, sectioned=False, colored=False, tabbed=False, tiles=
     return out
 # The hero of a hub page with the site bar: the logo (and, on the category page, "All categories") in one row, the
 # title, one short line, and on the category page the tabs.
-def hub_hero(title, line, crumb="", tabs=""):
+def hub_hero(title, line, crumb="", tabs="", source=None):
     return f"""<header class="hero small">
   <div class="wrap">
-    <div class="hero-top">{LOGO("../")}{crumb}</div>
+    <div class="hero-top">{LOGO("../")}{crumb}{corner("../", source=source)}</div>
     <h1>{e(title)}</h1>
     <p class="lede">{e(line)}</p>
 {tabs}  </div>
@@ -639,7 +809,7 @@ for c in CATS:
     secs = sections_in(c["slug"]) if tabbed else []
     hero = (hub_hero(c["title"], c["tagline"], '<p class="crumb"><a href="../">&larr; All categories</a></p>', tab_nav(c, secs) if tabbed else "") if colored else f"""<header class="hero small">
   <div class="wrap">
-    {LOGO("../")}
+    {top("../")}
     <p class="crumb"><a href="../">&larr; All categories</a></p>
     <h1>{e(c['title'])}</h1>
     <p class="lede">{e(c['description'])}</p>
@@ -653,7 +823,7 @@ for c in CATS:
   <section aria-label="{e(c['title'])} tools">
 {listing(c, "../", 2, sectioned=True, colored=colored, tabbed=tabbed, tiles=True)}  </section>
 {about(c, prep.nav_category(cfg, c["slug"])["nav_label"], briefs(c)) if colored else ""}</main>
-""" + (f"<script>{TABS}</script>\n" if tabbed else "") + (f"<script>{CARDS}</script>\n" if colored else "") + FOOT
+""" + (f"<script>{TABS}</script>\n" if tabbed else "") + (f"<script>{CARDS}</script>\n" if colored else "") + foot("../")
     (ROOT / c["slug"]).mkdir(exist_ok=True)
     (ROOT / c["slug"] / "index.html").write_text(page, encoding="utf-8", newline="\n")
 for s in SERIES:
@@ -665,18 +835,18 @@ for s in SERIES:
     if colored:
         page = head(f"{s['title']} | {cfg['name']}", s["description"], f"{SITE}/{s['slug']}/", SITE + "/og-image.png", HUB_SYS,
                     csp_for(prep.NAV_HUB_SCRIPT, CARDS)) + f"""<body>{hub_nav(c["slug"], s["slug"] + "/", ("series", s["slug"]))}
-{hub_hero(s["title"], s.get("line") or s["description"])}<main class="wrap">
+{hub_hero(s["title"], s.get("line") or s["description"], source=s.get("source"))}<main class="wrap">
   <section aria-label="{e(s['title'])} tools">
 {cards(in_series(s["slug"]), "../", 2, colored)}  </section>
 {about(s, prep.nav_category(cfg, c["slug"])["nav_label"], f'    <p class="cat-note">{e(s["description"])}</p>' + chr(10))}</main>
 <script>{CARDS}</script>
-""" + FOOT
+""" + foot("../")
     else:
         crumb = f'\n    <p class="crumb"><a href="../{e(c["slug"])}/">&larr; {e(c["title"])}</a></p>'
         page = head(f"{s['title']} | {cfg['name']}", s["description"], f"{SITE}/{s['slug']}/", SITE + "/og-image.png", "", None) + f"""<body>{hub_nav(c["slug"], s["slug"] + "/", ("series", s["slug"]))}
 <header class="hero small">
   <div class="wrap">
-    {LOGO("../")}{crumb}
+    {top("../", source=s.get("source"))}{crumb}
     <h1>{e(s['title'])}</h1>
     <p class="lede">{e(s['description'])}</p>
   </div>
@@ -685,24 +855,82 @@ for s in SERIES:
   <section aria-label="{e(s['title'])} tools">
 {note(s)}{cards(in_series(s["slug"]), "../", 2, colored)}  </section>
 </main>
-""" + FOOT
+""" + foot("../")
     (ROOT / s["slug"]).mkdir(exist_ok=True)
     (ROOT / s["slug"] / "index.html").write_text(page, encoding="utf-8", newline="\n")
 allpage = head(f"All tools | {cfg['name']}", f"Every {cfg['name']} tool on one page: " + ", ".join(c["title"].lower() for c in CATS) + ".", SITE + "/all/", SITE + "/og-image.png") + f"""<body>
 <header class="hero small">
   <div class="wrap">
-    {LOGO("../")}
+    {top("../")}
     <p class="crumb"><a href="../">&larr; Pick a category</a></p>
     <h1>All tools</h1>
     <p class="lede">Every tool on one page.</p>
   </div>
 </header>
 <main class="wrap">
-""" + "".join(f'  <section aria-labelledby="h-{e(c["slug"])}">\n    <h2 id="h-{e(c["slug"])}"><a href="../{e(c["slug"])}/">{e(c["title"])}</a></h2>\n' + listing(c, "../", 3) + "  </section>\n" for c in CATS) + "</main>\n" + FOOT
+""" + "".join(f'  <section aria-labelledby="h-{e(c["slug"])}">\n    <h2 id="h-{e(c["slug"])}"><a href="../{e(c["slug"])}/">{e(c["title"])}</a></h2>\n' + listing(c, "../", 3) + "  </section>\n" for c in CATS) + "</main>\n" + foot("../")
 (ROOT / "all").mkdir(exist_ok=True)
 (ROOT / "all" / "index.html").write_text(allpage, encoding="utf-8", newline="\n")
 
-notfound = head(f"Page not found | {cfg['name']}", "That page doesn't exist.", SITE + "/", SITE + "/og-image.png").replace('<link rel="canonical"', '<meta name="robots" content="noindex">\n<link rel="canonical"') + f"""<body>
+# ---- the give page: the owner's causes (give.json), each one outbound link; completed and retired ones listed without links
+def give_host(url):
+    h = urlsplit(url).hostname or ""
+    return h[4:] if h.startswith("www.") else h
+def cause_card(c):
+    gift = c["kind"] == "personal-gift"
+    kind = (f'<p class="kind gift">{GIFT_ICON}{e(GIVE_GIFT_LABEL)}</p>' if gift else '<p class="kind">Nonprofit</p>')
+    note = f'\n        <p class="cnote">{e(c["note"])}</p>' if c.get("note") else ""
+    verb = "Contribute" if gift else "Donate"
+    return (f'      <li class="cause" id="{e(c["slug"])}">\n'
+            f'        <h3 class="cause-name">{e(c["name"])}</h3>\n'
+            f'        {kind}\n'
+            f'        <p class="why">{e(c["why"])}</p>{note}\n'
+            f'        <p class="checked">Link last checked <time datetime="{c["checked"]}">{c["checked"]}</time></p>\n'
+            f'        <a class="btn primary give-btn" href="{e(c["url"])}" rel="noopener noreferrer">{verb} at {e(give_host(c["url"]))}{EXT_ICON}<span class="vh">: {e(c["name"])}, leaves this site</span></a>\n'
+            '      </li>\n')
+GIFT_ICON = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M4 11h16v9H4zM3 7h18v4H3zM12 7v13M12 7c-1.5-3-5-3.5-5-1.2C7 7 9.5 7 12 7zm0 0c1.5-3 5-3.5 5-1.2C17 7 14.5 7 12 7z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/></svg>'
+INFO_ICON = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 11v6M12 7.5v.5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>'
+GIVE_DIR = ROOT / "give"
+if GIVE_ON:
+    act = [c for c in GIVE["causes"] if c["status"] == "active"]
+    done = [c for c in GIVE["causes"] if c["status"] == "completed"]
+    gone = [c for c in GIVE["causes"] if c["status"] == "retired"]
+    def past_item(c, why=True):
+        bits = [f"<b>{e(c['name'])}</b>."] + ([e(c["why"])] if why else []) + ([e(c["note"])] if c.get("note") else [])
+        return "      <li>" + " ".join(bits) + "</li>\n"
+    past = ""
+    if done:
+        past += (f'  <details class="past" open><summary>Completed ({len(done)})</summary>\n'
+                 '    <p>These reached their goal, so they no longer take gifts here.</p>\n'
+                 '    <ul>\n' + "".join(past_item(c) for c in done) + '    </ul>\n  </details>\n')
+    if gone:
+        past += (f'  <details class="past"><summary>No longer listed ({len(gone)})</summary>\n'
+                 '    <p>Causes taken off this list. Their links are gone on purpose.</p>\n'
+                 '    <ul>\n' + "".join(past_item(c, why=False) for c in gone) + '    </ul>\n  </details>\n')
+    outro = f'  <p class="outro">{e(GIVE["outro"])}</p>\n' if GIVE.get("outro") else ""
+    givepage = head(f"{GIVE['title']} | {cfg['name']}", GIVE["intro"], SITE + "/give/", SITE + "/og-image.png", GIVE_CARD_CSS + GIVE_PAGE_CSS) + f"""<body class="givep">
+<header class="hero small">
+  <div class="wrap">
+    {top("../")}
+    <p class="crumb"><a href="../">&larr; All categories</a></p>
+    <h1>{e(GIVE['title'])}</h1>
+    <p class="lede">{e(GIVE['intro'])}</p>
+  </div>
+</header>
+<main class="wrap">
+  <p class="leave">{INFO_ICON}<span>{e(GIVE_LEAVE)}</span></p>
+  <section aria-labelledby="h-causes">
+    <h2 id="h-causes">Where you can give</h2>
+    <ul class="causes">
+""" + "".join(cause_card(c) for c in act) + "    </ul>\n  </section>\n" + past + outro + "</main>\n" + foot("../", here=True)
+    GIVE_DIR.mkdir(exist_ok=True)
+    (GIVE_DIR / "index.html").write_text(givepage, encoding="utf-8", newline="\n")
+elif (GIVE_DIR / "index.html").is_file():
+    # no active cause: the page goes, and no page links to it
+    (GIVE_DIR / "index.html").unlink()
+    if not any(GIVE_DIR.iterdir()): GIVE_DIR.rmdir()
+
+notfound = head(f"Page not found | {cfg['name']}", "That page doesn't exist.", SITE + "/", SITE + "/og-image.png", chrome=False).replace('<link rel="canonical"', '<meta name="robots" content="noindex">\n<link rel="canonical"') + f"""<body>
 <header class="hero"><div class="wrap">{LOGO(SITE + "/")}<h1>That page isn't here.</h1>
 <p class="lede"><a href="{SITE}/" style="color:#fff">Back to all tools</a></p></div></header>
 </body>
@@ -713,7 +941,7 @@ notfound = head(f"Page not found | {cfg['name']}", "That page doesn't exist.", S
 ARCHIVE_BOTS = ["ia_archiver", "archive.org_bot"]
 (ROOT / "robots.txt").write_text("".join(f"User-agent: {b}\nDisallow: /\n\n" for b in ARCHIVE_BOTS) + f"User-agent: *\nAllow: /\n\nSitemap: {SITE}/sitemap.xml\n", encoding="utf-8", newline="\n")
 latest = max([TODAY] + [t["updated"] for t in cfg["tools"]])
-urls = [(SITE + "/", latest), (SITE + "/all/", latest)] + [(f"{SITE}/{c['slug']}/", max([t["updated"] for t in tools_in(c["slug"])] or [TODAY])) for c in CATS] + [(f"{SITE}/{s['slug']}/", max(t["updated"] for t in in_series(s["slug"]))) for s in SERIES if in_series(s["slug"])] + [(f"{SITE}/{t['slug']}/", t["updated"]) for t in cfg["tools"]]
+urls = [(SITE + "/", latest), (SITE + "/all/", latest)] + [(f"{SITE}/{c['slug']}/", max([t["updated"] for t in tools_in(c["slug"])] or [TODAY])) for c in CATS] + [(f"{SITE}/{s['slug']}/", max(t["updated"] for t in in_series(s["slug"]))) for s in SERIES if in_series(s["slug"])] + [(f"{SITE}/{t['slug']}/", t["updated"]) for t in cfg["tools"]] + ([(SITE + "/give/", max(c["checked"] for c in GIVE["causes"] if c["status"] != "retired"))] if GIVE_ON else [])
 (ROOT / "sitemap.xml").write_text('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
     + "".join(f"  <url><loc>{u}</loc><lastmod>{d}</lastmod></url>\n" for u, d in urls) + "</urlset>\n", encoding="utf-8", newline="\n")
 (ROOT / ".nojekyll").touch()
@@ -727,3 +955,11 @@ for t in cfg["tools"]:
     for x in html_extras(t):
         print(f"{'  + ' + Path(x['file']).name:<28} {x['updated']}  {x['sha256']}")
 print(f"hub rebuilt for {SITE}: {len(CATS)} categories, {sum(1 for s in SERIES if in_series(s['slug']))} series, {total} tools")
+if GIVE_ON:
+    print(f"give page: {sum(c['status'] == 'active' for c in GIVE['causes'])} active causes, home page shows it as: {SPLASH}")
+    for c in GIVE["causes"]:
+        days = (datetime.date.today() - datetime.date.fromisoformat(c["checked"])).days
+        if c["status"] == "active" and days > GIVE_STALE_DAYS:
+            print(f'  reminder: "{c["slug"]}" was last checked {days} days ago; open its link, then update "checked" in give.json')
+elif GIVE is not None:
+    print("give page: no active cause in give.json, so no page and no links to it")
