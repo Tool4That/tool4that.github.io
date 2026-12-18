@@ -3,7 +3,7 @@
 
 Usage:  python3 build_hub.py
 Each tool's size and SHA-256 are computed from its file; "updated" changes only when the file changes.
-give.json (optional, read only) lists the causes for /give/: with at least one active cause the page is written, every
+give.json (optional, read only) lists the causes for /give/: with at least one active or planned cause the page is written, every
 hub footer links to it, and the home page shows it as a card, a header button, or both ("splash"). Without one, the
 page is removed and no page links to it. tools.json's optional "source" (and a series' own "source") shows a GitHub
 mark at the top right of the hub pages' header.
@@ -283,15 +283,17 @@ def sys_key(label):
 # ---- Give back (give.json) and the source link (tools.json "source")
 # give.json is the owner's list of causes. The build only reads it (tools.json is rewritten on every build with its
 # non-ASCII text escaped; this file keeps names exactly as typed). Tool4That never handles money: each cause is one
-# outbound link, and the page says so. With no active cause there is no page and no link to it anywhere.
+# outbound link, and the page says so. With no active or planned cause there is no page and no link to it anywhere.
 GIVE_PATH = ROOT / "give.json"
 GIVE_KINDS = ("nonprofit", "personal-gift")
-GIVE_STATUSES = ("active", "completed", "retired")
+GIVE_STATUSES = ("active", "planned", "completed", "retired")   # planned: announced, not open yet (no link)
+GIVE_OPEN = ("active", "planned")   # either one puts the page and its links on the site
 GIVE_SPLASH = ("card", "header", "both")
 GIVE_KEYS = {"slug", "name", "kind", "why", "url", "status", "checked", "note"}
 GIVE_TOP = {"title", "intro", "splash", "card", "outro", "causes"}
-GIVE_STALE_DAYS = 180   # the build prints a reminder for an active cause last checked longer ago than this
+GIVE_STALE_DAYS = 180   # the build prints a reminder for an active cause last checked longer ago than this (planned causes have no link to check)
 GIVE_LEAVE = "These links leave this site. Tool4That receives nothing and never handles your gift."
+GIVE_LEAVE_PLANNED = "Nothing to give to yet. When a cause opens, its link will go straight to that cause; Tool4That receives nothing and never handles your gift."
 GIVE_GIFT_LABEL = "A personal gift, not a tax-deductible donation"
 # query keys that only track a visit; a cause's address may carry none of them
 TRACKING_KEYS = re.compile(r"^(utm_\w+|gclid|gbraid|wbraid|dclid|fbclid|msclkid|yclid|twclid|igshid|mc_cid|mc_eid|_hsenc|_hsmi|mkt_tok|li_fat_id|ttclid|_ga|_gl)$", re.I)
@@ -325,10 +327,15 @@ def give_problems(g):
         if c.get("kind") not in GIVE_KINDS: out.append(f'{w}: kind must be ' + " or ".join(f'"{k}"' for k in GIVE_KINDS))
         if c.get("status") not in GIVE_STATUSES: out.append(f'{w}: status must be ' + ", ".join(f'"{s}"' for s in GIVE_STATUSES))
         if "note" in c and not text_ok(c["note"]): out.append(f'{w}: "note" must be text (or leave it out)')
-        try:
-            if datetime.date.fromisoformat(c.get("checked", "")) > datetime.date.today(): out.append(f"{w}: checked is in the future")
-        except (TypeError, ValueError):
-            out.append(f'{w}: checked must be a date, YYYY-MM-DD')
+        # a planned cause needs neither a link nor a checked date (it shows no link); any it has are still checked
+        planned = c.get("status") == "planned"
+        if not (planned and "checked" not in c):
+            try:
+                if datetime.date.fromisoformat(c.get("checked", "")) > datetime.date.today(): out.append(f"{w}: checked is in the future")
+            except (TypeError, ValueError):
+                out.append(f'{w}: checked must be a date, YYYY-MM-DD')
+        if planned and "url" not in c:
+            continue
         u = urlsplit(c.get("url") or "") if isinstance(c.get("url"), str) else None
         if not u or u.scheme != "https" or not u.hostname or u.username or u.password:
             out.append(f"{w}: url must be a full https:// address")
@@ -337,7 +344,7 @@ def give_problems(g):
             if bad: out.append(f"{w}: url carries tracking parameters ({', '.join(bad)}); remove them")
     return out
 GIVE_BAD = give_problems(GIVE)
-GIVE_ON = bool(GIVE) and not GIVE_BAD and any(c["status"] == "active" for c in GIVE["causes"])
+GIVE_ON = bool(GIVE) and not GIVE_BAD and any(c["status"] in GIVE_OPEN for c in GIVE["causes"])
 SPLASH = GIVE.get("splash", "card") if GIVE_ON else None
 SOURCE = cfg.get("source")
 def source_problems(src, where):
@@ -401,6 +408,7 @@ GIVE_PAGE_CSS = """
 .cause .why, .cause .cnote { margin: 0; color: var(--ink-2); font-size: 15px; overflow-wrap: anywhere; }
 .cause .cnote { font-size: 14px; }
 .checked { margin: 0; font-size: 13px; color: var(--muted); }
+.coming { margin: auto 0 0; align-self: flex-start; display: inline-flex; align-items: center; min-height: 44px; padding: 0 14px; border: 1.5px dashed var(--rule); border-radius: 5px; color: var(--ink-2); font-weight: 700; font-size: 15px; }
 .cause .give-btn { margin-top: auto; align-self: flex-start; max-width: 100%; text-align: center; overflow-wrap: anywhere; }
 .past { margin: 0 0 18px; padding-top: 4px; border-top: 1px solid var(--rule); max-width: 75ch; }
 .past > summary { display: flex; list-style: none; align-items: center; min-height: 44px; cursor: pointer; font-weight: 700; color: var(--focus); width: max-content; max-width: 100%; }
@@ -640,7 +648,7 @@ def sections_in(cat): return [sec for sec in SECTIONS if sec["category"] == cat 
 NAME = e(cfg["name"])
 LOGO = lambda base: f'<p class="logo"><a href="{base}">{mark(size=40)}<span>Tool<b>4</b>That</span></a></p>'
 def foot(base, here=False):
-    """The footer of every hub page: the disclaimer, where the site lives, and, while give.json lists an active cause,
+    """The footer of every hub page: the disclaimer, where the site lives, and, while give.json lists an active or planned cause,
     a heart and "Give back" right under that line (marked as the current page on the give page itself)."""
     give = (f'<p class="foot-give"><a href="{base}give/"' + (' aria-current="page"' if here else "") + f'>{heart(16)}Give back</a></p>') if GIVE_ON else ""
     return f"""<footer>
@@ -886,14 +894,16 @@ def cause_card(c):
             f'        <h3 class="cause-name">{e(c["name"])}</h3>\n'
             f'        {kind}\n'
             f'        <p class="why">{e(c["why"])}</p>{note}\n'
-            f'        <p class="checked">Link last checked <time datetime="{c["checked"]}">{c["checked"]}</time></p>\n'
-            f'        <a class="btn primary give-btn" href="{e(c["url"])}" rel="noopener noreferrer">{verb} at {e(give_host(c["url"]))}{EXT_ICON}<span class="vh">: {e(c["name"])}, leaves this site</span></a>\n'
-            '      </li>\n')
+            + (f'        <p class="coming">Coming soon</p>\n' if c["status"] == "planned" else
+               f'        <p class="checked">Link last checked <time datetime="{c["checked"]}">{c["checked"]}</time></p>\n'
+               f'        <a class="btn primary give-btn" href="{e(c["url"])}" rel="noopener noreferrer">{verb} at {e(give_host(c["url"]))}{EXT_ICON}<span class="vh">: {e(c["name"])}, leaves this site</span></a>\n')
+            + '      </li>\n')
 GIFT_ICON = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M4 11h16v9H4zM3 7h18v4H3zM12 7v13M12 7c-1.5-3-5-3.5-5-1.2C7 7 9.5 7 12 7zm0 0c1.5-3 5-3.5 5-1.2C17 7 14.5 7 12 7z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/></svg>'
 INFO_ICON = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 11v6M12 7.5v.5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>'
 GIVE_DIR = ROOT / "give"
 if GIVE_ON:
     act = [c for c in GIVE["causes"] if c["status"] == "active"]
+    soon = [c for c in GIVE["causes"] if c["status"] == "planned"]
     done = [c for c in GIVE["causes"] if c["status"] == "completed"]
     gone = [c for c in GIVE["causes"] if c["status"] == "retired"]
     def past_item(c, why=True):
@@ -919,15 +929,15 @@ if GIVE_ON:
   </div>
 </header>
 <main class="wrap">
-  <p class="leave">{INFO_ICON}<span>{e(GIVE_LEAVE)}</span></p>
+  <p class="leave">{INFO_ICON}<span>{e(GIVE_LEAVE if act else GIVE_LEAVE_PLANNED)}</span></p>
   <section aria-labelledby="h-causes">
-    <h2 id="h-causes">Where you can give</h2>
+    <h2 id="h-causes">Causes {e(cfg["name"])} supports</h2>
     <ul class="causes">
-""" + "".join(cause_card(c) for c in act) + "    </ul>\n  </section>\n" + past + outro + "</main>\n" + foot("../", here=True)
+""" + "".join(cause_card(c) for c in act + soon) + "    </ul>\n  </section>\n" + past + outro + "</main>\n" + foot("../", here=True)
     GIVE_DIR.mkdir(exist_ok=True)
     (GIVE_DIR / "index.html").write_text(givepage, encoding="utf-8", newline="\n")
 elif (GIVE_DIR / "index.html").is_file():
-    # no active cause: the page goes, and no page links to it
+    # no active or planned cause: the page goes, and no page links to it
     (GIVE_DIR / "index.html").unlink()
     if not any(GIVE_DIR.iterdir()): GIVE_DIR.rmdir()
 
@@ -942,9 +952,9 @@ notfound = head(f"Page not found | {cfg['name']}", "That page doesn't exist.", S
 ARCHIVE_BOTS = ["ia_archiver", "archive.org_bot"]
 (ROOT / "robots.txt").write_text("".join(f"User-agent: {b}\nDisallow: /\n\n" for b in ARCHIVE_BOTS) + f"User-agent: *\nAllow: /\n\nSitemap: {SITE}/sitemap.xml\n", encoding="utf-8", newline="\n")
 latest = max([TODAY] + [t["updated"] for t in cfg["tools"]])
-urls = [(SITE + "/", latest), (SITE + "/all/", latest)] + [(f"{SITE}/{c['slug']}/", max([t["updated"] for t in tools_in(c["slug"])] or [TODAY])) for c in CATS] + [(f"{SITE}/{s['slug']}/", max(t["updated"] for t in in_series(s["slug"]))) for s in SERIES if in_series(s["slug"])] + [(f"{SITE}/{t['slug']}/", t["updated"]) for t in cfg["tools"]] + ([(SITE + "/give/", max(c["checked"] for c in GIVE["causes"] if c["status"] != "retired"))] if GIVE_ON else [])
+urls = [(SITE + "/", latest), (SITE + "/all/", latest)] + [(f"{SITE}/{c['slug']}/", max([t["updated"] for t in tools_in(c["slug"])] or [TODAY])) for c in CATS] + [(f"{SITE}/{s['slug']}/", max(t["updated"] for t in in_series(s["slug"]))) for s in SERIES if in_series(s["slug"])] + [(f"{SITE}/{t['slug']}/", t["updated"]) for t in cfg["tools"]] + ([(SITE + "/give/", max([c["checked"] for c in GIVE["causes"] if c["status"] != "retired" and c.get("checked")] or [None]))] if GIVE_ON else [])
 (ROOT / "sitemap.xml").write_text('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
-    + "".join(f"  <url><loc>{u}</loc><lastmod>{d}</lastmod></url>\n" for u, d in urls) + "</urlset>\n", encoding="utf-8", newline="\n")
+    + "".join(f"  <url><loc>{u}</loc><lastmod>{d}</lastmod></url>\n" if d else f"  <url><loc>{u}</loc></url>\n" for u, d in urls) + "</urlset>\n", encoding="utf-8", newline="\n")
 (ROOT / ".nojekyll").touch()
 for t in cfg["tools"]:
     t.pop("_kb", None)
@@ -957,10 +967,11 @@ for t in cfg["tools"]:
         print(f"{'  + ' + Path(x['file']).name:<28} {x['updated']}  {x['sha256']}")
 print(f"hub rebuilt for {SITE}: {len(CATS)} categories, {sum(1 for s in SERIES if in_series(s['slug']))} series, {total} tools")
 if GIVE_ON:
-    print(f"give page: {sum(c['status'] == 'active' for c in GIVE['causes'])} active causes, home page shows it as: {SPLASH}")
+    print(f"give page: {sum(c['status'] == 'active' for c in GIVE['causes'])} active and {sum(c['status'] == 'planned' for c in GIVE['causes'])} planned causes, home page shows it as: {SPLASH}")
     for c in GIVE["causes"]:
+        if c["status"] != "active": continue   # only an open cause has a link to re-check
         days = (datetime.date.today() - datetime.date.fromisoformat(c["checked"])).days
-        if c["status"] == "active" and days > GIVE_STALE_DAYS:
+        if days > GIVE_STALE_DAYS:
             print(f'  reminder: "{c["slug"]}" was last checked {days} days ago; open its link, then update "checked" in give.json')
 elif GIVE is not None:
-    print("give page: no active cause in give.json, so no page and no links to it")
+    print("give page: no active or planned cause in give.json, so no page and no links to it")
