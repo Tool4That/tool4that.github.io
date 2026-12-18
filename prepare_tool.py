@@ -664,11 +664,33 @@ def tool_place(cfg, slug, a=None):
     return a.category, {**(t or {}), "slug": slug, "name": a.name, "category": a.category, "series": a.series, "section": a.section}
 
 
+def give_open(root=ROOT):
+    """True while give.json lists an active or planned cause (build_hub.py's rule for showing the give page)."""
+    p = root / "give.json"
+    try:
+        g = json.loads(p.read_text(encoding="utf-8")) if p.is_file() else {}
+    except ValueError:
+        return False
+    causes = g.get("causes") if isinstance(g, dict) else None
+    return isinstance(causes, list) and any(isinstance(c, dict) and c.get("status") in ("active", "planned") for c in causes)
+GIVE_LINKED = give_open()
+# The footer's Give back link: an absolute address, so a downloaded copy still reaches it. Each footer link gets
+# vertical padding (inline, so the line keeps its height) for a 44 px target; no inline display, so a page's own
+# rule can still hide a link (Baseline hides a.t4t-nav-home during an attempt, and the give link carries that class
+# on a page with the site bar; NAV_SCRIPT's online() leaves an absolute address as it is).
+FOOT_LINK_PAD = "padding:13px 4px"
+
+
 def foot_block(cfg, slug, cat):
     """The footer link: to the category page for a tool with the site bar (NAV_SCRIPT points it online from a
-    downloaded copy), otherwise to the hub."""
+    downloaded copy), otherwise to the hub. While give.json lists an active or planned cause, a quiet "Give back"
+    link with a small heart follows it (GIVE_LINKED); otherwise the block is exactly as before."""
     home, nav = "../" * len(slug.split("/")), nav_category(cfg, cat) if cat else None
-    back = f'<a class="t4t-nav-home" href="{home}{cat}/">More free {html.escape(nav["nav_label"])} tools</a>' if nav else f'<a href="{home}">More free tools at Tool4That</a>'
+    pad = f' style="{FOOT_LINK_PAD}"' if GIVE_LINKED else ""
+    back = f'<a class="t4t-nav-home" href="{home}{cat}/"{pad}>More free {html.escape(nav["nav_label"])} tools</a>' if nav else f'<a href="{home}"{pad}>More free tools at Tool4That</a>'
+    if GIVE_LINKED:
+        cls = ' class="t4t-nav-home"' if nav else ""
+        back += f'<span aria-hidden="true"> &middot; </span><a{cls} href="{SITE}/give/"{pad}><span aria-hidden="true">&#9829;&#xFE0E; </span>Give back</a>'
     return ('<!-- tool4that:foot --><p style="text-align:center;margin:28px 0 22px;font:14px/1.4 system-ui,-apple-system,Segoe UI,Arial,sans-serif">'
             f'{back}</p><!-- /tool4that:foot -->\n')
 
@@ -681,11 +703,13 @@ def nav_refresh(cfg, t, page):
     """A published page of tool t with its site bar, footer link, and system colors as tools.json and SYS_PALETTE
     have them now, and its policy's script hashes brought along: the same bytes a full re-prepare with the tool's
     usual options gives, without the source or those options. A page without the bar or the colors whose tool has
-    neither comes back as it is. Raises ValueError for a page prepare_tool.py didn't write, one whose policy no longer
+    neither gets its footer link alone brought up to date. Raises ValueError for a page prepare_tool.py didn't write, one whose policy no longer
     matches its scripts, or a tool whose "system" is outside SYSTEMS."""
     cat, nav = t.get("category"), nav_category(cfg, t.get("category"))
     if not nav and not NAV_MARK.search(page) and not SYS_MARK.search(page):
-        return page
+        # no bar and no colors: only the footer can be out of date (the Give back link). It holds no script, so the
+        # policy stays as it is; a page without the footer block (one prepare_tool.py didn't write) comes back as it is.
+        return FOOT_MARK.sub(lambda m: foot_block(cfg, t["slug"], cat), page, count=1)
     if "<!-- tool4that:head -->" not in page or not FOOT_MARK.search(page) or not CSP_META.search(page):
         raise ValueError("isn't a page prepare_tool.py wrote (its tool4that head, policy, or foot is missing); prepare it from source")
     pinned = [x for d in CSP_META.search(page).group(2).split("; ") if d.startswith("script-src ") for x in d.split()[1:]]
