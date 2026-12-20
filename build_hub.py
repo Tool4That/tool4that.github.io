@@ -612,6 +612,7 @@ problems += [f'category "{c["slug"]}": "give" is a reserved folder name' for c i
 # site.json: the privacy card and the series acknowledgements (prepare_tool.site_problems checks its form; here each
 # note must name a series tools.json lists and a cause give.json lists)
 problems += prep.SITE_BAD
+problems += [f'site.json privacy_notice: never_store names "{x}", which is not a tool in tools.json' for x in sorted(prep.PN_NEVER) if x not in {t["slug"] for t in cfg["tools"]}]
 ACKS = {k: v for k, v in prep.SITE_CFG.get("acknowledgements", {}).items() if not k.startswith("_")} if not prep.SITE_BAD else {}
 problems += [f'site.json acknowledgement "{k}": no series "{k}" in tools.json' for k in ACKS if k not in SER_SLUGS]
 problems += [f'site.json acknowledgement "{k}": give_cause "{a["give_cause"]}" is not a cause in give.json' for k, a in ACKS.items()

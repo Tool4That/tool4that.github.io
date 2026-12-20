@@ -722,7 +722,12 @@ def site_problems(s):
         if not isinstance(pn, dict):
             out.append('site.json: "privacy_notice" must be an object')
         else:
-            out += [f'site.json privacy_notice: unknown key "{k}"' for k in pn if k not in ("on",) + PN_TEXT_KEYS and not k.startswith("_")]
+            out += [f'site.json privacy_notice: unknown key "{k}"' for k in pn if k not in ("on", "never_store", "never_store_text") + PN_TEXT_KEYS and not k.startswith("_")]
+            ns = pn.get("never_store", [])
+            if not isinstance(ns, list) or not all(isinstance(x, str) and x for x in ns):
+                out.append('site.json privacy_notice: "never_store" must be a list of tool slugs')
+            if "never_store_text" in pn and (not isinstance(pn["never_store_text"], str) or not pn["never_store_text"].strip() or "\n" in pn["never_store_text"]):
+                out.append('site.json privacy_notice: "never_store_text" must be a line of text (or leave it out)')
             if not isinstance(pn.get("on"), bool):
                 out.append('site.json privacy_notice: "on" must be true or false')
             out += [f'site.json privacy_notice: needs "{k}", a line of text' for k in PN_TEXT_KEYS
@@ -822,15 +827,27 @@ PN_SCRIPT = (
     "w.addEventListener('load',later);o.hidden=false;fit();})();"
 )
 
+# A tool that promises to store nothing (privacy_notice "never_store": its slug; Team Roster) gets PN_SCRIPT without its
+# one write: there Got it and Esc hide the card for that page view only, and a dismissal stored on another page is still
+# read, so the card stays away there too. It is a second fixed text, so it adds a second hash on those pages alone and
+# every other page keeps its bytes. Those pages show "never_store_text" in place of "text" when it is given.
+PN_WRITE = "try{if(ls)ls.setItem(K,'1');}catch(e){}"
+assert PN_SCRIPT.count(PN_WRITE) == 1
+PN_SCRIPT_NOSTORE = PN_SCRIPT.replace(PN_WRITE, "")
+PN_NEVER = set(PN.get("never_store", [])) if PN else set()
 
-def privacy_block():
+
+def privacy_block(slug=None):
     """The privacy card (site.json "privacy_notice"): markup, style, and PN_SCRIPT, the same on every page; empty when
-    it is off. Tool pages carry it inside their footer block, hub pages at the end of <body>."""
+    it is off. Tool pages carry it inside their footer block, hub pages at the end of <body>. A tool listed in
+    "never_store" gets PN_SCRIPT_NOSTORE and "never_store_text"."""
     if not PN_ON:
         return ""
     e = lambda s: html.escape(s, quote=True)
+    never = slug in PN_NEVER
+    text, script = (PN.get("never_store_text", PN["text"]), PN_SCRIPT_NOSTORE) if never else (PN["text"], PN_SCRIPT)
     return (f'<div id="t4t-pn" hidden><style>{PN_CSS}</style><section aria-labelledby="t4t-pn-h"><h2 id="t4t-pn-h">{e(PN["heading"])}</h2>'
-            f'<p>{e(PN["text"])}</p><button type="button">{e(PN["button"])}</button></section><script>{PN_SCRIPT}</script></div>')
+            f'<p>{e(text)}</p><button type="button">{e(PN["button"])}</button></section><script>{script}</script></div>')
 
 
 def foot_block(cfg, slug, cat):
@@ -845,7 +862,7 @@ def foot_block(cfg, slug, cat):
         cls = ' class="t4t-nav-home"' if nav else ""
         back += f'<span aria-hidden="true"> &middot; </span><a{cls} href="{SITE}/give/"{pad}><span aria-hidden="true">&#9829;&#xFE0E; </span>Give back</a>'
     return ('<!-- tool4that:foot --><p style="text-align:center;margin:28px 0 22px;font:14px/1.4 system-ui,-apple-system,Segoe UI,Arial,sans-serif">'
-            f'{back}</p>{privacy_block()}<!-- /tool4that:foot -->\n')
+            f'{back}</p>{privacy_block(slug)}<!-- /tool4that:foot -->\n')
 
 
 def page_hashes(page):
