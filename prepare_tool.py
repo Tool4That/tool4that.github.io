@@ -18,9 +18,10 @@ Usage:
       [--system S]                  the Cyber tool's system (windows, unix, cisco, all, or none), when tools.json
                                     doesn't give it yet (add_tools.py passes it); it picks the page's system colors
   py prepare_tool.py --refresh-nav [FILE ...]
-      bring the site bar, footer link, and system colors of published tool pages (every tool page in tools.json when
-      no FILE is named) up to date with tools.json and SYS_PALETTE, in place, after a tool is added, renamed, or
-      moved, or the palette or a tool's "system" changes; build_hub.py refuses to build until they are
+      bring the site bar, footer block (its links and the privacy card), and system colors of published tool pages
+      (every tool page in tools.json when no FILE is named) up to date with tools.json, give.json, site.json, and
+      SYS_PALETTE, in place, after a tool is added, renamed, or moved, the palette or a tool's "system" changes, or
+      the privacy card's words or its on/off switch change; build_hub.py refuses to build until they are
   py prepare_tool.py --check-codec
       confirm that design/progress-code.js's encode part equals CODE_ENC (the progress code encoder every Cyber
       tool page's site bar carries) byte for byte
@@ -40,6 +41,7 @@ Otherwise it writes SLUG/index.html (or SLUG/NAME with --out) with:
   - a strict Content Security Policy that pins every inline <script> by SHA-256 (no 'unsafe-inline' scripts)
   - a description, canonical address, link-preview tags, and an emoji icon
   - a small "More free tools at Tool4That" link back to the hub
+  - while site.json's privacy_notice is on, the one-time privacy card in the same footer block (see privacy_block)
   - for a tool in a category with a "nav_label" (Cybersecurity: "Cyber"), the site bar right after <body> (see nav_block)
     and a footer link to the category page in place of the hub link
   - for such a tool with a "system", the system colors: one <!-- tool4that:sys --> style block right after the head
@@ -680,11 +682,162 @@ GIVE_LINKED = give_open()
 # on a page with the site bar; NAV_SCRIPT's online() leaves an absolute address as it is).
 FOOT_LINK_PAD = "padding:13px 4px"
 
+# ---- The privacy card (site.json "privacy_notice") ----------------------------------------------------------------
+# site.json is the owner's file for site-wide text: the privacy card here, and the series acknowledgements that
+# build_hub.py renders. Neither script rewrites it, so text stays exactly as typed. The card is a notice, not a consent
+# banner: the site collects nothing, so it offers no choice, only one button. privacy_block() is the same markup on
+# every page (tool pages through foot_block, hub pages through build_hub.py's foot), and PN_SCRIPT the same text on
+# every page, so it adds one fixed hash to each page's policy and a change to the words never changes a hash. With
+# "on": false the block is empty and every page has its bytes from before the card.
+#   - Markup: <div id="t4t-pn" hidden> holding the card (a <section> labelled by its heading: a region landmark, last in
+#     the page, so the keyboard reaches it after the page's own controls, or first with Shift+Tab from the address bar).
+#     With script off the hidden attribute keeps it away: nothing can remember a dismissal then, so it would return on
+#     every page, and with script off nothing is stored anyway.
+#   - PN_SCRIPT (ES5): shows the card unless localStorage holds t4t.privacy-notice; Got it, or Esc with focus inside the
+#     card, stores the key and hides it (where storage is blocked it simply hides for that page view) and gives focus
+#     back to the element that had it before the card. It never moves focus on its own and traps nothing; keys pressed
+#     in the card stay away from the tool's shortcuts. The card is fixed (position: fixed), so page content never
+#     moves; the outer div, in flow at the end of <body>, takes the card's height while it shows, so the end of the
+#     page can still scroll clear of it. The card sits above any fixed or sticky bar at the bottom of the viewport
+#     (a tool's tab bar, answer bar, or floating button: elementsFromPoint at points at most 20 px apart over the
+#     card's box), and moves to the next spot (bottom left, bottom right, top left, top right) when a bar it can't
+#     rise above (a side rail) or the focused element lies under it; html's scroll-padding keeps a focused element
+#     scrolled clear of it. Re-checked on resize, scroll, focus, and load (at most every 100 ms).
+#   - PN_CSS: one style block scoped under #t4t-pn, reset with all: revert (the tool's CSS never reaches it, as with
+#     the site bar); light and dark in the house pattern (the page's data-theme when it sets one, otherwise the system
+#     theme); 44 px button; fades in only without prefers-reduced-motion; never printed; z-index 80 (over sticky
+#     headers and bars, under the tools' dialogs at 100 and the open site bar at 90).
+PN_KEY = "t4t.privacy-notice"
+PN_TEXT_KEYS = ("heading", "text", "button")
+ACK_KEYS = ("text", "link_words", "give_cause")
+
+
+def site_problems(s):
+    """What is wrong with site.json, one line each (empty when it is fine)."""
+    if not isinstance(s, dict):
+        return ["site.json: must be one JSON object"]
+    out = [f'site.json: unknown key "{k}" (keys that start with _ are notes)' for k in s if k not in ("privacy_notice", "acknowledgements") and not k.startswith("_")]
+    pn = s.get("privacy_notice")
+    if pn is not None:
+        if not isinstance(pn, dict):
+            out.append('site.json: "privacy_notice" must be an object')
+        else:
+            out += [f'site.json privacy_notice: unknown key "{k}"' for k in pn if k not in ("on",) + PN_TEXT_KEYS and not k.startswith("_")]
+            if not isinstance(pn.get("on"), bool):
+                out.append('site.json privacy_notice: "on" must be true or false')
+            out += [f'site.json privacy_notice: needs "{k}", a line of text' for k in PN_TEXT_KEYS
+                    if not isinstance(pn.get(k), str) or not pn[k].strip() or "\n" in pn[k]]
+    acks = s.get("acknowledgements", {})
+    if not isinstance(acks, dict):
+        return out + ['site.json: "acknowledgements" must be an object (series slug: note)']
+    for slug, a in acks.items():
+        if slug.startswith("_"):
+            continue
+        w = f'site.json acknowledgement "{slug}"'
+        if not isinstance(a, dict):
+            out.append(f"{w}: must be an object"); continue
+        out += [f'{w}: unknown key "{k}"' for k in a if k not in ACK_KEYS and not k.startswith("_")]
+        out += [f'{w}: needs "{k}", a line of text' for k in ACK_KEYS if not isinstance(a.get(k), str) or not a[k].strip() or "\n" in a[k]]
+        if isinstance(a.get("text"), str) and isinstance(a.get("link_words"), str) and a["link_words"] and a["text"].count(a["link_words"]) != 1:
+            out.append(f'{w}: "link_words" must appear exactly once in "text"')
+    return out
+
+
+def site_config(root=ROOT):
+    """(site.json as one object, its problems); ({}, []) when there is no site.json."""
+    p = root / "site.json"
+    if not p.is_file():
+        return {}, []
+    try:
+        s = json.loads(p.read_text(encoding="utf-8"))
+    except ValueError as err:
+        return {}, [f"site.json: not valid JSON ({err})"]
+    return s, site_problems(s)
+SITE_CFG, SITE_BAD = site_config()
+PN = SITE_CFG.get("privacy_notice") if not SITE_BAD else None
+PN_ON = bool(PN) and PN.get("on") is True
+_PN_DARK = ("#t4t-pn section{background:#18222D;color:#E2E9F0;border-color:#5C6F86;color-scheme:dark}"
+            "#t4t-pn button{background:#8CC4F2;border-color:#8CC4F2;color:#0B1320}"
+            "#t4t-pn button:hover{background:#B5DAF7;border-color:#B5DAF7}#t4t-pn button:focus-visible{outline-color:#8CC4F2}")
+PN_CSS = (
+    "#t4t-pn,#t4t-pn *{all:revert;box-sizing:border-box}#t4t-pn[hidden]{display:none!important}"
+    "#t4t-pn section{position:fixed;z-index:80;left:12px;bottom:12px;display:flex;flex-wrap:wrap;align-items:flex-end;gap:2px 12px;"
+    "width:min(27rem,calc(100% - 24px));margin:0;padding:12px 14px 14px;background:#FFFFFF;color:#17212B;border:1px solid #7F93AD;"
+    "border-radius:10px;box-shadow:0 6px 24px rgba(0,0,0,.22);font:400 15px/1.45 system-ui,-apple-system,\"Segoe UI\",Roboto,Arial,sans-serif;"
+    "text-align:left;letter-spacing:normal;color-scheme:light}"
+    "#t4t-pn h2{flex:1 0 100%;margin:0;font-size:16px;font-weight:700;line-height:1.3}#t4t-pn p{flex:1 1 10rem;min-width:0;margin:0}"
+    "#t4t-pn button{flex:none;min-width:44px;min-height:44px;margin:0 0 0 auto;padding:0 16px;border:2px solid #13223A;border-radius:8px;"
+    "background:#13223A;color:#FFFFFF;font:inherit;font-weight:700;cursor:pointer}"
+    "#t4t-pn button:hover{background:#2B4A78;border-color:#2B4A78}#t4t-pn button:focus-visible{outline:3px solid #1F5C9E;outline-offset:2px}"
+    "@media (prefers-color-scheme:dark){" + _PN_DARK.replace("#t4t-pn ", ':root:not([data-theme="light"]) #t4t-pn ') + "}"
+    + _PN_DARK.replace("#t4t-pn ", ':root[data-theme="dark"] #t4t-pn ') +
+    "@media (max-width:480px){#t4t-pn section{left:8px;width:calc(100% - 16px)}}"
+    "@media (prefers-reduced-motion:no-preference){#t4t-pn section{animation:t4t-pn .25s ease-out}}"
+    "@keyframes t4t-pn{from{opacity:0;transform:translateY(10px)}}"
+    "@media print{#t4t-pn{display:none!important}}"
+)
+PN_SCRIPT = (
+    "(function(){var d=document,w=window,o=d.getElementById('t4t-pn'),K='" + PN_KEY + "',ls=null;if(!o)return;"
+    "try{ls=w.localStorage;if(ls.getItem(K))return;}catch(e){ls=null;}"
+    "var c=o.querySelector('section'),r=d.documentElement,s=r.style,P=['scrollPaddingBottom','scrollPaddingTop'],"
+    "keep=[s[P[0]],s[P[1]]],q=0,last=null,G=12;"
+    # the page's bars inside a box of the viewport: fixed elements, and sticky ones while stuck to the viewport or taller
+    # than a third of it (a side rail before it sticks; a table's sticky header scrolling past doesn't count), found at
+    # points at most 20 px apart (a 40 px round button still shows); an overlay that covers nearly the whole viewport
+    # doesn't count; each element is looked at once
+    "function bars(x,y,cw,h){var H=w.innerHeight,W=r.clientWidth,f=[],z=[],m=Math.ceil(cw/20),u=Math.ceil(h/20),i,j,l,n,e,k,p;"
+    "if(!d.elementsFromPoint)return f;"
+    "for(i=0;i<=m;i++)for(j=0;j<=u;j++){l=d.elementsFromPoint(x+2+(cw-4)*i/m,y+2+(h-4)*j/u);"
+    "for(n=0;n<l.length;n++){e=l[n];if(z.indexOf(e)>=0||o.contains(e))continue;z.push(e);p=getComputedStyle(e);k=e.getBoundingClientRect();"
+    "if((p.position==='fixed'||p.position==='sticky'&&(k.height>H/3||p.bottom!=='auto'&&Math.abs(H-parseFloat(p.bottom)-k.bottom)<2"
+    "||p.top!=='auto'&&Math.abs(parseFloat(p.top)-k.top)<2))&&(k.width<W*.9||k.height<H*.9))f.push(e);}}"
+    "return f;}"
+    # the card's spot: bottom left, bottom right, top left, top right, the first where it covers no bar and not the
+    # focused element; a bar along that edge of the viewport (in its half) lifts the card clear of it instead
+    "function fit(){q=0;if(o.hidden)return;c.style.left='';c.style.top='auto';c.style.bottom=G+'px';"
+    "var H=w.innerHeight,W=r.clientWidth,m=c.getBoundingClientRect().left,cw=c.offsetWidth,h=c.offsetHeight,a=d.activeElement,"
+    "spot=null,first=null,i,t,x,g,y,n,l,j,k,v,bad;"
+    "if(!a||a===d.body||o.contains(a)||!a.getBoundingClientRect)a=null;"
+    "for(i=0;i<4&&!spot;i++){t=i>1;x=i%2?W-cw-m:m;if(i%2&&x<m+cw)continue;g=G;bad=0;"
+    "for(n=0;n<4;n++){y=t?g:H-g-h;l=bars(x,y,cw,h);v=g;"
+    "for(j=0;j<l.length;j++){k=l[j].getBoundingClientRect();if(t?k.bottom<H/2:k.top>H/2)v=Math.max(v,(t?k.bottom:H-k.top)+G);else bad=1;}"
+    "if(bad||v===g)break;g=v;}"
+    "y=t?g:H-g-h;if(y<0||y+h>H)bad=1;"
+    "if(!bad&&a){k=a.getBoundingClientRect();if(k.width&&k.right>x&&k.left<x+cw&&k.bottom>y&&k.top<y+h)bad=1;}"
+    "if(!first)first=[x,t,g];if(!bad)spot=[x,t,g];}"
+    "spot=spot||first;x=spot[0];t=spot[1];g=spot[2];"
+    "c.style.left=x+'px';c.style.top=t?g+'px':'auto';c.style.bottom=t?'auto':g+'px';"
+    "v=(g+h+G)+'px';s[P[+t]]=v;s[P[1-t]]=keep[1-t];o.style.height=t?'0':v;}"
+    "function later(){if(!q)q=setTimeout(fit,100);}"
+    # focus outside the card: remember it (closing gives it back), and place the card clear of it
+    "function seen(e){if(!o.contains(e.target))last=e.target;later();}"
+    "function bye(){var f=o.contains(d.activeElement);try{if(ls)ls.setItem(K,'1');}catch(e){}"
+    "o.hidden=true;clearTimeout(q);s[P[0]]=keep[0];s[P[1]]=keep[1];"
+    "d.removeEventListener('focusin',seen,true);w.removeEventListener('resize',later);w.removeEventListener('scroll',later,true);"
+    "if(f&&last&&d.contains(last))try{last.focus({preventScroll:true});}catch(e){}}"
+    "c.querySelector('button').addEventListener('click',bye);"
+    "c.addEventListener('keydown',function(e){if(e.key==='Escape'||e.key==='Esc'){e.preventDefault();bye();}e.stopPropagation();});"
+    "c.addEventListener('keyup',function(e){e.stopPropagation();});c.addEventListener('keypress',function(e){e.stopPropagation();});"
+    "d.addEventListener('focusin',seen,true);w.addEventListener('resize',later);w.addEventListener('scroll',later,true);"
+    "w.addEventListener('load',later);o.hidden=false;fit();})();"
+)
+
+
+def privacy_block():
+    """The privacy card (site.json "privacy_notice"): markup, style, and PN_SCRIPT, the same on every page; empty when
+    it is off. Tool pages carry it inside their footer block, hub pages at the end of <body>."""
+    if not PN_ON:
+        return ""
+    e = lambda s: html.escape(s, quote=True)
+    return (f'<div id="t4t-pn" hidden><style>{PN_CSS}</style><section aria-labelledby="t4t-pn-h"><h2 id="t4t-pn-h">{e(PN["heading"])}</h2>'
+            f'<p>{e(PN["text"])}</p><button type="button">{e(PN["button"])}</button></section><script>{PN_SCRIPT}</script></div>')
+
 
 def foot_block(cfg, slug, cat):
     """The footer link: to the category page for a tool with the site bar (NAV_SCRIPT points it online from a
     downloaded copy), otherwise to the hub. While give.json lists an active or planned cause, a quiet "Give back"
-    link with a small heart follows it (GIVE_LINKED); otherwise the block is exactly as before."""
+    link with a small heart follows it (GIVE_LINKED); otherwise the block is exactly as before. While site.json's
+    privacy_notice is on, the privacy card follows (privacy_block), so its script is pinned like any other."""
     home, nav = "../" * len(slug.split("/")), nav_category(cfg, cat) if cat else None
     pad = f' style="{FOOT_LINK_PAD}"' if GIVE_LINKED else ""
     back = f'<a class="t4t-nav-home" href="{home}{cat}/"{pad}>More free {html.escape(nav["nav_label"])} tools</a>' if nav else f'<a href="{home}"{pad}>More free tools at Tool4That</a>'
@@ -692,7 +845,7 @@ def foot_block(cfg, slug, cat):
         cls = ' class="t4t-nav-home"' if nav else ""
         back += f'<span aria-hidden="true"> &middot; </span><a{cls} href="{SITE}/give/"{pad}><span aria-hidden="true">&#9829;&#xFE0E; </span>Give back</a>'
     return ('<!-- tool4that:foot --><p style="text-align:center;margin:28px 0 22px;font:14px/1.4 system-ui,-apple-system,Segoe UI,Arial,sans-serif">'
-            f'{back}</p><!-- /tool4that:foot -->\n')
+            f'{back}</p>{privacy_block()}<!-- /tool4that:foot -->\n')
 
 
 def page_hashes(page):
@@ -700,16 +853,17 @@ def page_hashes(page):
 
 
 def nav_refresh(cfg, t, page):
-    """A published page of tool t with its site bar, footer link, and system colors as tools.json and SYS_PALETTE
-    have them now, and its policy's script hashes brought along: the same bytes a full re-prepare with the tool's
-    usual options gives, without the source or those options. A page without the bar or the colors whose tool has
-    neither gets its footer link alone brought up to date. Raises ValueError for a page prepare_tool.py didn't write, one whose policy no longer
+    """A published page of tool t with its site bar, footer block (links and the privacy card), and system colors as
+    tools.json, give.json, site.json, and SYS_PALETTE have them now, and its policy's script hashes brought along: the
+    same bytes a full re-prepare with the tool's usual options gives, without the source or those options. A page
+    with none of the bar, the colors, or the footer block (one prepare_tool.py didn't write) comes back as it is.
+    Raises ValueError for a page with some of them that prepare_tool.py didn't write, one whose policy no longer
     matches its scripts, or a tool whose "system" is outside SYSTEMS."""
     cat, nav = t.get("category"), nav_category(cfg, t.get("category"))
-    if not nav and not NAV_MARK.search(page) and not SYS_MARK.search(page):
-        # no bar and no colors: only the footer can be out of date (the Give back link). It holds no script, so the
-        # policy stays as it is; a page without the footer block (one prepare_tool.py didn't write) comes back as it is.
-        return FOOT_MARK.sub(lambda m: foot_block(cfg, t["slug"], cat), page, count=1)
+    if not nav and not NAV_MARK.search(page) and not SYS_MARK.search(page) and not FOOT_MARK.search(page):
+        # a page without the footer block, the bar, or the colors (one prepare_tool.py didn't write, such as Maxed &
+        # Matched, built by its own pipeline) comes back as it is
+        return page
     if "<!-- tool4that:head -->" not in page or not FOOT_MARK.search(page) or not CSP_META.search(page):
         raise ValueError("isn't a page prepare_tool.py wrote (its tool4that head, policy, or foot is missing); prepare it from source")
     pinned = [x for d in CSP_META.search(page).group(2).split("; ") if d.startswith("script-src ") for x in d.split()[1:]]
@@ -754,6 +908,8 @@ def refresh_nav(files):
     """--refresh-nav [FILE ...]: bring the site bar, footer, and system colors of published tool pages up to date in
     place (every tool page in tools.json when no FILE is named). Re-run safe; pages already up to date are left
     untouched."""
+    if SITE_BAD:
+        sys.exit("site.json problems, nothing written:\n  " + "\n  ".join(SITE_BAD))
     pages = dict(tool_files(CFG))
     named = []
     for f in files:
@@ -1281,6 +1437,8 @@ def main():
     ap.add_argument("--section", help="with --category: the tool's section slug")
     ap.add_argument("--system", choices=SYSTEMS, help="a Cyber tool's system, for its system colors (add_tools.py passes it; otherwise read from tools.json)")
     a = ap.parse_args()
+    if SITE_BAD:
+        sys.exit("site.json problems, nothing written:\n  " + "\n  ".join(SITE_BAD))
     pins = {h.lower() for h in a.pin_block}
     if any(not re.fullmatch(r"[0-9a-f]{64}", h) for h in pins):
         sys.exit("--pin-block takes a SHA-256 in hex (64 characters).")
@@ -1343,6 +1501,10 @@ def main():
         page = page[:at] + nav_block(CFG, cat, slug + "/", ("tool", slug), tool_page=True, extra_tool=extra_tool) + page[at:]
         if len(executable_scripts(page)) != before + 1:
             sys.exit("Not written: the site bar's script didn't land as one script of its own (check the page's <body> tag).")
+    # the footer block (with the privacy card's script while it is on) goes in before the hashes are worked out too
+    foot = foot_block(CFG, slug, cat)
+    body_end = list(re.finditer(r"</body\s*>", page, re.I))[-1]
+    page = page[:body_end.start()] + foot + page[body_end.start():]
     hashes = page_hashes(page)
     scripts = " ".join(hashes + (["'wasm-unsafe-eval'"] if a.allow_wasm else []) + sorted(a.allow_script) + (["blob:"] if a.allow_script_blob else []))
     csp = "default-src 'none'; " + (f"script-src {scripts}; " if scripts else "") + \
@@ -1367,9 +1529,6 @@ def main():
     # page's own <style>, so the page's CSS wins any tie
     at = head_at(page)
     page = page[:at] + block + (sys_block(system) if system else "") + page[at:]
-    foot = foot_block(CFG, slug, cat)
-    body_end = list(re.finditer(r"</body\s*>", page, re.I))[-1]
-    page = page[:body_end.start()] + foot + page[body_end.start():]
 
     out = ROOT / slug / a.out
     out.parent.mkdir(parents=True, exist_ok=True)

@@ -91,6 +91,7 @@ certutil -hashfile maxed-and-matched.html SHA256
 - **Hosting, two copies from one repository:** Cloudflare Pages deploys the primary (`freeapp4that.store`) on every push and honors `_headers` and `_redirects`; GitHub Pages serves the backup (`tool4that.github.io`). Never set a custom domain in the GitHub Pages settings: GitHub would redirect the backup address to the primary, which defeats the purpose. `.nojekyll` makes GitHub serve the files exactly as committed.
 - **No custom security headers:** GitHub Pages can't send them. Instead:
   - every page carries its own Content Security Policy;
-  - the hub runs JavaScript only on the Cybersecurity pages (the site bar's menus and the Cyber page's tabs), each script pinned by its SHA-256 in the page's policy;
+  - the hub runs JavaScript only for the one-time privacy card (every page) and on the Cybersecurity pages (the site bar's menus and the Cyber page's tabs), each script pinned by its SHA-256 in the page's policy;
   - tools that read personal data refuse to run inside another site's frame.
+- **Privacy card and acknowledgements:** `site.json` holds the one-time privacy card shown at the bottom of every page ("We value your privacy": a notice, not a consent banner; dismissing it stores one key, `t4t.privacy-notice`, in the browser) and the quiet acknowledgement under a series (the Language Frames note on ʻŌlelo Hawaiʻi). Edit the text or set the card's `"on"` to `false`, then run `python3 prepare_tool.py --refresh-nav` and `python3 build_hub.py`; its `_how` notes explain each field.
 - **Independent:** these are independent projects, not affiliated with any government agency.

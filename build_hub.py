@@ -11,8 +11,13 @@ An extra that is a second .html download (e.g. an offline edition) gets its own 
 A series (tools.json "series") groups tools inside a category and gets its own page at /<series-slug>/.
 A category with a "nav_label" (Cybersecurity) gets the site bar and the system colors on its own page and its series
 pages (HUB_SYS): each card takes the tint, band, and name chip of its tool's "system". Its own page shows one tab per
-section (TABS). Those pages alone run script: the bar's menus and the tabs, each pinned by its SHA-256 in the page's
-policy. Every other page stays plain and script-free.
+section (TABS). Those pages alone run script of their own: the bar's menus and the tabs, each pinned by its SHA-256 in
+the page's policy. Every other page stays plain and script-free, apart from the privacy card below.
+site.json (optional, read only, shared with prepare_tool.py) holds site-wide text: "privacy_notice", the one-time
+privacy card at the end of every page (prep.privacy_block, the same markup and script as on the tool pages; its script
+is pinned in every hub page's policy while the card is on, and with "on": false every page keeps its bytes from before
+the card), and "acknowledgements", a quiet note under a series (by series slug: its page, and under it on its category
+page and /all/), whose link_words link to a cause on /give/.
 Standard library only.
 """
 import datetime, hashlib, html, importlib.util, json, re, sys
@@ -31,7 +36,9 @@ _spec.loader.exec_module(prep)
 def hub_nav(cat, here, current):
     return prep.nav_block(cfg, cat, here, current) if prep.nav_category(cfg, cat) else ""
 def csp_for(*scripts):
-    """The hub policy, with script-src pinning each script's text (CSP alone when there are none)."""
+    """The hub policy, with script-src pinning each script's text (CSP alone when there are none). While site.json's
+    privacy card is on, every hub page carries its script (prep.PN_SCRIPT), so every policy pins it too."""
+    scripts += (prep.PN_SCRIPT,) if prep.PN_ON else ()
     return CSP if not scripts else CSP.replace("default-src 'none'; ", "default-src 'none'; script-src " + " ".join(prep.sha256_csp(x) for x in scripts) + "; ", 1)
 SITE = cfg["site"].rstrip("/")
 TODAY = datetime.date.today().isoformat()
@@ -443,7 +450,7 @@ def head(title, desc, url, image, extra="", csp=None, chrome=True):
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="{csp or CSP}">
+<meta http-equiv="Content-Security-Policy" content="{csp or csp_for()}">
 <meta name="referrer" content="no-referrer">
 <meta name="color-scheme" content="light dark">
 <title>{e(title)}</title>
@@ -602,8 +609,15 @@ for s, w in SYS_WORD.items():
 if all(SYS_WORD.values()) and len(set(SYS_WORD.values())) < len(SYS_WORD): problems.append("system colors: two systems share one color word (" + ", ".join(f"{s}: {w}" for s, w in SYS_WORD.items()) + "); the color key tells the systems apart by word")
 # "give" is the give page's folder; give.json and the site's "source" are checked here too
 problems += [f'category "{c["slug"]}": "give" is a reserved folder name' for c in CATS if c["slug"] == "give"] + GIVE_BAD + source_problems(SOURCE, "tools.json")
+# site.json: the privacy card and the series acknowledgements (prepare_tool.site_problems checks its form; here each
+# note must name a series tools.json lists and a cause give.json lists)
+problems += prep.SITE_BAD
+ACKS = {k: v for k, v in prep.SITE_CFG.get("acknowledgements", {}).items() if not k.startswith("_")} if not prep.SITE_BAD else {}
+problems += [f'site.json acknowledgement "{k}": no series "{k}" in tools.json' for k in ACKS if k not in SER_SLUGS]
+problems += [f'site.json acknowledgement "{k}": give_cause "{a["give_cause"]}" is not a cause in give.json' for k, a in ACKS.items()
+             if not (GIVE and not GIVE_BAD and any(c.get("slug") == a["give_cause"] for c in GIVE["causes"]))]
 if problems:
-    sys.exit("tools.json or give.json problems, nothing written:\n  " + "\n  ".join(problems))
+    sys.exit("tools.json, give.json, or site.json problems, nothing written:\n  " + "\n  ".join(problems))
 # Each tool page with the site bar carries its Menu as it was when the page was prepared, so after a tool of that
 # category is added, renamed, or moved (or a tool leaves the category), its pages need prepare_tool.py --refresh-nav.
 # The same pages carry the system colors as SYS_PALETTE and the tool's "system" had them, so a change to either needs
@@ -654,7 +668,7 @@ def foot(base, here=False):
     return f"""<footer>
   <div class="wrap">Independent projects, free to use. Not affiliated with any government agency. Planning aids, not professional advice.<br>Tool4That started on GitHub at <a href="https://tool4that.github.io/">tool4that.github.io</a>, which stays online as the backup copy of this site. Main site: <a href="https://freeapp4that.store/">freeapp4that.store</a>.{give}</div>
 </footer>
-</body>
+{prep.privacy_block()}</body>
 </html>
 """
 HOW = """  <section class="how" aria-labelledby="h-how">
@@ -729,7 +743,23 @@ def series_block(s, base, lvl, colored=False):
         return (head_ + (f'    <p class="series-line">{e(s["line"])}</p>\n' if s.get("line") else "")
                 + f'    <details class="more series-more"><summary>Details<span class="vh">: {e(s["title"])}</span></summary><p class="cat-note">{e(s["description"])}</p></details>\n'
                 + cards(in_series(s["slug"]), base, lvl + 1, colored))
-    return head_ + f'    <p class="cat-note">{e(s["description"])}</p>\n' + cards(in_series(s["slug"]), base, lvl + 1, colored)
+    return head_ + f'    <p class="cat-note">{e(s["description"])}</p>\n' + cards(in_series(s["slug"]), base, lvl + 1, colored) + ack(s, base)
+# A series' acknowledgement (site.json "acknowledgements"): one quiet line under the series, on its page and wherever
+# the hub lists it, its link_words linking to the cause on /give/ (never straight to the organisation); while that
+# cause isn't open (give.json: active or planned) the line shows without a link. ACK_CSS goes only to a page that shows
+# one, so every other hub page keeps its bytes.
+ACK_CSS = """
+.ack { margin: 0 0 30px; padding: 2px 0 2px 12px; border-left: 3px solid var(--rule); max-width: 75ch; font-size: 14.5px; color: var(--ink-2); }
+.series-card .ack { margin: 0; font-size: 14px; }
+"""
+def ack_open(a): return GIVE_ON and any(c["slug"] == a["give_cause"] and c["status"] in GIVE_OPEN for c in GIVE["causes"])
+def ack(s, base, pad="    "):
+    a = ACKS.get(s["slug"])
+    if not a: return ""
+    before, after = a["text"].split(a["link_words"], 1)
+    words = f'<a href="{base}give/#{e(a["give_cause"])}">{e(a["link_words"])}</a>' if ack_open(a) else e(a["link_words"])
+    return f'{pad}<p class="ack">{e(before)}{words}{e(after)}</p>\n'
+def ack_css(series): return ACK_CSS if any(s["slug"] in ACKS for s in series) else ""
 # style for series_card, added only to a category page that shows one, so every other hub page keeps its bytes
 SERIES_CARD_CSS = """
 .langs { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
@@ -751,7 +781,7 @@ def series_card(s, base, lvl):
         <div class="tool-head">{mark(s.get('icon', 'four'), 44)}<div><h{lvl} class="tool-name"><a href="{base}{e(s['slug'])}/">{e(s['title'])}</a></h{lvl}><p class="tagline">{e(s.get('line') or '')}</p></div></div>
         <p class="desc">{e(s['description'])}</p>
         <ul class="langs" aria-label="{e(s['title'])}">{rows}</ul>
-        <div class="actions"><a class="btn primary" href="{base}{e(s['slug'])}/">Open {e(s['title'])}</a><span class="count">{len(ts)} {e(s.get('tile_noun', 'tools'))}</span></div>
+{ack(s, base, "        ")}        <div class="actions"><a class="btn primary" href="{base}{e(s['slug'])}/">Open {e(s['title'])}</a><span class="count">{len(ts)} {e(s.get('tile_noun', 'tools'))}</span></div>
       </li>
 """
 # the Cyber Start briefs (cyber/briefs/, see the README), linked from the Cyber page's About; each link shows once its file is in that folder
@@ -826,7 +856,7 @@ for c in CATS:
 </header>
 """)
     page = head(f"{c['title']} | {cfg['name']}", c["description"], f"{SITE}/{c['slug']}/", SITE + "/og-image.png",
-                (HUB_SYS if colored else "") + (SERIES_CARD_CSS if any(s.get("tile") for s in series_in(c["slug"])) and not sections_in(c["slug"]) else ""),
+                (HUB_SYS if colored else "") + (SERIES_CARD_CSS if any(s.get("tile") for s in series_in(c["slug"])) and not sections_in(c["slug"]) else "") + ack_css(series_in(c["slug"])),
                 csp_for(*([prep.NAV_HUB_SCRIPT] if colored else []), *([TABS] if tabbed else []), *([CARDS] if colored else []))) + f"""<body>{hub_nav(c["slug"], c["slug"] + "/", ("category", c["slug"]))}
 {hero}<main class="wrap">
   <section aria-label="{e(c['title'])} tools">
@@ -852,7 +882,7 @@ for s in SERIES:
 """ + foot("../")
     else:
         crumb = f'\n    <p class="crumb"><a href="../{e(c["slug"])}/">&larr; {e(c["title"])}</a></p>'
-        page = head(f"{s['title']} | {cfg['name']}", s["description"], f"{SITE}/{s['slug']}/", SITE + "/og-image.png", "", None) + f"""<body>{hub_nav(c["slug"], s["slug"] + "/", ("series", s["slug"]))}
+        page = head(f"{s['title']} | {cfg['name']}", s["description"], f"{SITE}/{s['slug']}/", SITE + "/og-image.png", ack_css([s]), None) + f"""<body>{hub_nav(c["slug"], s["slug"] + "/", ("series", s["slug"]))}
 <header class="hero small">
   <div class="wrap">
     {top("../", source=s.get("source"))}{crumb}
@@ -862,12 +892,12 @@ for s in SERIES:
 </header>
 <main class="wrap">
   <section aria-label="{e(s['title'])} tools">
-{note(s)}{cards(in_series(s["slug"]), "../", 2, colored)}  </section>
+{note(s)}{cards(in_series(s["slug"]), "../", 2, colored)}{ack(s, "../")}  </section>
 </main>
 """ + foot("../")
     (ROOT / s["slug"]).mkdir(exist_ok=True)
     (ROOT / s["slug"] / "index.html").write_text(page, encoding="utf-8", newline="\n")
-allpage = head(f"All tools | {cfg['name']}", f"Every {cfg['name']} tool on one page: " + ", ".join(c["title"].lower() for c in CATS) + ".", SITE + "/all/", SITE + "/og-image.png") + f"""<body>
+allpage = head(f"All tools | {cfg['name']}", f"Every {cfg['name']} tool on one page: " + ", ".join(c["title"].lower() for c in CATS) + ".", SITE + "/all/", SITE + "/og-image.png", ack_css([s for s in SERIES if in_series(s["slug"])])) + f"""<body>
 <header class="hero small">
   <div class="wrap">
     {top("../")}
@@ -944,7 +974,7 @@ elif (GIVE_DIR / "index.html").is_file():
 notfound = head(f"Page not found | {cfg['name']}", "That page doesn't exist.", SITE + "/", SITE + "/og-image.png", chrome=False).replace('<link rel="canonical"', '<meta name="robots" content="noindex">\n<link rel="canonical"') + f"""<body>
 <header class="hero"><div class="wrap">{LOGO(SITE + "/")}<h1>That page isn't here.</h1>
 <p class="lede"><a href="{SITE}/" style="color:#fff">Back to all tools</a></p></div></header>
-</body>
+{prep.privacy_block()}</body>
 </html>
 """
 (ROOT / "404.html").write_text(notfound, encoding="utf-8", newline="\n")
@@ -975,3 +1005,6 @@ if GIVE_ON:
             print(f'  reminder: "{c["slug"]}" was last checked {days} days ago; open its link, then update "checked" in give.json')
 elif GIVE is not None:
     print("give page: no active or planned cause in give.json, so no page and no links to it")
+print("privacy card: " + ("on, on every hub page (tool pages get it from prepare_tool.py --refresh-nav)" if prep.PN_ON else "off"))
+for k, a in ACKS.items():
+    print(f'acknowledgement under "{k}": ' + (f'its link_words lead to /give/#{a["give_cause"]}' if ack_open(a) else f'shown without a link: give.json has no open cause "{a["give_cause"]}"'))
