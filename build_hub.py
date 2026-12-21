@@ -618,8 +618,34 @@ ACKS = {k: v for k, v in prep.SITE_CFG.get("acknowledgements", {}).items() if no
 problems += [f'site.json acknowledgement "{k}": no series "{k}" in tools.json' for k in ACKS if k not in SER_SLUGS]
 problems += [f'site.json acknowledgement "{k}": give_cause "{a["give_cause"]}" is not a cause in give.json' for k, a in ACKS.items()
              if not (GIVE and not GIVE_BAD and any(c.get("slug") == a["give_cause"] for c in GIVE["causes"]))]
+# The licence: LICENSE stays the official CC BY-NC-SA 4.0 legal code, byte for byte, and no file the repository owns names
+# the MIT License as Tool4That's own licence any more (LICENSING.md, NOTICE.md, and CLAUDE.md speak of it on purpose,
+# for earlier versions and for third-party parts; comment lines in the scripts are skipped, so a note on a third-party
+# part stays possible there). Tool pages and third-party folders are built or copied from elsewhere: their sources
+# carry their own lines.
+LICENCE_SHA256 = "e66c269d4819aaab34b49ef5220c4ddab6756f21bb5180761a4eb8561f2b7bbd"
+OWN_MIT = re.compile(r"\bM[I]T\b")
+OLD_NAME = "M" "IT License"  # written in two parts, so this script passes its own check
+def licence_problems():
+    out = []
+    lic = ROOT / "LICENSE"
+    if not lic.is_file() or hashlib.sha256(lic.read_bytes()).hexdigest() != LICENCE_SHA256:
+        out.append("LICENSE: not the official CC BY-NC-SA 4.0 legal code (SHA-256 " + LICENCE_SHA256 + "); fetch "
+                   "https://creativecommons.org/licenses/by-nc-sa/4.0/legalcode.txt again and never edit it")
+    owned = ["README.md", "tools.json", "site.json", "give.json", "build_hub.py", "prepare_tool.py", "add_tools.py", "build_concepts.py"]
+    owned += sorted(str(p.relative_to(ROOT)).replace("\\", "/") for d in ("manifests", "design") for p in (ROOT / d).glob("*") if p.is_file())
+    for f in owned:
+        p = ROOT / f
+        if not p.is_file(): continue
+        for n, line in enumerate(p.read_text(encoding="utf-8").split("\n"), 1):
+            if f.endswith(".py") and line.lstrip().startswith("#"): continue
+            if OWN_MIT.search(line):
+                out.append(f"{f}:{n}: names the {OLD_NAME}; Tool4That's licence is CC BY-NC-SA 4.0 (LICENSING.md), and a "
+                           "third-party part under that licence belongs in NOTICE.md")
+    return out
+problems += licence_problems()
 if problems:
-    sys.exit("tools.json, give.json, or site.json problems, nothing written:\n  " + "\n  ".join(problems))
+    sys.exit("tools.json, give.json, site.json, or licence problems, nothing written:\n  " + "\n  ".join(problems))
 # Each tool page with the site bar carries its Menu as it was when the page was prepared, so after a tool of that
 # category is added, renamed, or moved (or a tool leaves the category), its pages need prepare_tool.py --refresh-nav.
 # The same pages carry the system colors as SYS_PALETTE and the tool's "system" had them, so a change to either needs
@@ -663,12 +689,16 @@ def series_in_sec(cat, sec): return [s for s in SERIES if s["category"] == cat a
 def sections_in(cat): return [sec for sec in SECTIONS if sec["category"] == cat and (loose_in(cat, sec["slug"]) or series_in_sec(cat, sec["slug"]))]
 NAME = e(cfg["name"])
 LOGO = lambda base: f'<p class="logo"><a href="{base}">{mark(size=40)}<span>Tool<b>4</b>That</span></a></p>'
+# The licence line in every hub footer. It links to LICENSING.md in the repository that tools.json's "source" names (the
+# plain-words page, which also lists the parts made by others), or to the licence's own page without a source.
+LICENCE_URL = (SOURCE["url"].rstrip("/") + "/blob/main/LICENSING.md") if SOURCE else "https://creativecommons.org/licenses/by-nc-sa/4.0/"
+LICENCE_LINE = f'Free for non-commercial use, with credit, on the same terms: <a href="{e(LICENCE_URL)}">CC BY-NC-SA 4.0</a>.'
 def foot(base, here=False):
     """The footer of every hub page: the disclaimer, where the site lives, and, while give.json lists an active or planned cause,
     a heart and "Give back" right under that line (marked as the current page on the give page itself)."""
     give = (f'<p class="foot-give"><a href="{base}give/"' + (' aria-current="page"' if here else "") + f'>{heart(16)}Give back</a></p>') if GIVE_ON else ""
     return f"""<footer>
-  <div class="wrap">Independent projects, free to use. Not affiliated with any government agency. Planning aids, not professional advice.<br>Tool4That started on GitHub at <a href="https://tool4that.github.io/">tool4that.github.io</a>, which stays online as the backup copy of this site. Main site: <a href="https://freeapp4that.store/">freeapp4that.store</a>.{give}</div>
+  <div class="wrap">Independent projects, free to use. Not affiliated with any government agency. Planning aids, not professional advice.<br>{LICENCE_LINE}<br>Tool4That started on GitHub at <a href="https://tool4that.github.io/">tool4that.github.io</a>, which stays online as the backup copy of this site. Main site: <a href="https://freeapp4that.store/">freeapp4that.store</a>.{give}</div>
 </footer>
 {prep.privacy_block()}</body>
 </html>
