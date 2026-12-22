@@ -217,6 +217,7 @@ html.cards-on li.tool .more-body, html.cards-on li.tool .dlmenu ul { cursor: aut
   .syscol[data-col="cisco"] { grid-column: 1; } .syscol[data-col="unix"] { grid-column: 2; } .syscol[data-col="windows"] { grid-column: 3; }
 """ + "".join(f"  .rows-{n} .syscol {{ grid-row: 1 / span {n}; }}\n" for n in range(1, 9)) + """}
 .tool .tagline { color: var(--ink-2); font-weight: 400; font-size: 14.5px; line-height: 1.35; margin-top: 3px; }
+.tool .first { margin: 6px 0 0; color: var(--ink-2); font-size: 14px; line-height: 1.45; }
 details.more > summary, details.about > summary { display: flex; align-items: center; min-height: 44px; cursor: pointer; list-style: none; font-weight: 700; color: var(--focus); width: max-content; }
 details.more > summary { font-size: 14.5px; }
 details.more > summary::-webkit-details-marker, details.about > summary::-webkit-details-marker { display: none; }
@@ -530,8 +531,13 @@ def compact_card(t, base, lvl):
         else:
             meta = f'<p class="meta">Updated {t["updated"]} &middot; {t["_kb"]} KB &middot; SHA&#8209;256<code>{t["sha256"]}</code></p>'
     actions = f'<a class="btn primary" href="{base}{e(t["slug"])}/">Open</a>' + actions
+    # "Learn first": the course units to take before this tool, each a link to the unit, named by its own title
+    first = ""
+    if t.get("learn_first"):
+        first = '<p class="first"><b>Learn first:</b> ' + ", then ".join(
+            f'<a href="{base}{LADDER_SLUG}/#{e(u)}">{e(LADDER_UNITS[u])}</a>' for u in t["learn_first"]) + ".</p>"
     return (f'      <li class="tool" data-t4t-sys="{e(t["system"])}">\n'
-            f'        <div class="tool-head">{mark(t.get("icon", "four"), 40)}<div><h{lvl} class="tool-name"><a href="{base}{e(t["slug"])}/">{tongue(card_name(t), t["category"])}</a></h{lvl}><p class="tagline">{tongue(t["tagline"], t["category"])}</p></div></div>\n'
+            f'        <div class="tool-head">{mark(t.get("icon", "four"), 40)}<div><h{lvl} class="tool-name"><a href="{base}{e(t["slug"])}/">{tongue(card_name(t), t["category"])}</a></h{lvl}><p class="tagline">{tongue(t["tagline"], t["category"])}</p>{first}</div></div>\n'
             f'        <div class="actions">{actions}</div>\n'
             f'        <details class="more"><summary>Details<span class="vh">: {tongue(t["name"], t["category"])}</span></summary><div class="more-body">\n'
             f'          <p class="desc">{tongue(t["description"], t["category"])}</p>\n'
@@ -658,6 +664,32 @@ for c in CATS:
     problems += [f'category "{c["slug"]}": native_names has "{n}", which should show in the name and the tagline of exactly one tool'
                  for n in c.get("native_names") or {} if sum(n in t["name"] and n in t["tagline"] for t in mine) != 1]
 problems += licence_problems()
+# A tool's optional "learn_first" lists the Defense Ladder units to take before it, in order ("freshman/f5"). Its compact
+# card names each unit by the title the published course page holds, so a title has one home, and a unit that leaves the
+# course stops the build here. Why: A learner is asked only what was taught first (the pretraining principle, Mayer).
+LADDER_SLUG = "defense-ladder"
+LADDER_GRADES = {"f": "freshman", "s": "sophomore", "j": "junior", "se": "senior"}
+def ladder_units():
+    """{"freshman/f5": "First look at Windows", ...} from the published course page's unit data."""
+    page = ROOT / LADDER_SLUG / "index.html"
+    if not page.is_file(): return {}
+    found = re.findall(r"\{\s*id:\s*'((se|f|s|j)\d+)'\s*,\s*title:\s*'((?:[^'\\]|\\.)*)'", page.read_text(encoding="utf-8"))
+    return {f"{LADDER_GRADES[g]}/{u}": re.sub(r"\\(.)", r"\1", title) for u, g, title in found}
+LADDER_UNITS = ladder_units() if any("learn_first" in t for t in cfg["tools"]) else {}
+def learn_problems():
+    out = []
+    for t in cfg["tools"]:
+        if "learn_first" not in t: continue
+        lf = t["learn_first"]
+        if not (isinstance(lf, list) and lf and all(isinstance(u, str) for u in lf) and len(set(lf)) == len(lf)):
+            out.append(f'tool "{t["slug"]}": learn_first should be a list of one or more different units, such as ["freshman/f5"]')
+            continue
+        if not next((c for c in CATS if c["slug"] == t.get("category")), {}).get("nav_label"):
+            out.append(f'tool "{t["slug"]}": learn_first shows on the compact cards only (a category with the site bar)')
+        out += [f'tool "{t["slug"]}": learn_first names "{u}", which the published {LADDER_SLUG}/index.html has no unit for'
+                for u in lf if u not in LADDER_UNITS]
+    return out
+problems += learn_problems()
 if problems:
     sys.exit("tools.json, give.json, site.json, or licence problems, nothing written:\n  " + "\n  ".join(problems))
 # Each tool page with the site bar carries its Menu as it was when the page was prepared, so after a tool of that
