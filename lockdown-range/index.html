@@ -137,6 +137,9 @@ body #t4t-nav .t4t-nav-in { max-width: 1040px; margin: 0 auto; padding-left: 20p
 .hero-top .logo { margin: 0; font-size: 20px; }
 .hero-top .logo a { gap: 10px; }
 .hero-top .crumb { margin: 0; }
+/* every hub control a thumb can hit: 44 px tall (the owner's target; WCAG 2.2 asks 24 px in 2.5.8 Target Size (Minimum)) */
+.hero-top .logo a { min-height: 44px; }
+.hero-top .crumb a { display: inline-flex; align-items: center; min-height: 44px; }
 .hero .crumb a:focus-visible, .hero .logo a:focus-visible { outline: 3px solid #8CC4F2; outline-offset: 2px; }
 .hero .lede { margin-top: 6px; font-size: 17px; }
 /* the tabs: large buttons in the header, an icon over each label; the chosen one is filled white */
@@ -149,6 +152,8 @@ body #t4t-nav .t4t-nav-in { max-width: 1040px; margin: 0 auto; padding-left: 20p
 .tabs a:focus-visible { outline: 3px solid #8CC4F2; outline-offset: 2px; }
 .tabs a[aria-current] { background: #FFFFFF; border-color: #FFFFFF; color: #13223A; box-shadow: inset 0 -4px 0 #0A7552; }
 .tabs a[aria-current]:hover span { text-decoration: none; }
+/* forced colors drop the fill and the shadow, so the open tab takes a thick line in the system's own highlight color */
+@media (forced-colors: active) { .tabs a[aria-current] { border-bottom: 5px solid Highlight; } }
 .tabp { scroll-margin-top: 12px; }
 /* with the tabs on, a tab's own link opens the page at its top, header and tabs in view */
 html.tabs-on .tabp { scroll-margin-top: 100vh; }
@@ -156,7 +161,16 @@ html:not(.tabs-on) .tabp + .tabp { margin-top: 40px; }
 html.tabs-on .tabp > .section-h { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; border: 0; }
 main { padding-top: 22px; }
 .section-intro { margin: 0 0 16px; font-size: 16px; }
+/* the first tab's line for a newcomer, and a tab's links to its series when it holds two or more */
+.start { margin: -8px 0 12px; font-size: 16px; }
+.start a { display: inline-block; padding: 10px 0; font-weight: 700; }
+.jump ul { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 4px; padding: 0; list-style: none; }
+.jump .btn { padding: 10px 14px; }
+.jump .count { margin-left: 8px; }
 .series-h { margin: 26px 0 2px; }
+.series-h a, .tool .tool-name a { position: relative; }
+/* a name is one line of text: its tap area reaches 10 px above and below it, with the layout as it was */
+.series-h a::after, .tool .tool-name a::after { content: ""; position: absolute; left: 0; right: 0; top: -10px; bottom: -10px; }
 .series-line { margin: 0 0 4px; color: var(--ink-2); font-size: 15px; }
 /* compact cards: icon, name (the one link that opens the tool), tagline; Details holds the rest */
 .tools { grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr)); gap: 14px; margin-bottom: 26px; }
@@ -164,7 +178,8 @@ main { padding-top: 22px; }
 .tool-head { align-items: flex-start; }
 .tool .tool-name { font-size: 18px; }
 .tool .actions { gap: 8px; margin-top: auto; padding-top: 4px; }
-.tool .btn { padding: 7px 13px; font-size: 14.5px; }
+.tool .btn { padding: 10px 13px; font-size: 14.5px; }
+.tool .dlmenu li a { display: inline-block; padding: 10px 0; }
 html.cards-on li.tool { cursor: pointer; }
 html.cards-on li.tool .more-body, html.cards-on li.tool .dlmenu ul { cursor: auto; }
 /* system columns: Cisco, Unix-like, Windows, left to right; rows line up across the columns (subgrid) */
@@ -184,7 +199,7 @@ html.cards-on li.tool .more-body, html.cards-on li.tool .dlmenu ul { cursor: aut
   .rows-8 .syscol { grid-row: 1 / span 8; }
 }
 .tool .tagline { color: var(--ink-2); font-weight: 400; font-size: 14.5px; line-height: 1.35; margin-top: 3px; }
-.tool .first { margin: 6px 0 0; color: var(--ink-2); font-size: 14px; line-height: 1.45; }
+.tool .first { margin: 6px 0 0; color: var(--ink-2); font-size: 14px; line-height: 1.75; }
 details.more > summary, details.about > summary { display: flex; align-items: center; min-height: 44px; cursor: pointer; list-style: none; font-weight: 700; color: var(--focus); width: max-content; }
 details.more > summary { font-size: 14.5px; }
 details.more > summary::-webkit-details-marker, details.about > summary::-webkit-details-marker { display: none; }
@@ -222,7 +237,7 @@ details.more > summary:hover, details.about > summary:hover { text-decoration: u
     <ul class="tools syscol" data-col="cisco" aria-label="Cisco">
       <li class="tool" data-t4t-sys="cisco">
         <div class="tool-head"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="40" height="40" aria-hidden="true"><rect width="32" height="32" rx="7" fill="#0A7552"/><rect x="6.5" y="8" width="19" height="13" rx="1.6" fill="none" stroke="#fff" stroke-width="2.6"/><path d="M12.5 25h7M16 21v4" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/></svg><div><h2 class="tool-name"><a href="../lockdown-range/cisco-ios/">Cisco Range</a></h2><p class="tagline">Secure the topology. Prove it with ping.</p><p class="first"><b>Learn first:</b> <a href="../defense-ladder/#freshman/f7">Networking fundamentals and Cisco basics</a>, then <a href="../defense-ladder/#sophomore/s5">Cisco: configure a switch and a router</a>.</p></div></div>
-        <div class="actions"><a class="btn primary" href="../lockdown-range/cisco-ios/">Open</a><a class="btn" href="../lockdown-range/cisco-ios/index.html" download="cisco-range.html">Download .html</a><a class="btn" href="../lockdown-range/cisco-ios/reference.txt" download="cisco-range-walkthrough.txt">Walkthrough .txt</a></div>
+        <div class="actions"><a class="btn primary" href="../lockdown-range/cisco-ios/">Open<span class="vh">: Cisco Range</span></a><a class="btn" href="../lockdown-range/cisco-ios/index.html" download="cisco-range.html">Download .html<span class="vh">: Cisco Range</span></a><a class="btn" href="../lockdown-range/cisco-ios/reference.txt" download="cisco-range-walkthrough.txt">Walkthrough .txt<span class="vh">: Cisco Range</span></a></div>
         <details class="more"><summary>Details<span class="vh">: Cisco Range</span></summary><div class="more-body">
           <p class="desc">A Packet Tracer-style topology in your browser: IOS consoles with ? help, abbreviations, and the exact error messages, plus PC command prompts. Three levels (Recruit, Operator, and Captain) run from one router to two switches joined by a trunk. Level 4 · Advanced · extra credit is a two-site school network with VLAN trunks, router-on-a-stick, and OSPF that builds a different Site B on every attempt and gives a layout code a class can share. A live Progress Check keeps count.</p>
           <ul class="badges" aria-label="Tags"><li class="sys t4t-chip">Cisco</li><li>Cisco IOS</li><li>Hardening</li><li>No VM</li><li>Private</li></ul><p class="meta">Updated 2026-12-22 &middot; 702 KB &middot; SHA&#8209;256<code>c142e45addbc55ddfea13324847d87d3de23e9013565733b8b647c3bd4c33ffa</code></p>
@@ -232,7 +247,7 @@ details.more > summary:hover, details.about > summary:hover { text-decoration: u
     <ul class="tools syscol" data-col="unix" aria-label="Unix-like">
       <li class="tool" data-t4t-sys="unix">
         <div class="tool-head"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="40" height="40" aria-hidden="true"><rect width="32" height="32" rx="7" fill="#0A7552"/><rect x="6.5" y="8" width="19" height="13" rx="1.6" fill="none" stroke="#fff" stroke-width="2.6"/><path d="M12.5 25h7M16 21v4" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/></svg><div><h2 class="tool-name"><a href="../lockdown-range/linux/">Linux Range</a></h2><p class="tagline">Harden the box from the shell.</p><p class="first"><b>Learn first:</b> <a href="../defense-ladder/#freshman/f6">First look at Linux</a>, then <a href="../defense-ladder/#sophomore/s3">Debian-family hardening</a>.</p></div></div>
-        <div class="actions"><a class="btn primary" href="../lockdown-range/linux/">Open</a><a class="btn" href="../lockdown-range/linux/index.html" download="linux-range.html">Download .html</a><a class="btn" href="../lockdown-range/linux/reference.txt" download="linux-range-walkthrough.txt">Walkthrough .txt</a></div>
+        <div class="actions"><a class="btn primary" href="../lockdown-range/linux/">Open<span class="vh">: Linux Range</span></a><a class="btn" href="../lockdown-range/linux/index.html" download="linux-range.html">Download .html<span class="vh">: Linux Range</span></a><a class="btn" href="../lockdown-range/linux/reference.txt" download="linux-range-walkthrough.txt">Walkthrough .txt<span class="vh">: Linux Range</span></a></div>
         <details class="more"><summary>Details<span class="vh">: Linux Range</span></summary><div class="more-body">
           <p class="desc">Ubuntu, Linux Mint, and Ubuntu Server in your browser, in three levels (Recruit, Operator, and Captain) plus Level 4 · Advanced · extra credit, which builds a different machine on every attempt and gives a layout code a class can share. A real-feeling bash terminal with sudo, apt, systemctl, ufw, PAM, cron, and nano. A live Progress Check also runs availability checks that flag any authorized user, administrator, or critical service you break.</p>
           <ul class="badges" aria-label="Tags"><li class="sys t4t-chip">Unix-like</li><li>Linux</li><li>Hardening</li><li>No VM</li><li>Private</li></ul><p class="meta">Updated 2026-12-22 &middot; 1186 KB &middot; SHA&#8209;256<code>136c78d1b12f01ac3a4669a1e8e54b4db1b00655c3530947a5669771d3b441e3</code></p>
@@ -242,7 +257,7 @@ details.more > summary:hover, details.about > summary:hover { text-decoration: u
     <ul class="tools syscol" data-col="windows" aria-label="Windows">
       <li class="tool" data-t4t-sys="windows">
         <div class="tool-head"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="40" height="40" aria-hidden="true"><rect width="32" height="32" rx="7" fill="#0A7552"/><rect x="6.5" y="8" width="19" height="13" rx="1.6" fill="none" stroke="#fff" stroke-width="2.6"/><path d="M12.5 25h7M16 21v4" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/></svg><div><h2 class="tool-name"><a href="../lockdown-range/windows/">Windows Range</a></h2><p class="tagline">Harden the workstation. Then the server.</p><p class="first"><b>Learn first:</b> <a href="../defense-ladder/#freshman/f5">First look at Windows</a>, then <a href="../defense-ladder/#sophomore/s2">Windows 11 hardening</a>.</p></div></div>
-        <div class="actions"><a class="btn primary" href="../lockdown-range/windows/">Open</a><a class="btn" href="../lockdown-range/windows/index.html" download="windows-range.html">Download .html</a><a class="btn" href="../lockdown-range/windows/reference.txt" download="windows-range-walkthrough.txt">Walkthrough .txt</a></div>
+        <div class="actions"><a class="btn primary" href="../lockdown-range/windows/">Open<span class="vh">: Windows Range</span></a><a class="btn" href="../lockdown-range/windows/index.html" download="windows-range.html">Download .html<span class="vh">: Windows Range</span></a><a class="btn" href="../lockdown-range/windows/reference.txt" download="windows-range-walkthrough.txt">Walkthrough .txt<span class="vh">: Windows Range</span></a></div>
         <details class="more"><summary>Details<span class="vh">: Windows Range</span></summary><div class="more-body">
           <p class="desc">Windows 11 and Windows Server 2025 hardening scenarios in your browser, in three levels (Recruit, Operator, and Captain) plus Level 4 · Advanced · extra credit, which builds a different machine on every attempt and gives a layout code a class can share. Sign in, read the scenario brief, answer the investigation questions, then fix each one with the real panels or the command line while a live Progress Check keeps count.</p>
           <ul class="badges" aria-label="Tags"><li class="sys t4t-chip">Windows</li><li>Hardening</li><li>No VM</li><li>Private</li></ul><p class="meta">Updated 2026-12-22 &middot; 1128 KB &middot; SHA&#8209;256<code>1ce07b1a7052a508ba041952d631610130d2cbabc18d3671c5d475b750819121</code></p>

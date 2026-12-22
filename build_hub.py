@@ -178,6 +178,9 @@ body #t4t-nav .t4t-nav-in { max-width: 1040px; margin: 0 auto; padding-left: 20p
 .hero-top .logo { margin: 0; font-size: 20px; }
 .hero-top .logo a { gap: 10px; }
 .hero-top .crumb { margin: 0; }
+/* every hub control a thumb can hit: 44 px tall (the owner's target; WCAG 2.2 asks 24 px in 2.5.8 Target Size (Minimum)) */
+.hero-top .logo a { min-height: 44px; }
+.hero-top .crumb a { display: inline-flex; align-items: center; min-height: 44px; }
 .hero .crumb a:focus-visible, .hero .logo a:focus-visible { outline: 3px solid #8CC4F2; outline-offset: 2px; }
 .hero .lede { margin-top: 6px; font-size: 17px; }
 /* the tabs: large buttons in the header, an icon over each label; the chosen one is filled white */
@@ -190,6 +193,8 @@ body #t4t-nav .t4t-nav-in { max-width: 1040px; margin: 0 auto; padding-left: 20p
 .tabs a:focus-visible { outline: 3px solid #8CC4F2; outline-offset: 2px; }
 .tabs a[aria-current] { background: #FFFFFF; border-color: #FFFFFF; color: #13223A; box-shadow: inset 0 -4px 0 #0A7552; }
 .tabs a[aria-current]:hover span { text-decoration: none; }
+/* forced colors drop the fill and the shadow, so the open tab takes a thick line in the system's own highlight color */
+@media (forced-colors: active) { .tabs a[aria-current] { border-bottom: 5px solid Highlight; } }
 .tabp { scroll-margin-top: 12px; }
 /* with the tabs on, a tab's own link opens the page at its top, header and tabs in view */
 html.tabs-on .tabp { scroll-margin-top: 100vh; }
@@ -197,7 +202,16 @@ html:not(.tabs-on) .tabp + .tabp { margin-top: 40px; }
 html.tabs-on .tabp > .section-h { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; border: 0; }
 main { padding-top: 22px; }
 .section-intro { margin: 0 0 16px; font-size: 16px; }
+/* the first tab's line for a newcomer, and a tab's links to its series when it holds two or more */
+.start { margin: -8px 0 12px; font-size: 16px; }
+.start a { display: inline-block; padding: 10px 0; font-weight: 700; }
+.jump ul { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 4px; padding: 0; list-style: none; }
+.jump .btn { padding: 10px 14px; }
+.jump .count { margin-left: 8px; }
 .series-h { margin: 26px 0 2px; }
+.series-h a, .tool .tool-name a { position: relative; }
+/* a name is one line of text: its tap area reaches 10 px above and below it, with the layout as it was */
+.series-h a::after, .tool .tool-name a::after { content: ""; position: absolute; left: 0; right: 0; top: -10px; bottom: -10px; }
 .series-line { margin: 0 0 4px; color: var(--ink-2); font-size: 15px; }
 /* compact cards: icon, name (the one link that opens the tool), tagline; Details holds the rest */
 .tools { grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr)); gap: 14px; margin-bottom: 26px; }
@@ -205,7 +219,8 @@ main { padding-top: 22px; }
 .tool-head { align-items: flex-start; }
 .tool .tool-name { font-size: 18px; }
 .tool .actions { gap: 8px; margin-top: auto; padding-top: 4px; }
-.tool .btn { padding: 7px 13px; font-size: 14.5px; }
+.tool .btn { padding: 10px 13px; font-size: 14.5px; }
+.tool .dlmenu li a { display: inline-block; padding: 10px 0; }
 html.cards-on li.tool { cursor: pointer; }
 html.cards-on li.tool .more-body, html.cards-on li.tool .dlmenu ul { cursor: auto; }
 /* system columns: Cisco, Unix-like, Windows, left to right; rows line up across the columns (subgrid) */
@@ -217,7 +232,7 @@ html.cards-on li.tool .more-body, html.cards-on li.tool .dlmenu ul { cursor: aut
   .syscol[data-col="cisco"] { grid-column: 1; } .syscol[data-col="unix"] { grid-column: 2; } .syscol[data-col="windows"] { grid-column: 3; }
 """ + "".join(f"  .rows-{n} .syscol {{ grid-row: 1 / span {n}; }}\n" for n in range(1, 9)) + """}
 .tool .tagline { color: var(--ink-2); font-weight: 400; font-size: 14.5px; line-height: 1.35; margin-top: 3px; }
-.tool .first { margin: 6px 0 0; color: var(--ink-2); font-size: 14px; line-height: 1.45; }
+.tool .first { margin: 6px 0 0; color: var(--ink-2); font-size: 14px; line-height: 1.75; }
 details.more > summary, details.about > summary { display: flex; align-items: center; min-height: 44px; cursor: pointer; list-style: none; font-weight: 700; color: var(--focus); width: max-content; }
 details.more > summary { font-size: 14.5px; }
 details.more > summary::-webkit-details-marker, details.about > summary::-webkit-details-marker { display: none; }
@@ -511,26 +526,29 @@ def compact_card(t, base, lvl):
     tags (opened by the system chip), the download note, and the Updated / size / SHA-256 lines. CARDS adds a click
     anywhere else on the card to open or close it; without script the Details works alone."""
     chip = prep.SYS_LABELS[t["system"]][0]
+    # each action's spoken name ends with the tool's name ("Open: Baseline"), so a list of links tells the cards apart
+    # (WCAG 2.4.4 Link Purpose (In Context)); the visible word leads it, so voice control still finds "Open" (2.5.3)
+    nm = f'<span class="vh">: {tongue(t["name"], t["category"])}</span>'
     badges = (f'<li class="sys t4t-chip">{e(chip)}</li>' if chip else "") + "".join(f"<li>{tongue(b, t.get('category'))}</li>" for b in t.get("badges", []) if not chip or b.lower() != chip.lower())
     label = t.get("download_label", "Download .html")
-    opens = "".join(f'<a class="btn" href="{base}{e(x["file"])}">{e(x["open_label"])}</a>' for x in t.get("extras", []) if x.get("open_label"))
+    opens = "".join(f'<a class="btn" href="{base}{e(x["file"])}">{e(x["open_label"])}{nm}</a>' for x in t.get("extras", []) if x.get("open_label"))
     note = f'<p class="desc">{e(t["download_note"])}</p>' if t.get("download_note") else ""
     if t.get("download_menu"):
         items = [(t.get("download_label", "Everything"), t, t["file"], t["download_as"])] + [
             (x["label"], x, x["file"], x.get("download_as") or Path(x["file"]).name) for x in html_extras(t)]
         lis = "".join(f'<li><a href="{base}{e(f)}" download="{e(da)}">{e(lab)}</a><span class="dlm">{size(x["_kb"])} &middot; Updated {x["updated"]} &middot; SHA&#8209;256<code>{x["sha256"]}</code></span></li>'
                       for lab, x, f, da in items)
-        actions = opens + f'<details class="dlmenu"><summary class="btn">{e(t.get("download_menu_label", "Download"))}</summary><ul>{lis}</ul></details>'
+        actions = opens + f'<details class="dlmenu"><summary class="btn">{e(t.get("download_menu_label", "Download"))}{nm}</summary><ul>{lis}</ul></details>'
         meta = ""
     else:
-        extras = "".join(f'<a class="btn" href="{base}{e(x["file"])}" download="{e(x.get("download_as") or Path(x["file"]).name)}">{e(x["label"])}</a>' for x in t.get("extras", []))
-        actions = opens + f'<a class="btn" href="{base}{e(t["file"])}" download="{e(t["download_as"])}">{e(label)}</a>' + extras
+        extras = "".join(f'<a class="btn" href="{base}{e(x["file"])}" download="{e(x.get("download_as") or Path(x["file"]).name)}">{e(x["label"])}{nm}</a>' for x in t.get("extras", []))
+        actions = opens + f'<a class="btn" href="{base}{e(t["file"])}" download="{e(t["download_as"])}">{e(label)}{nm}</a>' + extras
         if html_extras(t):
             meta = "".join(f'<p class="meta">{e(lab)} &middot; Updated {x["updated"]} &middot; {size(x["_kb"])} &middot; SHA&#8209;256<code>{x["sha256"]}</code></p>'
                            for lab, x in [(label, t)] + [(x["label"], x) for x in html_extras(t)])
         else:
             meta = f'<p class="meta">Updated {t["updated"]} &middot; {t["_kb"]} KB &middot; SHA&#8209;256<code>{t["sha256"]}</code></p>'
-    actions = f'<a class="btn primary" href="{base}{e(t["slug"])}/">Open</a>' + actions
+    actions = f'<a class="btn primary" href="{base}{e(t["slug"])}/">Open{nm}</a>' + actions
     # "Learn first": the course units to take before this tool, each a link to the unit, named by its own title
     first = ""
     if t.get("learn_first"):
@@ -616,6 +634,8 @@ for t in cfg["tools"]:
     if prep.nav_category(cfg, t.get("category")):
         if t.get("system") not in prep.SYSTEMS: problems.append(f'tool "{t["slug"]}": needs a "system" (' + ", ".join(prep.SYSTEMS[:-1]) + f', or {prep.SYSTEMS[-1]}) for its system colors')
     elif "system" in t: problems.append(f'tool "{t["slug"]}": "system" belongs to tools of a category with the site bar alone; take it out')
+for c in CATS:
+    if "start_section" in c and (c["slug"], c["start_section"]) not in SEC_KEYS: problems.append(f'category "{c["slug"]}": "start_section" names "{c["start_section"]}", which is not one of its sections')
 for s in SERIES:
     if sectioned_cat(s.get("category")) and not s.get("section"): problems.append(f'series "{s["slug"]}": category "{s.get("category")}" uses sections, so this series needs a "section"')
 # the color key's words: each system's two palette values give one color word, and the three words differ
@@ -881,6 +901,21 @@ def tab_nav(c, secs):
     return ('    <nav class="tabs" aria-label="' + e(c["title"]) + ' groups"><ul>'
             + "".join(f'<li><a href="#{e(sec["slug"])}">{tab_icon(sec.get("icon", ""))}<span>{e(sec["title"])}</span></a></li>' for sec in secs)
             + "</ul></nav>\n")
+# Two aids on the tabbed category page, both plain links that work without script. start_line: on the first tab, one
+# line that sends a newcomer to the section the category names in "start_section" (tools.json), by that section's own
+# title. jump_nav: on a tab that holds two or more series, a link to each with its count, so the second series shows
+# before a long scroll. Why: The 2026-12-22 interface evaluation found that newcomers land on My Stats with the course
+# one tab away, and that Net Drills starts 2.8 phone screens down the Drills tab with no sign above that it is there.
+def start_line(c, sec, secs):
+    s = next((x for x in secs if x["slug"] == c.get("start_section")), None)
+    if not s or sec is not secs[0] or s is sec: return ""
+    return f'    <p class="start">New here? <a href="#{e(s["slug"])}">Start in {e(s["title"])}</a>.</p>\n'
+def jump_nav(c, sec):
+    ss = series_in_sec(c["slug"], sec["slug"])
+    if len(ss) < 2: return ""
+    return (f'    <nav class="jump" aria-label="Series in {e(sec["title"])}"><ul>' + "".join(
+        f'<li><a class="btn" href="#s-{e(s["slug"])}">{e(s["title"])}<span class="count">{len(in_series(s["slug"]))}<span class="vh"> tools</span></span></a></li>'
+        for s in ss) + "</ul></nav>\n")
 def listing(c, base, lvl=2, sectioned=False, colored=False, tabbed=False, tiles=False):
     """A category's tools: loose tools first (names at heading level lvl), then one group per series (heading lvl, names lvl+1).
     When sectioned, group everything under its section (heading lvl), with loose tools and series one level below.
@@ -905,6 +940,7 @@ def listing(c, base, lvl=2, sectioned=False, colored=False, tabbed=False, tiles=
         if tabbed: out += f'    <section class="tabp" id="{e(sec["slug"])}" aria-labelledby="sec-{e(sec["slug"])}">\n'
         out += f'    <h{lvl} class="section-h" id="sec-{e(sec["slug"])}">{e(sec["title"])}</h{lvl}>\n'
         if sec.get("intro"): out += f'    <p class="section-intro">{e(sec["intro"])}</p>\n'
+        if tabbed: out += start_line(c, sec, secs) + jump_nav(c, sec)
         loose = loose_in(c["slug"], sec["slug"])
         if loose: out += cards(loose, base, lvl + 1, colored)
         for s in series_in_sec(c["slug"], sec["slug"]):
