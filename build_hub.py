@@ -9,9 +9,9 @@ page is removed and no page links to it. tools.json's optional "source" (and a s
 mark at the top right of the hub pages' header.
 An extra that is a second .html download (e.g. an offline edition) gets its own size, SHA-256, and date the same way.
 A series (tools.json "series") groups tools inside a category and gets its own page at /<series-slug>/.
-A category with a "nav_label" (Cybersecurity) gets the site bar and the system colors on its own page and its series
-pages (HUB_SYS): each card takes the tint, band, and name chip of its tool's "system". Its own page shows one tab per
-section (TABS). Those pages alone run script of their own: the bar's menus and the tabs, each pinned by its SHA-256 in
+A category with a "nav_label" (Cybersecurity, Languages) gets the site bar, compact cards, and the system colors on its
+own page and its series pages (HUB_SYS): each card takes the tint, band, and name chip of its tool's "system" ("none" for
+a Languages tool: plain green page, plain card). Its own page shows one tab per section (TABS) when it has sections. Those pages alone run script of their own: the bar's menus and the tabs, each pinned by its SHA-256 in
 the page's policy. Every other page stays plain and script-free, apart from the privacy card below.
 site.json (optional, read only, shared with prepare_tool.py) holds site-wide text: "privacy_notice", the one-time
 privacy card at the end of every page (prep.privacy_block, the same markup and script as on the tool pages; its script
@@ -27,7 +27,7 @@ from urllib.parse import urlsplit, parse_qsl
 ROOT = Path(__file__).resolve().parent
 CFG_PATH = ROOT / "tools.json"
 cfg = json.loads(CFG_PATH.read_text(encoding="utf-8"))
-# The site bar (a category with a "nav_label", e.g. Cybersecurity's "Cyber") comes from prepare_tool.py's nav_block,
+# The site bar (a category with a "nav_label": Cybersecurity's "Cyber", and "Languages") comes from prepare_tool.py's nav_block,
 # the one place that builds it for tool pages and hub pages alike; hub pages get it without its script. Loaded by
 # path, so this runs the same with python -I.
 _spec = importlib.util.spec_from_file_location("prepare_tool", ROOT / "prepare_tool.py")
@@ -152,7 +152,7 @@ footer { border-top: 1px solid var(--rule); padding: 18px 0 30px; font-size: 13p
 }
 """
 
-# System colors, on the hub pages of a category with the site bar alone (the Cyber page and its series pages): the
+# System colors, on the hub pages of a category with the site bar alone (Cyber, Languages, and their series pages): the
 # block prepare_tool.py writes into the tool pages (its palette lives there, in SYS_PALETTE), for a page of no system,
 # then the hub's own rules. The page takes the plain green tint in the light theme and keeps its dark surface; a card
 # with data-t4t-sys takes its system's tint and 4px band (light) or 2px outline, glow, and band (dark), and opens its
@@ -279,9 +279,11 @@ def color_word(hexes):
         words.add(next(w for top, w in HUE_WORDS if hue <= top))
     return words.pop() if len(words) == 1 else None
 SYS_WORD = {s: color_word(prep.SYS_PALETTE[k][:2]) for s, k in prep.SYS_SHORT.items()}
-def sys_key(label):
+def sys_key(label, cat):
     """The one-line color key under a category's note: a chip for each named system, then what the colors mean. The
-    color words come from prepare_tool.py's SYS_PALETTE (SYS_WORD above) and the names from its SYS_LABELS."""
+    color words come from prepare_tool.py's SYS_PALETTE (SYS_WORD above) and the names from its SYS_LABELS. Empty for a
+    category whose tools name no system (Languages: every tool "none")."""
+    if not any(prep.SYS_LABELS[t["system"]][0] for t in tools_in(cat)): return ""
     name = {s: prep.SYS_LABELS[s][0] for s in prep.SYSTEMS}
     chips = "".join(f'<span class="t4t-chip" data-t4t-sys="{s}">{e(name[s])}</span>' for s in prep.SYSTEMS if name[s])
     return (f'    <p class="syskey">{chips}<span>Each system keeps its color on every {e(label)} page: {SYS_WORD["windows"]} for {e(name["windows"])}, '
@@ -774,7 +776,7 @@ def series_block(s, base, lvl, colored=False):
         # one line under the name; the series' longer text sits in its Details
         return (head_ + (f'    <p class="series-line">{e(s["line"])}</p>\n' if s.get("line") else "")
                 + f'    <details class="more series-more"><summary>Details<span class="vh">: {e(s["title"])}</span></summary><p class="cat-note">{e(s["description"])}</p></details>\n'
-                + cards(in_series(s["slug"]), base, lvl + 1, colored))
+                + cards(in_series(s["slug"]), base, lvl + 1, colored) + ack(s, base))
     return head_ + f'    <p class="cat-note">{e(s["description"])}</p>\n' + cards(in_series(s["slug"]), base, lvl + 1, colored) + ack(s, base)
 # A series' acknowledgement (site.json "acknowledgements"): one quiet line under the series, on its page and wherever
 # the hub lists it, its link_words linking to the cause on /give/ (never straight to the organisation); while that
@@ -805,8 +807,7 @@ def series_card(s, base, lvl):
     """A series with "tile": true, on its category's own page: one card beside the loose tools (Chop Lab beside
     Language Frames), naming each tool of the series with its own Open and Download, and opening the series page."""
     ts = in_series(s["slug"])
-    pre = s["title"] + ": "
-    rows = "".join(f'<li><a class="lang" href="{base}{e(t["slug"])}/">{e(t["name"][len(pre):] if t["name"].startswith(pre) else t["name"])}</a>'
+    rows = "".join(f'<li><a class="lang" href="{base}{e(t["slug"])}/">{e(prep.name_in_series(t, s))}</a>'
                    f'<a class="btn" href="{base}{e(t["slug"])}/" aria-label="Open {e(t["name"])}">Open</a><a class="btn" href="{base}{e(t["file"])}" download="{e(t["download_as"])}" aria-label="Download {e(t["name"])}">Download</a></li>'
                    for t in ts)
     return f"""      <li class="tool series-card">
@@ -824,10 +825,10 @@ def briefs(c):
     if not have: return ""
     links = [f'<a href="briefs/{e(f)}">{e(t)}</a> ({k})' for f, t, k in have]
     return '    <p class="cat-note">Getting started: ' + (", ".join(links[:-1]) + ", and " + links[-1] if len(links) > 2 else " and ".join(links)) + ".</p>\n"
-def about(x, label, more=""):
+def about(x, label, cat, more=""):
     """About these tools, at the foot of a hub page with the site bar: the page's longer text (more), its note (the
-    disclaimer), and the system color key, in a native Details."""
-    return (f'  <details class="about"><summary>About these tools</summary>\n{more}{note(x)}{sys_key(label)}  </details>\n')
+    disclaimer), and the system color key (sys_key, for category cat), in a native Details."""
+    return (f'  <details class="about"><summary>About these tools</summary>\n{more}{note(x)}{sys_key(label, cat)}  </details>\n')
 def tab_nav(c, secs):
     """The Cyber page's tabs, in its header under the title: one link per section (#<slug>), an icon above each label."""
     return ('    <nav class="tabs" aria-label="' + e(c["title"]) + ' groups"><ul>'
@@ -893,7 +894,7 @@ for c in CATS:
 {hero}<main class="wrap">
   <section aria-label="{e(c['title'])} tools">
 {listing(c, "../", 2, sectioned=True, colored=colored, tabbed=tabbed, tiles=True)}  </section>
-{about(c, prep.nav_category(cfg, c["slug"])["nav_label"], briefs(c)) if colored else ""}</main>
+{about(c, prep.nav_category(cfg, c["slug"])["nav_label"], c["slug"], briefs(c)) if colored else ""}</main>
 """ + (f"<script>{TABS}</script>\n" if tabbed else "") + (f"<script>{CARDS}</script>\n" if colored else "") + foot("../")
     (ROOT / c["slug"]).mkdir(exist_ok=True)
     (ROOT / c["slug"] / "index.html").write_text(page, encoding="utf-8", newline="\n")
@@ -904,12 +905,12 @@ for s in SERIES:
     # the site bar's trail already links up to the category page, so a series page with the bar skips the back link
     colored = bool(prep.nav_category(cfg, c["slug"]))
     if colored:
-        page = head(f"{s['title']} | {cfg['name']}", s["description"], f"{SITE}/{s['slug']}/", SITE + "/og-image.png", HUB_SYS,
+        page = head(f"{s['title']} | {cfg['name']}", s["description"], f"{SITE}/{s['slug']}/", SITE + "/og-image.png", HUB_SYS + ack_css([s]),
                     csp_for(prep.NAV_HUB_SCRIPT, CARDS)) + f"""<body>{hub_nav(c["slug"], s["slug"] + "/", ("series", s["slug"]))}
 {hub_hero(s["title"], s.get("line") or s["description"], source=s.get("source"))}<main class="wrap">
   <section aria-label="{e(s['title'])} tools">
-{cards(in_series(s["slug"]), "../", 2, colored)}  </section>
-{about(s, prep.nav_category(cfg, c["slug"])["nav_label"], f'    <p class="cat-note">{e(s["description"])}</p>' + chr(10))}</main>
+{cards(in_series(s["slug"]), "../", 2, colored)}{ack(s, "../")}  </section>
+{about(s, prep.nav_category(cfg, c["slug"])["nav_label"], c["slug"], f'    <p class="cat-note">{e(s["description"])}</p>' + chr(10))}</main>
 <script>{CARDS}</script>
 """ + foot("../")
     else:

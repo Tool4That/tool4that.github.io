@@ -42,7 +42,7 @@ Otherwise it writes SLUG/index.html (or SLUG/NAME with --out) with:
   - a description, canonical address, link-preview tags, and an emoji icon
   - a small "More free tools at Tool4That" link back to the hub
   - while site.json's privacy_notice is on, the one-time privacy card in the same footer block (see privacy_block)
-  - for a tool in a category with a "nav_label" (Cybersecurity: "Cyber"), the site bar right after <body> (see nav_block)
+  - for a tool in a category with a "nav_label" (Cybersecurity: "Cyber", Languages: "Languages"), the site bar right after <body> (see nav_block)
     and a footer link to the category page in place of the hub link
   - for such a tool with a "system", the system colors: one <!-- tool4that:sys --> style block right after the head
     block, holding the palette (SYS_PALETTE, its one home) as --t4t-* tokens for that system (see sys_css)
@@ -132,12 +132,13 @@ def head_at(page):
     return m.end() if m else None
 
 # ---- The site bar -------------------------------------------------------------------------------------------------
-# A category with a "nav_label" in tools.json (only Cybersecurity, labelled "Cyber") gets a slim bar at the top of
+# A category with a "nav_label" in tools.json (Cybersecurity, labelled "Cyber", and Languages) gets a slim bar at the top of
 # every one of its tool pages (here) and hub pages (build_hub.py calls nav_block too): the "<label>" link to the
 # category page, then one menu per section of the category, in the order tools.json lists the sections (My Stats,
 # Learning, Drills, Ranges, and Team on Cyber). A menu lists its section's loose tools, then its series: a series
 # shows as one link to its page, or, with "nav_tools": true in tools.json, as its tools (the Ranges menu lists the
-# three Ranges). A new tool joins its section's menu through its "section" (or its series'), so adding one is a data
+# three Ranges). A category without sections (Languages) gets one menu per series with "nav_tools", named after the series
+# (Language Frames: German, Spanish, and Hawaiian (preview)); see nav_menus. A new tool joins its section's menu through its "section" (or its series'), so adding one is a data
 # change alone. The current page carries aria-current="page", and its menu's button a mark. Nothing outside the
 # category appears. The markup works without script: each menu button is a link to its section's tab on the
 # category page (cyber/#my-stats), and on phones (600 px and narrower) one "Menu" link leads there. NAV_CORE (on tool
@@ -150,7 +151,8 @@ def head_at(page):
 # All of it sits in one <!-- tool4that:nav --> block with one style block scoped under #t4t-nav (ids and classes
 # t4t-nav-*), so the tool's CSS never reaches it and it never restyles the tool. The closed bar sits low (z-index 1),
 # under a tool's own overlays (menus, panes, dialogs); the open one rises to 90, over the tools' sticky headers.
-# NAV_SCRIPT and NAV_HUB_SCRIPT are each the same text on every page, so each adds one fixed hash to a page's policy,
+# A bar whose menus carry no NAV_ACTS button (Languages) takes NAV_PAGE_SCRIPT on its tool pages: NAV_SCRIPT without the
+# progress code. NAV_SCRIPT, NAV_PAGE_SCRIPT, and NAV_HUB_SCRIPT are each the same text on every page, so each adds one fixed hash to a page's policy,
 # and a change to the menus' lists alone never changes a page's hashes (see refresh_nav).
 #
 # NAV_ACTS: buttons at the end of the menu that lists a tool, on tool pages only, each run by NAV_SCRIPT's
@@ -411,12 +413,22 @@ NAV_CORE = (
 )
 NAV_HUB_SCRIPT = "(function(){" + NAV_CORE + "})();"
 
-NAV_SCRIPT = (
-    "(function(){" + NAV_CORE +
+# NAV_ONLINE points a downloaded copy's links at the site; NAV_FIRST keeps the bar first in <body>.
+NAV_ONLINE = (
     "var b=w.getAttribute('data-t4t-nav-base');"
     "function online(){var l=document.querySelectorAll('#t4t-nav a[href],a.t4t-nav-home'),i;"
     "for(i=0;i<l.length;i++)l[i].href=new URL(l[i].getAttribute('href'),b).href;}"
     "if(location.protocol==='file:'&&b){online();document.addEventListener('DOMContentLoaded',online);}"
+)
+NAV_FIRST = (
+    "function place(){var r=document.body.firstElementChild;while(r&&r!==w&&r.matches('a.skip'))r=r.nextElementSibling;"
+    "if(r!==w)document.body.insertBefore(w,r);}"
+    "place();new MutationObserver(place).observe(document.body,{childList:true});"
+)
+NAV_PAGE_SCRIPT = "(function(){" + NAV_CORE + NAV_ONLINE + NAV_FIRST + "})();"
+
+NAV_SCRIPT = (
+    "(function(){" + NAV_CORE + NAV_ONLINE +
     "var say=w.querySelector('.t4t-nav-say'),box=w.querySelector('.t4t-nav-code'),cbtn=w.querySelector('[data-t4t-nav-act=\"copy-code\"]');"
     "function tell(t){if(say)say.textContent=t;}"
     "function vis(){return !!(cbtn&&cbtn.getClientRects().length);}"
@@ -453,9 +465,7 @@ NAV_SCRIPT = (
     "try{cb.writeText(code).then(function(){if(vis())tell(done+tail);},show);}catch(e){show();}};"
     "w.addEventListener('click',function(e){var t=e.target.closest&&e.target.closest('[data-t4t-nav-act]'),f=t&&ACT[t.getAttribute('data-t4t-nav-act')];"
     "if(f){e.preventDefault();f(t);}});"
-    "function place(){var r=document.body.firstElementChild;while(r&&r!==w&&r.matches('a.skip'))r=r.nextElementSibling;"
-    "if(r!==w)document.body.insertBefore(w,r);}"
-    "place();new MutationObserver(place).observe(document.body,{childList:true});})();"
+    + NAV_FIRST + "})();"
 )
 NAV_SCRIPT = resolve_names(NAV_SCRIPT, where="NAV_SCRIPT")   # the bar's sentences name Record and Baseline from the ledger
 
@@ -469,7 +479,8 @@ NAV_SCRIPT = resolve_names(NAV_SCRIPT, where="NAV_SCRIPT")   # the bar's sentenc
 # family (--t4t-sys, --t4t-sys-tint, --t4t-sys-edge, --t4t-sys-glow, --t4t-sys-ow, --t4t-page, --t4t-band), one
 # [data-t4t-sys="..."] rule per system that sets the same family for an item inside a page, and two shared classes:
 # .t4t-chip (a system's name) and .t4t-mark (its letter). A source page reads the tokens with a fallback, var(--t4t-sys,
-# <the value it ships with today>), and carries no palette value of its own. build_hub.py puts sys_css("none") and its
+# <the value it ships with today>), and carries no palette value of its own. A Languages tool covers no computer system,
+# so its "system" is "none": its hub pages take the plain green, and its own page keeps its own colors. build_hub.py puts sys_css("none") and its
 # card rules on the Cyber hub pages. nav_refresh rebuilds the block, so --refresh-nav carries a palette or mapping
 # change to every published page, and build_hub.py refuses to build until it has. The block is a style, so the
 # policy's script hashes stay as they are. Every token name starts --t4t- (the site bar's start --t4t-nav-).
@@ -595,21 +606,33 @@ def nav_category(cfg, cat):
     return c if c and c.get("nav_label") else None
 
 
+def name_in_series(t, s):
+    """A tool's name as its series' own list shows it: "German" for "Language Frames: German" under Language Frames."""
+    pre = s["title"] + ": "
+    return t["name"][len(pre):] if t["name"].startswith(pre) else t["name"]
+
+
 def nav_menus(cfg, cat, tools):
-    """The bar's menus: [(section slug, section title, [(kind, slug, name)])], sections in tools.json order (only those
-    with tools). Each lists its loose tools, then its series: ("series", slug, title), or, for a series with
-    "nav_tools", its tools. kind is "tool" or "series". A category without sections gets one menu of every tool."""
+    """The bar's menus: [(anchor on the category page, title, [(kind, slug, name)])], sections in tools.json order (only
+    those with tools). Each lists its loose tools, then its series: ("series", slug, title), or, for a series with
+    "nav_tools", its tools. kind is "tool" or "series". A category without sections gets one menu for its loose tools
+    and series links ("Tools"), then one per series with "nav_tools", named after the series and leading to its heading
+    on the category page (languages/#s-language-frames)."""
     series = [s for s in cfg.get("series", []) if s["category"] == cat]
     in_ser = lambda s: [t for t in tools if t.get("series") == s["slug"]]
-    secs = [x for x in cfg.get("sections", []) if x["category"] == cat] or [{"slug": "all", "title": "Tools"}]
-    whole = len(secs) == 1 and secs[0]["slug"] == "all"
+    named = lambda s: [("tool", t["slug"], name_in_series(t, s)) for t in in_ser(s)]
+    secs = [x for x in cfg.get("sections", []) if x["category"] == cat]
+    if not secs:
+        items = [("tool", t["slug"], t["name"]) for t in tools if not t.get("series")]
+        items += [("series", s["slug"], s["title"]) for s in series if in_ser(s) and not s.get("nav_tools")]
+        return ([("all", "Tools", items)] if items else []) + [("s-" + s["slug"], s["title"], named(s)) for s in series if s.get("nav_tools") and in_ser(s)]
     out = []
     for sec in secs:
-        mine = lambda x: whole or x.get("section") == sec["slug"]
+        mine = lambda x: x.get("section") == sec["slug"]
         items = [("tool", t["slug"], t["name"]) for t in tools if not t.get("series") and mine(t)]
         for s in series:
             if mine(s) and in_ser(s):
-                items += [("tool", t["slug"], t["name"]) for t in in_ser(s)] if s.get("nav_tools") else [("series", s["slug"], s["title"])]
+                items += named(s) if s.get("nav_tools") else [("series", s["slug"], s["title"])]
         if items:
             out.append((sec["slug"], sec["title"], items))
     return out
@@ -618,8 +641,9 @@ def nav_menus(cfg, cat, tools):
 def nav_block(cfg, cat, here, current, tool_page=False, extra_tool=None):
     """The site bar for one page, as a <!-- tool4that:nav --> block.
     cat: the category slug; here: the site path of the page's folder ("lockdown-range/windows/", "cyber/");
-    current: ("tool", slug), ("series", slug), or ("category", slug); tool_page: NAV_SCRIPT, the NAV_ACTS buttons,
-    and the address a downloaded copy points its links at (hub pages get NAV_HUB_SCRIPT); extra_tool: a tool
+    current: ("tool", slug), ("series", slug), or ("category", slug); tool_page: NAV_SCRIPT and the NAV_ACTS buttons
+    (NAV_PAGE_SCRIPT for a bar without such a button), and the address a downloaded copy points its links at (hub
+    pages get NAV_HUB_SCRIPT); extra_tool: a tool
     tools.json doesn't list yet (from add_tools.py)."""
     c = nav_category(cfg, cat)
     e = lambda s: html.escape(s, quote=True)
@@ -637,12 +661,13 @@ def nav_block(cfg, cat, here, current, tool_page=False, extra_tool=None):
         s = next((s for s in cfg.get("series", []) if s["slug"] == t.get("series")), None)
         if s and not s.get("nav_tools"):
             owner = ("series", s["slug"])
-    groups = []
+    groups, any_act = [], False
     for slug, title, items in nav_menus(cfg, cat, tools):
         lis = "".join(f'<li>{link(s + "/", name, cur(kind, s))}</li>' for kind, s, name in items)
         if tool_page:
             acts = [(text, act) for tool, text, act in NAV_ACTS if any(k == "tool" and s == tool for k, s, _ in items)]
             if acts:
+                any_act = True
                 lis += '<li class="t4t-nav-more"><ul>' + "".join(f'<li><button type="button" data-t4t-nav-act="{e(act)}">{e(text)}</button></li>'
                                                                  + (NAV_OUT if act == "copy-code" else "") for text, act in acts) + "</ul></li>"
         here_cls = " t4t-nav-here" if any((k, s) == owner for k, s, _ in items) else ""
@@ -653,7 +678,7 @@ def nav_block(cfg, cat, here, current, tool_page=False, extra_tool=None):
            + link(cat + "/", label, ' class="t4t-nav-top"' + cur("category", cat))
            + f'<a class="t4t-nav-mb" href="{e(up + cat + "/")}">Menu</a>'
            + '<ul class="t4t-nav-gs" id="t4t-nav-gs">' + "".join(groups) + "</ul></nav>"
-           + f"<script>{NAV_SCRIPT if tool_page else NAV_HUB_SCRIPT}</script></div>")
+           + f"<script>{NAV_HUB_SCRIPT if not tool_page else NAV_SCRIPT if any_act else NAV_PAGE_SCRIPT}</script></div>")
     return "<!-- tool4that:nav -->" + bar + "<!-- /tool4that:nav -->\n"
 
 
@@ -851,13 +876,14 @@ def privacy_block(slug=None):
 
 
 def foot_block(cfg, slug, cat):
-    """The footer link: to the category page for a tool with the site bar (NAV_SCRIPT points it online from a
-    downloaded copy), otherwise to the hub. While give.json lists an active or planned cause, a quiet "Give back"
+    """The footer link: to the category page for a tool with the site bar ("More free Cyber tools", or with the
+    category's "nav_noun", "More free language tools"; NAV_ONLINE points it online from a downloaded copy), otherwise to
+    the hub. While give.json lists an active or planned cause, a quiet "Give back"
     link with a small heart follows it (GIVE_LINKED); otherwise the block is exactly as before. While site.json's
     privacy_notice is on, the privacy card follows (privacy_block), so its script is pinned like any other."""
     home, nav = "../" * len(slug.split("/")), nav_category(cfg, cat) if cat else None
     pad = f' style="{FOOT_LINK_PAD}"' if GIVE_LINKED else ""
-    back = f'<a class="t4t-nav-home" href="{home}{cat}/"{pad}>More free {html.escape(nav["nav_label"])} tools</a>' if nav else f'<a href="{home}"{pad}>More free tools at Tool4That</a>'
+    back = f'<a class="t4t-nav-home" href="{home}{cat}/"{pad}>More free {html.escape(nav.get("nav_noun") or nav["nav_label"])} tools</a>' if nav else f'<a href="{home}"{pad}>More free tools at Tool4That</a>'
     if GIVE_LINKED:
         cls = ' class="t4t-nav-home"' if nav else ""
         back += f'<span aria-hidden="true"> &middot; </span><a{cls} href="{SITE}/give/"{pad}><span aria-hidden="true">&#9829;&#xFE0E; </span>Give back</a>'
