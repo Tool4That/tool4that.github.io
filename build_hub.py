@@ -736,14 +736,14 @@ def give_card():
             f'    <a class="btn give-btn" href="give/">{e(card.get("button", "See the causes"))}</a>\n'
             '  </aside>\n')
 title = f"{cfg['name']}: free tools that run in your browser"
-desc = cfg.get("description", "Need a tool for that? Free single-file tools that run in your browser, with no sign-up and no tracking.")
+desc = cfg.get("description", "Need a tool for that? Free single-file tools that run in your browser, account-free and tracker-free.")
 home = head(title, desc, SITE + "/", SITE + "/og-image.png", GIVE_CARD_CSS if SPLASH in ("card", "both") else "") + f"""<body>
 <header class="hero">
   <div class="wrap">
     {top("./", home=True)}
     <h1>Need a tool for that? There's a {NAME}.</h1>
     <p class="lede">Free, single-file tools that run entirely in your browser. Open them here, or download one and use it offline.</p>
-    <ul class="points"><li>No sign-ups</li><li>No tracking</li><li>Nothing uploaded</li><li>Free</li></ul>
+    <ul class="points"><li>Account-free</li><li>Tracker-free</li><li>Stays on your device</li><li>Free</li></ul>
   </div>
 </header>
 <main class="wrap">

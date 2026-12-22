@@ -2,7 +2,7 @@
 
 **Need a tool for that? There's a Tool4That.**
 
-Free, single-file tools that run in your browser: no sign-ups, no tracking, nothing uploaded.
+Free, single-file tools that run in your browser: account-free, tracker-free, and everything stays on your device.
 
 Live at https://freeapp4that.store/ (primary) and https://tool4that.github.io/ (backup copy). The home page is a category chooser; each category has its own page (`/finance/`, `/cyber/`, `/languages/`, `/imagination-land/`), each series has its own page (`/net-drills/`, `/lockdown-drills/`, `/lockdown-range/`, `/language-frames/`), and `/all/` lists everything. The Cybersecurity page shows five tabs, each with its own link (`/cyber/#my-stats` and so on): **My Stats** (Baseline and Record), **Learning** (the course and the two Codexes), **Drills** (Lockdown Drills and Net Drills), **Ranges** (the hardening labs), and **Team** (Cyber PUG); without script every tab's section shows in one page. **Languages** holds Language Frames (German, Spanish, and a Hawaiian preview), with one menu on every page to move between the courses, and **Imagination Land** collects creative side projects until there are enough of a kind for a category of their own, as Language Frames did.
 
