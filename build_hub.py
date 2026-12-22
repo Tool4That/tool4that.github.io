@@ -510,7 +510,7 @@ def compact_card(t, base, lvl):
     tags (opened by the system chip), the download note, and the Updated / size / SHA-256 lines. CARDS adds a click
     anywhere else on the card to open or close it; without script the Details works alone."""
     chip = prep.SYS_LABELS[t["system"]][0]
-    badges = (f'<li class="sys t4t-chip">{e(chip)}</li>' if chip else "") + "".join(f"<li>{e(b)}</li>" for b in t.get("badges", []) if not chip or b.lower() != chip.lower())
+    badges = (f'<li class="sys t4t-chip">{e(chip)}</li>' if chip else "") + "".join(f"<li>{tongue(b, t.get('category'))}</li>" for b in t.get("badges", []) if not chip or b.lower() != chip.lower())
     label = t.get("download_label", "Download .html")
     opens = "".join(f'<a class="btn" href="{base}{e(x["file"])}">{e(x["open_label"])}</a>' for x in t.get("extras", []) if x.get("open_label"))
     note = f'<p class="desc">{e(t["download_note"])}</p>' if t.get("download_note") else ""
@@ -534,7 +534,7 @@ def compact_card(t, base, lvl):
             f'        <div class="tool-head">{mark(t.get("icon", "four"), 40)}<div><h{lvl} class="tool-name"><a href="{base}{e(t["slug"])}/">{tongue(card_name(t), t["category"])}</a></h{lvl}><p class="tagline">{tongue(t["tagline"], t["category"])}</p></div></div>\n'
             f'        <div class="actions">{actions}</div>\n'
             f'        <details class="more"><summary>Details<span class="vh">: {tongue(t["name"], t["category"])}</span></summary><div class="more-body">\n'
-            f'          <p class="desc">{e(t["description"])}</p>\n'
+            f'          <p class="desc">{tongue(t["description"], t["category"])}</p>\n'
             f'          <ul class="badges" aria-label="Tags">{badges}</ul>{note}{meta}\n'
             '        </div></details>\n'
             '      </li>\n')
@@ -546,7 +546,7 @@ def tool_card(t, base, lvl=3, colored=False):
         return compact_card(t, base, lvl)
     chip = prep.SYS_LABELS[t["system"]][0] if colored else ""
     tool = f'<li class="tool" data-t4t-sys="{e(t["system"])}">' if colored else '<li class="tool">'
-    badges = (f'<li class="sys t4t-chip">{e(chip)}</li>' if chip else "") + "".join(f"<li>{e(b)}</li>" for b in t.get("badges", []) if not chip or b.lower() != chip.lower())
+    badges = (f'<li class="sys t4t-chip">{e(chip)}</li>' if chip else "") + "".join(f"<li>{tongue(b, t.get('category'))}</li>" for b in t.get("badges", []) if not chip or b.lower() != chip.lower())
     extras = "".join(f'<a class="btn" href="{base}{e(x["file"])}" download="{e(x.get("download_as") or Path(x["file"]).name)}">{e(x["label"])}</a>' for x in t.get("extras", []))
     # an extra with "open_label" also opens in the browser, beside the main Open button
     opens = "".join(f'<a class="btn" href="{base}{e(x["file"])}">{e(x["open_label"])}</a>' for x in t.get("extras", []) if x.get("open_label"))
@@ -561,7 +561,7 @@ def tool_card(t, base, lvl=3, colored=False):
         menu = f'<details class="dlmenu"><summary class="btn">{e(t.get("download_menu_label", "Download"))}</summary><ul>{lis}</ul></details>'
         return f"""      {tool}
         <div class="tool-head">{mark(t.get('icon', 'four'), 44)}<div><h{lvl} class="tool-name"><a href="{base}{e(t['slug'])}/">{tongue(t['name'], t.get('category'))}</a></h{lvl}><p class="tagline">{tongue(t['tagline'], t.get('category'))}</p></div></div>
-        <p class="desc">{e(t['description'])}</p>
+        <p class="desc">{tongue(t['description'], t.get('category'))}</p>
         <ul class="badges" aria-label="Tags">{badges}</ul>
         <div class="actions"><a class="btn primary" href="{base}{e(t['slug'])}/">Open</a>{menu}</div>
 {note}      </li>
@@ -573,7 +573,7 @@ def tool_card(t, base, lvl=3, colored=False):
         meta = f"Updated {t['updated']} &middot; {t['_kb']} KB &middot; SHA-256<code>{t['sha256']}</code>"
     return f"""      {tool}
         <div class="tool-head">{mark(t.get('icon', 'four'), 44)}<div><h{lvl} class="tool-name"><a href="{base}{e(t['slug'])}/">{tongue(t['name'], t.get('category'))}</a></h{lvl}><p class="tagline">{tongue(t['tagline'], t.get('category'))}</p></div></div>
-        <p class="desc">{e(t['description'])}</p>
+        <p class="desc">{tongue(t['description'], t.get('category'))}</p>
         <ul class="badges" aria-label="Tags">{badges}</ul>
         <div class="actions"><a class="btn primary" href="{base}{e(t['slug'])}/">Open</a>{opens}<a class="btn" href="{base}{e(t['file'])}" download="{e(t['download_as'])}">{e(label)}</a>{extras}</div>
 {note}        <p class="meta">{meta}</p>
