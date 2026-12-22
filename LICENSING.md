@@ -8,7 +8,7 @@ The licence is the Creative Commons Attribution-NonCommercial-ShareAlike 4.0 Int
 
 Everything Tool4That made in this repository is under CC BY-NC-SA 4.0: The tool pages, their lessons, drills, labs, quizzes, and answer keys, the hub pages, the build scripts, the data files, the designs and pictures the site draws, and the Cyber Start briefs.
 
-Parts that others made keep their own licences or terms. They are listed in [NOTICE.md](NOTICE.md), with what each needs. Where a part comes from a source under CC BY-SA (some Hawaiian examples in Language Frames), that part and what is adapted from it stay under CC BY-SA 4.0. Short quotations from sources that allow no reuse, and the names and marks of other companies and projects, are not covered by Tool4That's licence at all.
+Parts that others made keep their own licences or terms. They are listed in [NOTICE.md](NOTICE.md), with what each needs. Where a part comes from a source under CC BY-SA (some examples in ʻŌlelo Hawaiʻi in Language Frames), that part and what is adapted from it stay under CC BY-SA 4.0. Short quotations from sources that allow no reuse, and the names and marks of other companies and projects, are not covered by Tool4That's licence at all.
 
 ## How to give credit
 
