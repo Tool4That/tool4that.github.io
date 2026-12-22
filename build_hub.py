@@ -497,6 +497,12 @@ def tab_icon(name):
     return ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" '
             f'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">{TAB_ICONS.get(name, TAB_ICONS["target"])}</svg>')
 
+def tongue(text, cat): return prep.native_names(cfg, cat, text)   # escaped text, each language's own name marked with its lang
+def card_name(t):
+    """The name on a compact card: as its series' heading right above it leaves it to say ("Deutsch" under Language Frames)."""
+    s = next((s for s in cfg.get("series", []) if s["slug"] == t.get("series")), None)
+    return prep.name_in_series(t, s) if s else t["name"]
+
 def compact_card(t, base, lvl):
     """One tool's card on the hub pages of a category with the site bar: the system band and tint (data-t4t-sys), the
     icon, the name (a link to the tool), the tagline, and the action buttons (Open, the downloads, Defense Ladder's
@@ -525,9 +531,9 @@ def compact_card(t, base, lvl):
             meta = f'<p class="meta">Updated {t["updated"]} &middot; {t["_kb"]} KB &middot; SHA&#8209;256<code>{t["sha256"]}</code></p>'
     actions = f'<a class="btn primary" href="{base}{e(t["slug"])}/">Open</a>' + actions
     return (f'      <li class="tool" data-t4t-sys="{e(t["system"])}">\n'
-            f'        <div class="tool-head">{mark(t.get("icon", "four"), 40)}<div><h{lvl} class="tool-name"><a href="{base}{e(t["slug"])}/">{e(t["name"])}</a></h{lvl}><p class="tagline">{e(t["tagline"])}</p></div></div>\n'
+            f'        <div class="tool-head">{mark(t.get("icon", "four"), 40)}<div><h{lvl} class="tool-name"><a href="{base}{e(t["slug"])}/">{tongue(card_name(t), t["category"])}</a></h{lvl}><p class="tagline">{tongue(t["tagline"], t["category"])}</p></div></div>\n'
             f'        <div class="actions">{actions}</div>\n'
-            f'        <details class="more"><summary>Details<span class="vh">: {e(t["name"])}</span></summary><div class="more-body">\n'
+            f'        <details class="more"><summary>Details<span class="vh">: {tongue(t["name"], t["category"])}</span></summary><div class="more-body">\n'
             f'          <p class="desc">{e(t["description"])}</p>\n'
             f'          <ul class="badges" aria-label="Tags">{badges}</ul>{note}{meta}\n'
             '        </div></details>\n'
@@ -554,7 +560,7 @@ def tool_card(t, base, lvl=3, colored=False):
                       for lab, x, f, da in items)
         menu = f'<details class="dlmenu"><summary class="btn">{e(t.get("download_menu_label", "Download"))}</summary><ul>{lis}</ul></details>'
         return f"""      {tool}
-        <div class="tool-head">{mark(t.get('icon', 'four'), 44)}<div><h{lvl} class="tool-name"><a href="{base}{e(t['slug'])}/">{e(t['name'])}</a></h{lvl}><p class="tagline">{e(t['tagline'])}</p></div></div>
+        <div class="tool-head">{mark(t.get('icon', 'four'), 44)}<div><h{lvl} class="tool-name"><a href="{base}{e(t['slug'])}/">{tongue(t['name'], t.get('category'))}</a></h{lvl}><p class="tagline">{tongue(t['tagline'], t.get('category'))}</p></div></div>
         <p class="desc">{e(t['description'])}</p>
         <ul class="badges" aria-label="Tags">{badges}</ul>
         <div class="actions"><a class="btn primary" href="{base}{e(t['slug'])}/">Open</a>{menu}</div>
@@ -566,7 +572,7 @@ def tool_card(t, base, lvl=3, colored=False):
     else:
         meta = f"Updated {t['updated']} &middot; {t['_kb']} KB &middot; SHA-256<code>{t['sha256']}</code>"
     return f"""      {tool}
-        <div class="tool-head">{mark(t.get('icon', 'four'), 44)}<div><h{lvl} class="tool-name"><a href="{base}{e(t['slug'])}/">{e(t['name'])}</a></h{lvl}><p class="tagline">{e(t['tagline'])}</p></div></div>
+        <div class="tool-head">{mark(t.get('icon', 'four'), 44)}<div><h{lvl} class="tool-name"><a href="{base}{e(t['slug'])}/">{tongue(t['name'], t.get('category'))}</a></h{lvl}><p class="tagline">{tongue(t['tagline'], t.get('category'))}</p></div></div>
         <p class="desc">{e(t['description'])}</p>
         <ul class="badges" aria-label="Tags">{badges}</ul>
         <div class="actions"><a class="btn primary" href="{base}{e(t['slug'])}/">Open</a>{opens}<a class="btn" href="{base}{e(t['file'])}" download="{e(t['download_as'])}">{e(label)}</a>{extras}</div>
@@ -645,6 +651,12 @@ def licence_problems():
                 out.append(f"{f}:{n}: names the {OLD_NAME}; Tool4That's licence is CC BY-NC-SA 4.0 (LICENSING.md), and a "
                            "third-party part under that licence belongs in NOTICE.md")
     return out
+# A category with "native_names" ({a language's own name: its language tag}) lists its languages by those names: each
+# shows in the name and the tagline of one tool, so a rename that reaches one of these places alone stops here.
+for c in CATS:
+    mine = [t for t in cfg["tools"] if t.get("category") == c["slug"]]
+    problems += [f'category "{c["slug"]}": native_names has "{n}", which should show in the name and the tagline of exactly one tool'
+                 for n in c.get("native_names") or {} if sum(n in t["name"] and n in t["tagline"] for t in mine) != 1]
 problems += licence_problems()
 if problems:
     sys.exit("tools.json, give.json, site.json, or licence problems, nothing written:\n  " + "\n  ".join(problems))
@@ -774,10 +786,10 @@ def series_block(s, base, lvl, colored=False):
     head_ = f'    <h{lvl} class="series-h" id="s-{e(s["slug"])}"><a href="{base}{e(s["slug"])}/">{e(s["title"])}</a><span class="count">{n} tool{"s" if n != 1 else ""}</span></h{lvl}>\n'
     if colored:
         # one line under the name; the series' longer text sits in its Details
-        return (head_ + (f'    <p class="series-line">{e(s["line"])}</p>\n' if s.get("line") else "")
-                + f'    <details class="more series-more"><summary>Details<span class="vh">: {e(s["title"])}</span></summary><p class="cat-note">{e(s["description"])}</p></details>\n'
+        return (head_ + (f'    <p class="series-line">{tongue(s["line"], s["category"])}</p>\n' if s.get("line") else "")
+                + f'    <details class="more series-more"><summary>Details<span class="vh">: {e(s["title"])}</span></summary><p class="cat-note">{tongue(s["description"], s["category"])}</p></details>\n'
                 + cards(in_series(s["slug"]), base, lvl + 1, colored) + ack(s, base))
-    return head_ + f'    <p class="cat-note">{e(s["description"])}</p>\n' + cards(in_series(s["slug"]), base, lvl + 1, colored) + ack(s, base)
+    return head_ + f'    <p class="cat-note">{tongue(s["description"], s["category"])}</p>\n' + cards(in_series(s["slug"]), base, lvl + 1, colored) + ack(s, base)
 # A series' acknowledgement (site.json "acknowledgements"): one quiet line under the series, on its page and wherever
 # the hub lists it, its link_words linking to the cause on /give/ (never straight to the organisation); while that
 # cause isn't open (give.json: active or planned) the line shows without a link. ACK_CSS goes only to a page that shows
@@ -792,8 +804,11 @@ def ack(s, base, pad="    "):
     if not a: return ""
     before, after = a["text"].split(a["link_words"], 1)
     words = f'<a href="{base}give/#{e(a["give_cause"])}">{e(a["link_words"])}</a>' if ack_open(a) else e(a["link_words"])
-    return f'{pad}<p class="ack">{e(before)}{words}{e(after)}</p>\n'
+    return f'{pad}<p class="ack">{tongue(before, s["category"])}{words}{tongue(after, s["category"])}</p>\n'
 def ack_css(series): return ACK_CSS if any(s["slug"] in ACKS for s in series) else ""
+# on the hub pages of a category with "native_names": card names a size smaller on the narrowest phones, so the longest
+# (ʻŌlelo Hawaiʻi (preview)) keeps to one line at 320 px
+def native_css(c): return "@media (max-width: 350px) { .tool .tool-name { font-size: 16px; } }\n" if c.get("native_names") else ""
 # style for series_card, added only to a category page that shows one, so every other hub page keeps its bytes
 SERIES_CARD_CSS = """
 .langs { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
@@ -866,12 +881,12 @@ def listing(c, base, lvl=2, sectioned=False, colored=False, tabbed=False, tiles=
     return out
 # The hero of a hub page with the site bar: the logo (and, on the category page, "All categories") in one row, the
 # title, one short line, and on the category page the tabs.
-def hub_hero(title, line, crumb="", tabs="", source=None):
+def hub_hero(title, line, crumb="", tabs="", source=None, cat=None):
     return f"""<header class="hero small">
   <div class="wrap">
     <div class="hero-top">{LOGO("../")}{crumb}{corner("../", source=source)}</div>
     <h1>{e(title)}</h1>
-    <p class="lede">{e(line)}</p>
+    <p class="lede">{tongue(line, cat)}</p>
 {tabs}  </div>
 </header>
 """
@@ -879,7 +894,7 @@ for c in CATS:
     colored = bool(prep.nav_category(cfg, c["slug"]))   # system colors, the bar's menus, the tabs, and the cards' clicks go with the site bar
     tabbed = colored and bool(sections_in(c["slug"]))
     secs = sections_in(c["slug"]) if tabbed else []
-    hero = (hub_hero(c["title"], c["tagline"], '<p class="crumb"><a href="../">&larr; All categories</a></p>', tab_nav(c, secs) if tabbed else "") if colored else f"""<header class="hero small">
+    hero = (hub_hero(c["title"], c["tagline"], '<p class="crumb"><a href="../">&larr; All categories</a></p>', tab_nav(c, secs) if tabbed else "", cat=c["slug"]) if colored else f"""<header class="hero small">
   <div class="wrap">
     {top("../")}
     <p class="crumb"><a href="../">&larr; All categories</a></p>
@@ -889,7 +904,7 @@ for c in CATS:
 </header>
 """)
     page = head(f"{c['title']} | {cfg['name']}", c["description"], f"{SITE}/{c['slug']}/", SITE + "/og-image.png",
-                (HUB_SYS if colored else "") + (SERIES_CARD_CSS if any(s.get("tile") for s in series_in(c["slug"])) and not sections_in(c["slug"]) else "") + ack_css(series_in(c["slug"])),
+                (HUB_SYS if colored else "") + (SERIES_CARD_CSS if any(s.get("tile") for s in series_in(c["slug"])) and not sections_in(c["slug"]) else "") + ack_css(series_in(c["slug"])) + native_css(c),
                 csp_for(*([prep.NAV_HUB_SCRIPT] if colored else []), *([TABS] if tabbed else []), *([CARDS] if colored else []))) + f"""<body>{hub_nav(c["slug"], c["slug"] + "/", ("category", c["slug"]))}
 {hero}<main class="wrap">
   <section aria-label="{e(c['title'])} tools">
@@ -905,12 +920,12 @@ for s in SERIES:
     # the site bar's trail already links up to the category page, so a series page with the bar skips the back link
     colored = bool(prep.nav_category(cfg, c["slug"]))
     if colored:
-        page = head(f"{s['title']} | {cfg['name']}", s["description"], f"{SITE}/{s['slug']}/", SITE + "/og-image.png", HUB_SYS + ack_css([s]),
+        page = head(f"{s['title']} | {cfg['name']}", s["description"], f"{SITE}/{s['slug']}/", SITE + "/og-image.png", HUB_SYS + ack_css([s]) + native_css(c),
                     csp_for(prep.NAV_HUB_SCRIPT, CARDS)) + f"""<body>{hub_nav(c["slug"], s["slug"] + "/", ("series", s["slug"]))}
-{hub_hero(s["title"], s.get("line") or s["description"], source=s.get("source"))}<main class="wrap">
+{hub_hero(s["title"], s.get("line") or s["description"], source=s.get("source"), cat=c["slug"])}<main class="wrap">
   <section aria-label="{e(s['title'])} tools">
 {cards(in_series(s["slug"]), "../", 2, colored)}{ack(s, "../")}  </section>
-{about(s, prep.nav_category(cfg, c["slug"])["nav_label"], c["slug"], f'    <p class="cat-note">{e(s["description"])}</p>' + chr(10))}</main>
+{about(s, prep.nav_category(cfg, c["slug"])["nav_label"], c["slug"], f'    <p class="cat-note">{tongue(s["description"], c["slug"])}</p>' + chr(10))}</main>
 <script>{CARDS}</script>
 """ + foot("../")
     else:

@@ -138,7 +138,7 @@ def head_at(page):
 # Learning, Drills, Ranges, and Team on Cyber). A menu lists its section's loose tools, then its series: a series
 # shows as one link to its page, or, with "nav_tools": true in tools.json, as its tools (the Ranges menu lists the
 # three Ranges). A category without sections (Languages) gets one menu per series with "nav_tools", named after the series
-# (Language Frames: German, Spanish, and Hawaiian (preview)); see nav_menus. A new tool joins its section's menu through its "section" (or its series'), so adding one is a data
+# (Language Frames: Deutsch, Español, and ʻŌlelo Hawaiʻi (preview)); see nav_menus. A new tool joins its section's menu through its "section" (or its series'), so adding one is a data
 # change alone. The current page carries aria-current="page", and its menu's button a mark. Nothing outside the
 # category appears. The markup works without script: each menu button is a link to its section's tab on the
 # category page (cyber/#my-stats), and on phones (600 px and narrower) one "Menu" link leads there. NAV_CORE (on tool
@@ -607,9 +607,19 @@ def nav_category(cfg, cat):
 
 
 def name_in_series(t, s):
-    """A tool's name as its series' own list shows it: "German" for "Language Frames: German" under Language Frames."""
+    """A tool's name as its series' own list shows it: "Deutsch" for "Language Frames: Deutsch" under Language Frames."""
     pre = s["title"] + ": "
     return t["name"][len(pre):] if t["name"].startswith(pre) else t["name"]
+
+
+def native_names(cfg, cat, text):
+    """text as HTML, each language's own name marked with its language, so a screen reader pronounces it properly:
+    <span lang="de">Deutsch</span>. The names come from the category's "native_names" in tools.json ({name: language
+    tag}); a category without them gives plain escaped text, as before."""
+    c = next((c for c in cfg["categories"] if c["slug"] == cat), {})
+    names = {html.escape(k, quote=True): v for k, v in (c.get("native_names") or {}).items()}
+    out = html.escape(text, quote=True)
+    return re.sub("|".join(map(re.escape, names)), lambda m: f'<span lang="{html.escape(names[m.group(0)], quote=True)}">{m.group(0)}</span>', out) if names else out
 
 
 def nav_menus(cfg, cat, tools):
@@ -653,7 +663,7 @@ def nav_block(cfg, cat, here, current, tool_page=False, extra_tool=None):
         tools.append(extra_tool)
     tools = [t for t in tools if t.get("category") == cat]
     cur = lambda kind, slug: ' aria-current="page"' if current == (kind, slug) else ""
-    link = lambda path, text, attrs="": f'<a{attrs} href="{e(up + path)}">{e(text)}</a>'
+    link = lambda path, text, attrs="": f'<a{attrs} href="{e(up + path)}">{native_names(cfg, cat, text)}</a>'
     # the menu of the current page: its tool's entry, or, for a tool of a series listed as one link, its series
     owner = current
     if current[0] == "tool":

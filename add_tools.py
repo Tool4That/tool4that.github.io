@@ -168,7 +168,8 @@ def main():
         s.setdefault("category", man.get("category")); s.setdefault("series", man.get("series"))
         s.setdefault("section", man.get("section"))
         s.setdefault("file", s["slug"] + "/index.html")
-        s.setdefault("download_as", s["slug"].rpartition("/")[2] + ".html")
+        # the download file name: the manifest's, else the one tools.json holds, else the last part of the address
+        s.setdefault("download_as", (listed or {}).get("download_as") or s["slug"].rpartition("/")[2] + ".html")
         if s["category"] not in cats:
             sys.exit(f'{s["slug"]}: category "{s["category"]}" is not in tools.json.')
         if s.get("series") and s["series"] not in sers:
