@@ -205,6 +205,9 @@ main { padding-top: 22px; }
 /* the first tab's line for a newcomer, and a tab's links to its series when it holds two or more */
 .start { margin: -8px 0 12px; font-size: 16px; }
 .start a { display: inline-block; padding: 10px 0; font-weight: 700; }
+.start.back { margin-bottom: 0; }
+.start.back a { display: block; }
+.start.back + .start { margin-top: 0; }
 .jump ul { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 4px; padding: 0; list-style: none; }
 .jump .btn { padding: 10px 14px; }
 .jump .count { margin-left: 8px; }
@@ -550,10 +553,18 @@ def compact_card(t, base, lvl):
             meta = f'<p class="meta">Updated {t["updated"]} &middot; {t["_kb"]} KB &middot; SHA&#8209;256<code>{t["sha256"]}</code></p>'
     actions = f'<a class="btn primary" href="{base}{e(t["slug"])}/">Open{nm}</a>' + actions
     # "Learn first": the course units to take before this tool, each a link to the unit, named by its own title
+    # "Later on": the units its later levels lean on. "Check where to start": the course's readiness checks, each
+    # named by its grade, for a learner who knows some already
     first = ""
+    unit = lambda u: f'<a href="{base}{LADDER_SLUG}/#{e(u)}">{e(LADDER_UNITS[u])}</a>'
     if t.get("learn_first"):
-        first = '<p class="first"><b>Learn first:</b> ' + ", then ".join(
-            f'<a href="{base}{LADDER_SLUG}/#{e(u)}">{e(LADDER_UNITS[u])}</a>' for u in t["learn_first"]) + ".</p>"
+        first = '<p class="first"><b>Learn first:</b> ' + ", then ".join(unit(u) for u in t["learn_first"]) + ".</p>"
+    if t.get("learn_later"):
+        first += '<p class="first">Later on: ' + ", then ".join(unit(u) for u in t["learn_later"]) + ".</p>"
+    if t.get("start_higher"):
+        first += '<p class="first">Know some of this already? Check where to start: ' + oxford(
+            [f'<a href="{base}{LADDER_SLUG}/#{e(u)}">{e(u.split("/")[0].capitalize())}<span class="vh">: {e(LADDER_UNITS[u])}</span></a>'
+             for u in t["start_higher"]], "or") + ".</p>"
     return (f'      <li class="tool" data-t4t-sys="{e(t["system"])}">\n'
             f'        <div class="tool-head">{mark(t.get("icon", "four"), 40)}<div><h{lvl} class="tool-name"><a href="{base}{e(t["slug"])}/">{tongue(card_name(t), t["category"])}</a></h{lvl}><p class="tagline">{tongue(t["tagline"], t["category"])}</p>{first}</div></div>\n'
             f'        <div class="actions">{actions}</div>\n'
@@ -695,21 +706,71 @@ def ladder_units():
     if not page.is_file(): return {}
     found = re.findall(r"\{\s*id:\s*'((se|f|s|j)\d+)'\s*,\s*title:\s*'((?:[^'\\]|\\.)*)'", page.read_text(encoding="utf-8"))
     return {f"{LADDER_GRADES[g]}/{u}": re.sub(r"\\(.)", r"\1", title) for u, g, title in found}
-LADDER_UNITS = ladder_units() if any("learn_first" in t for t in cfg["tools"]) else {}
+UNIT_LISTS = ("learn_first", "learn_later", "start_higher")
+LADDER_UNITS = ladder_units() if any(k in t for t in cfg["tools"] for k in UNIT_LISTS) or any("resume" in c for c in cfg["categories"]) else {}
+def oxford(items, word="and"):
+    """"a", "a and b", "a, b, and c": a list in a sentence, with the Oxford comma."""
+    return items[0] if len(items) == 1 else f" {word} ".join(items) if len(items) == 2 else ", ".join(items[:-1]) + f", {word} " + items[-1]
 def learn_problems():
     out = []
     for t in cfg["tools"]:
-        if "learn_first" not in t: continue
-        lf = t["learn_first"]
-        if not (isinstance(lf, list) and lf and all(isinstance(u, str) for u in lf) and len(set(lf)) == len(lf)):
-            out.append(f'tool "{t["slug"]}": learn_first should be a list of one or more different units, such as ["freshman/f5"]')
-            continue
-        if not next((c for c in CATS if c["slug"] == t.get("category")), {}).get("nav_label"):
-            out.append(f'tool "{t["slug"]}": learn_first shows on the compact cards only (a category with the site bar)')
-        out += [f'tool "{t["slug"]}": learn_first names "{u}", which the published {LADDER_SLUG}/index.html has no unit for'
-                for u in lf if u not in LADDER_UNITS]
+        for k in UNIT_LISTS:
+            if k not in t: continue
+            lf = t[k]
+            if not (isinstance(lf, list) and lf and all(isinstance(u, str) for u in lf) and len(set(lf)) == len(lf)):  # strings first: a nested list cannot be hashed
+                out.append(f'tool "{t["slug"]}": {k} should be a list of one or more different units, such as ["freshman/f5"]')
+                continue
+            if not next((c for c in CATS if c["slug"] == t.get("category")), {}).get("nav_label"):
+                out.append(f'tool "{t["slug"]}": {k} shows on the compact cards only (a category with the site bar)')
+            out += [f'tool "{t["slug"]}": {k} names "{u}", which the published {LADDER_SLUG}/index.html has no unit for'
+                    for u in lf if u not in LADDER_UNITS]
+        flat = lambda k: [u for u in t.get(k) or [] if isinstance(u, str)] if isinstance(t.get(k) or [], list) else []
+        both = set(flat("learn_first")) & set(flat("learn_later"))
+        if both: out.append(f'tool "{t["slug"]}": {", ".join(sorted(both))} is in both learn_first and learn_later; name each unit once')
+        checks = flat("start_higher")
+        if any(not re.fullmatch(r"[a-z]+/(se|f|s|j)0", u) for u in checks) or len({u.split("/")[0] for u in checks}) != len(checks):
+            out.append(f'tool "{t["slug"]}": start_higher lists readiness checks only, one for a grade, such as ["sophomore/s0"]')
     return out
 problems += learn_problems()
+# RESUME (the tabbed category page whose category names the course in "resume"): a learner who comes back finds
+# "Welcome back. Last opened in Defense Ladder:" and a link to that unit, above the newcomer's line, which stays (on a
+# shared computer the next learner is new). The script reads the place the course saved on this device (its progress
+# store, under "_nav": the last unit opened), changes nothing there, and sends nothing. It shows a unit only when the
+# published course page still holds it, by the title that page holds, and it adds nothing when there is no saved place,
+# storage is closed, the place names a unit that has gone, or the place is the course's first unit (the course leaves
+# that one out of its own Continue offer, since a first glance at the course saves it). "Last opened" is true whether
+# or not the unit is finished. Why: The 2026-12-23 evaluation (five of sixteen evaluators) found that the Cyber page greeted a returning
+# learner as new and put the place in the course three taps away; a visible next step on return is a prevalent norm
+# of learning platforms, and it lowers the effort of starting a session.
+LADDER_STORE = "defense-ladder-v1"
+def resume_problems():
+    out = []
+    for c in cfg["categories"]:
+        if "resume" not in c: continue
+        page = ROOT / LADDER_SLUG / "index.html"
+        text = page.read_text(encoding="utf-8") if page.is_file() else ""
+        secs = [sec["slug"] for sec in SECTIONS if sec["category"] == c["slug"]]
+        if c["resume"] != LADDER_SLUG or not any(t["slug"] == LADDER_SLUG for t in cfg["tools"]): out.append(f'category "{c["slug"]}": "resume" should be "{LADDER_SLUG}", the one tool whose saved place the hub page can read')
+        elif not c.get("nav_label") or not secs or c.get("start_section") not in secs[1:]:
+            out.append(f'category "{c["slug"]}": "resume" adds a line above the one "start_section" gives on a tabbed page, so the category needs the site bar, sections, and a "start_section" other than its first')
+        elif not LADDER_UNITS or f"'{LADDER_STORE}'" not in text or "const NAV='_nav'" not in text:
+            out.append(f'category "{c["slug"]}": the published {LADDER_SLUG}/index.html no longer keeps its place under "{LADDER_STORE}" and "_nav" as RESUME reads it; update resume_script or remove "resume"')
+    return out
+problems += resume_problems()
+def resume_script(c):
+    name = next((t["name"] for t in cfg["tools"] if t["slug"] == LADDER_SLUG), None)
+    if c.get("resume") != LADDER_SLUG or not name or not LADDER_UNITS: return ""
+    js = lambda v: json.dumps(v, ensure_ascii=True, separators=(",", ":")).replace("<", "\\u003c")
+    return ("(function(){var d=document,p=d.querySelector('p.start'),U=" + js(LADDER_UNITS) + ",H=" + js(next(iter(LADDER_UNITS))) + ",v,n,k,a,q;"
+            "if(!p)return;"
+            "try{v=JSON.parse(localStorage.getItem(" + js(LADDER_STORE) + ")||'null');}catch(x){return;}"
+            "n=v&&v._nav&&v._nav.last;"
+            "if(!n||typeof n[0]!=='string'||typeof n[1]!=='string')return;"
+            "k=n[0]+'/'+n[1];"
+            "if(k===H||!Object.prototype.hasOwnProperty.call(U,k))return;"
+            "a=d.createElement('a');a.href='../" + LADDER_SLUG + "/#'+k;a.textContent=U[k];"
+            "q=d.createElement('p');q.className='start back';q.textContent=" + js("Welcome back. Last opened in " + name + ": ") + ";q.appendChild(a);"
+            "p.parentNode.insertBefore(q,p);})();")
 if problems:
     sys.exit("tools.json, give.json, site.json, or licence problems, nothing written:\n  " + "\n  ".join(problems))
 # Each tool page with the site bar carries its Menu as it was when the page was prepared, so after a tool of that
@@ -895,7 +956,15 @@ def briefs(c):
 def about(x, label, cat, more=""):
     """About these tools, at the foot of a hub page with the site bar: the page's longer text (more), its note (the
     disclaimer), and the system color key (sys_key, for category cat), in a native Details."""
-    return (f'  <details class="about"><summary>About these tools</summary>\n{more}{note(x)}{sys_key(label, cat)}  </details>\n')
+    return (f'  <details class="about"><summary>About these tools</summary>\n{more}{note(x)}{report_line()}{sys_key(label, cat)}  </details>\n')
+def report_line():
+    """Where to report a mistake: the public issue page of the site's source (tools.json "source"), as the Language
+    Frames courses already link it. It says first that the page is public and asks for an account there. Why: The
+    2026-12-23 evaluation (four evaluators) found no way to report a mistake from the Cyber section."""
+    url = (cfg.get("source") or {}).get("url", "")
+    if not url.startswith("https://github.com/"): return ""
+    return (f'    <p class="cat-note">Found a mistake? <a href="{e(url.rstrip("/"))}/issues/new">Report it on GitHub</a>. '
+            'That page is public and asks for a GitHub account; a coach or a friend can post for you.</p>\n')
 def tab_nav(c, secs):
     """The Cyber page's tabs, in its header under the title: one link per section (#<slug>), an icon above each label."""
     return ('    <nav class="tabs" aria-label="' + e(c["title"]) + ' groups"><ul>'
@@ -962,6 +1031,7 @@ for c in CATS:
     colored = bool(prep.nav_category(cfg, c["slug"]))   # system colors, the bar's menus, the tabs, and the cards' clicks go with the site bar
     tabbed = colored and bool(sections_in(c["slug"]))
     secs = sections_in(c["slug"]) if tabbed else []
+    resume = resume_script(c) if tabbed else ""
     hero = (hub_hero(c["title"], c["tagline"], '<p class="crumb"><a href="../">&larr; All categories</a></p>', tab_nav(c, secs) if tabbed else "", cat=c["slug"]) if colored else f"""<header class="hero small">
   <div class="wrap">
     {top("../")}
@@ -973,12 +1043,12 @@ for c in CATS:
 """)
     page = head(f"{c['title']} | {cfg['name']}", c["description"], f"{SITE}/{c['slug']}/", SITE + "/og-image.png",
                 (HUB_SYS if colored else "") + (SERIES_CARD_CSS if any(s.get("tile") for s in series_in(c["slug"])) and not sections_in(c["slug"]) else "") + ack_css(series_in(c["slug"])) + native_css(c),
-                csp_for(*([prep.NAV_HUB_SCRIPT] if colored else []), *([TABS] if tabbed else []), *([CARDS] if colored else []))) + f"""<body>{hub_nav(c["slug"], c["slug"] + "/", ("category", c["slug"]))}
+                csp_for(*([prep.NAV_HUB_SCRIPT] if colored else []), *([TABS] if tabbed else []), *([resume] if resume else []), *([CARDS] if colored else []))) + f"""<body>{hub_nav(c["slug"], c["slug"] + "/", ("category", c["slug"]))}
 {hero}<main class="wrap">
   <section aria-label="{e(c['title'])} tools">
 {listing(c, "../", 2, sectioned=True, colored=colored, tabbed=tabbed, tiles=True)}  </section>
 {about(c, prep.nav_category(cfg, c["slug"])["nav_label"], c["slug"], briefs(c)) if colored else ""}</main>
-""" + (f"<script>{TABS}</script>\n" if tabbed else "") + (f"<script>{CARDS}</script>\n" if colored else "") + foot("../")
+""" + (f"<script>{TABS}</script>\n" if tabbed else "") + (f"<script>{resume}</script>\n" if resume else "") + (f"<script>{CARDS}</script>\n" if colored else "") + foot("../")
     (ROOT / c["slug"]).mkdir(exist_ok=True)
     (ROOT / c["slug"] / "index.html").write_text(page, encoding="utf-8", newline="\n")
 for s in SERIES:
