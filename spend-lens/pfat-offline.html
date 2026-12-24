@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <!-- tool4that:head -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-5MS1UlZvQPkc/sxlw5MXXQjEcJdBPwitlGIgMmZRufs=' 'sha256-ltkjnw66bIy7opiUE9KThzttAvGthjR29/4l9KdBAjs=' 'sha256-otyoY8fXAe8EyDpW+094N1L3DJpywBXpo6mAC/l1IPU=' 'sha256-v78/1b6igG8Z/fDBDwSy7WX08ql7f592kpIGOk1PQxg=' 'wasm-unsafe-eval' blob:; connect-src data:; worker-src blob:; style-src 'unsafe-inline'; img-src data:; font-src data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-2bTuOggbviCmMbq19GQNAyKNotysF5HifA9V77eQQfI=' 'sha256-CTZjU2gS0yol0OuPq3AsX6BcFXuMGgD04dp/TZCcX2w=' 'sha256-ltkjnw66bIy7opiUE9KThzttAvGthjR29/4l9KdBAjs=' 'sha256-otyoY8fXAe8EyDpW+094N1L3DJpywBXpo6mAC/l1IPU=' 'wasm-unsafe-eval' blob:; connect-src data:; worker-src blob:; style-src 'unsafe-inline'; img-src data:; font-src data:; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="description" content="See where your money goes. Add transactions by hand, paste text, or import bank, card, and investment statements (CSV, PDF, scanned PDFs, and screenshots, read on your device), then get a money-in, money-out Home summary, a paycheck plan, a 30-day look ahead, and a plain-language checkup. Everything stays on your device.">
 <link rel="canonical" href="https://freeapp4that.store/spend-lens/">
@@ -4482,8 +4482,13 @@ function slFilter(txns, f) {
     (!q || (t.desc + ' ' + (t.note || '') + ' ' + t.merchant + ' ' + t.category + ' ' + (t.account || '') + ' ' + (t.who || '')).toLowerCase().includes(q))
   );
 }
+/* A category's spending after money back: zero or more, since money back beyond what the category spent is money in.
+   Returns nobody has sorted ("Refunds (unsorted)") have no spending of their own and come off total spending. */
+const SL_REFUND_CAT = 'Refunds (unsorted)';
+function slCatNet(name, v) { const n = v.spend - v.refunds; return name === SL_REFUND_CAT ? n : Math.max(0, n); }
 function slSummarize(txns, catMap, range) {
   const s = { spend: 0, income: 0, net: 0, count: 0, byCat: {}, byMonth: {}, byMerchant: {}, byWeekday: [0, 0, 0, 0, 0, 0, 0], largest: [], uncategorized: { count: 0, amount: 0 }, unsortedIn: 0, excludedCount: 0, min: null, max: null };
+  const moCat = {}, moNet = (mk, cat, v) => { const m = moCat[mk] || (moCat[mk] = {}); m[cat] = (m[cat] || 0) + v; };
   for (const t of txns) {
     s.count++;
     if (!s.min || t.date < s.min) s.min = t.date;
@@ -4492,7 +4497,7 @@ function slSummarize(txns, catMap, range) {
     const mk = t.date.slice(0, 7);
     const mo = s.byMonth[mk] || (s.byMonth[mk] = { spend: 0, income: 0 });
     if (t.amount < 0) {
-      const v = -t.amount; s.spend += v; mo.spend += v;
+      const v = -t.amount; s.spend += v; mo.spend += v; moNet(mk, t.category, v);
       const c = s.byCat[t.category] || (s.byCat[t.category] = { spend: 0, refunds: 0, count: 0 }); c.spend += v; c.count++;
       const m = s.byMerchant[t.merchant] || (s.byMerchant[t.merchant] = { spend: 0, count: 0, category: t.category }); m.spend += v; m.count++;
       s.byWeekday[slWeekday(t.date)] += v;
@@ -4503,16 +4508,21 @@ function slSummarize(txns, catMap, range) {
       else if (t.category === 'Uncategorized') { s.unsortedIn += t.amount; s.uncategorized.count++; } // unsorted money in: neither income nor a refund
       else { // refund / credit against its own spending category
         const c = s.byCat[t.category] || (s.byCat[t.category] = { spend: 0, refunds: 0, count: 0 }); c.refunds += t.amount;
-        s.spend -= t.amount; mo.spend -= t.amount;
+        s.spend -= t.amount; mo.spend -= t.amount; moNet(mk, t.category, -t.amount);
       }
     }
   }
+  // money back beyond what its category spent in the period (a student aid refund, a gift) is money in: each category,
+  // each month, and Money out stay at zero or more, and what is left over stays the same
+  for (const [name, c] of Object.entries(s.byCat)) { const over = c.refunds - c.spend; if (name !== SL_REFUND_CAT && over > 0.004) { s.spend += over; s.income += over; } }
+  for (const [mk, cats] of Object.entries(moCat)) for (const [name, v] of Object.entries(cats)) if (name !== SL_REFUND_CAT && v < -0.004) { s.byMonth[mk].spend -= v; s.byMonth[mk].income -= v; }
+  for (const x of [s, ...Object.values(s.byMonth)]) if (x.spend < -0.004) { x.income -= x.spend; x.spend = 0; }
   s.spend = slRound2(s.spend); s.income = slRound2(s.income); s.unsortedIn = slRound2(s.unsortedIn); s.net = slRound2(s.income - s.spend);
   s.largest.sort((a, b) => a.amount - b.amount); s.largest = s.largest.slice(0, 5);
   const from = range && range.from ? range.from : s.min, to = range && (range.through || range.to) ? (range.through || range.to) : s.max;
   s.days = from && to ? Math.max(1, slDaysFromISO(to) - slDaysFromISO(from) + 1) : 1;
   s.perDay = slRound2(s.spend / s.days);
-  s.cats = Object.entries(s.byCat).map(([name, v]) => ({ name, spend: slRound2(v.spend), refunds: slRound2(v.refunds), net: slRound2(v.spend - v.refunds), count: v.count })).filter(c => c.net !== 0 || c.count).sort((a, b) => b.net - a.net);
+  s.cats = Object.entries(s.byCat).map(([name, v]) => ({ name, spend: slRound2(v.spend), refunds: slRound2(v.refunds), net: slRound2(slCatNet(name, v)), count: v.count })).filter(c => c.net !== 0 || c.count).sort((a, b) => b.net - a.net);
   s.merchants = Object.entries(s.byMerchant).map(([name, v]) => ({ name, spend: slRound2(v.spend), count: v.count, category: v.category })).sort((a, b) => b.spend - a.spend);
   return s;
 }
@@ -4673,6 +4683,12 @@ const SL_DEFAULT_BILLS = [
   { id: 'groceries', name: 'Groceries', kind: 'variable', kws: [], cat: 'Groceries' },
   { id: 'streaming', name: 'Streaming & subscriptions', kind: 'variable', kws: [], cat: 'Subscriptions' }
 ];
+// keywords added on 2026-12-24, after visitors' bills were first saved: ensureBills adds them once to each saved bill
+const SL_BILL_KWS_2 = {
+  'car-payment': ['auto finance', 'auto financial', 'auto fin', 'car finance', 'motor finance', 'motor credit', 'vehicle loan', 'auto lending', 'honda financial', 'toyota financial', 'credit acceptance', 'westlake financial', 'bridgecrest', 'exeter finance', 'drivetime', 'americredit'],
+  'car-insurance': ['auto insurance', 'car insurance', 'vehicle insurance', 'farmers insurance', 'armed forces insurance'],
+  'renters-insurance': ['home insurance', 'renters insurance', 'homeowners insurance']
+};
 function slCompileBill(bill) { return { bill, rules: (bill.kws || []).filter(Boolean).map(k => slMakeRule(k, bill.id)) }; }
 function slBillMatchesTxn(cb, t) {
   if (!(t.amount < 0) || t.excluded) return false;
@@ -4682,12 +4698,17 @@ function slBillMatchesTxn(cb, t) {
 /* Keyword matches win over category matches; within each, list order decides. Returns {billId: [txns]} */
 function slAssignBills(bills, txns) {
   const compiled = bills.map(slCompileBill);
+  // the keywords the 2027 update added to the default bills answer last, after the older keywords and the categories, so every bill keeps the payments it had
+  const added = (cb, k) => (SL_BILL_KWS_2[cb.bill.id] || []).includes(k);
+  const fits = (r, t) => r.re.test(t.desc) || r.re.test(t.merchant);
+  const first = compiled.map(cb => ({ bill: cb.bill, rules: cb.rules.filter(r => !added(cb, r.kw)) })), last = compiled.map(cb => ({ bill: cb.bill, rules: cb.rules.filter(r => added(cb, r.kw)) }));
   const out = {}; for (const b of bills) out[b.id] = [];
   for (const t of txns) {
     if (!(t.amount < 0) || t.excluded || slHighCostOf(t)) continue;
     let hit = null;
-    for (const cb of compiled) { if (cb.rules.some(r => r.re.test(t.desc) || r.re.test(t.merchant))) { hit = cb; break; } }
+    for (const cb of first) { if (cb.rules.some(r => fits(r, t))) { hit = cb; break; } }
     if (!hit) for (const cb of compiled) { if (cb.bill.cat && t.category === cb.bill.cat) { hit = cb; break; } }
+    if (!hit) for (const cb of last) { if (cb.rules.some(r => fits(r, t))) { hit = cb; break; } }
     if (hit) out[hit.bill.id].push(t);
   }
   return out;
@@ -4890,13 +4911,19 @@ function slPaySteadiness(txns, todayISO) {
   const today = todayISO || slTodayISO();
   const pay = txns.filter(t => t.category === 'Income' && t.amount > 0 && !t.excluded && !slOneOffIncome(t));
   if (pay.length < 3) return null;
-  const months = slRecentMonths(pay, 6, today).filter(m => m < today.slice(0, 7));
-  const byMonth = months.map(m => pay.filter(t => t.date.slice(0, 7) === m).reduce((a, t) => a + t.amount, 0));
+  const totals = (list) => { const ms = slRecentMonths(list, 6, today).filter(m => m < today.slice(0, 7)); return { ms, v: ms.map(m => list.filter(t => t.date.slice(0, 7) === m).reduce((a, t) => a + t.amount, 0)) }; };
+  let { ms: months, v: byMonth } = totals(pay);
   const pat = slPaydayPattern(pay, today);
   const spread = (v) => { if (v.length < 3) return 0; const mean = v.reduce((a, x) => a + x, 0) / v.length; return mean > 0 ? Math.sqrt(v.reduce((a, x) => a + (x - mean) * (x - mean), 0) / v.length) / mean : 0; };
   // paychecks that differ, or (for monthly and twice-a-month pay, whose months hold the same number of paychecks) month totals
   // that differ because other pay comes in around the paychecks
-  const varies = !pat ? months.length >= 3 : spread(pat.amounts || []) > 0.2 || (['monthly', 'semimonthly'].includes(pat.cadence) && spread(byMonth) > 0.2);
+  // a payday on the 1st or the last day arrives in the month before when it meets a weekend or a bank holiday; counted
+  // four days later, each month keeps its own paychecks, so the steadier of the two readings is the one to judge
+  const fixedDays = !!pat && ['monthly', 'semimonthly'].includes(pat.cadence);
+  const spread2 = (v) => { const mean = v.reduce((a, x) => a + x, 0) / v.length; return mean > 0 ? Math.sqrt(v.reduce((a, x) => a + (x - mean) * (x - mean), 0) / v.length) / mean : 0; };
+  let movedSteady = false;
+  if (fixedDays && spread(byMonth) > 0.2) { const moved = totals(pay.map(t => Object.assign({}, t, { date: slAddDays(t.date, 4) }))); if (moved.v.length >= 2 && spread2(moved.v) <= (moved.v.length === 2 ? 0.05 : 0.2)) { months = moved.ms; byMonth = moved.v; movedSteady = true; } }
+  const varies = !pat ? months.length >= 3 : spread(pat.amounts || []) > 0.2 || (fixedDays && !movedSteady && spread(byMonth) > 0.2);
   return { varies, regular: !!pat, lowest: byMonth.length ? slRound2(Math.min(...byMonth)) : null, months: months.length };
 }
 if (typeof module !== 'undefined') Object.assign(module.exports, { SL_ONEOFF_IN, slOneOffIncome, slPaySteadiness });
@@ -4905,10 +4932,10 @@ if (typeof module !== 'undefined') Object.assign(module.exports, { SL_RULES, SL_
 /* ---------- Ahead: debt payoff ---------- */
 /* debts: [{id,name,balance,apr(%),min}] ; extra: extra $/month ; method: 'avalanche' | 'snowball' | 'minimum' */
 function slDebtPlan(debts, extra, method) {
-  const ds = debts.filter(d => d.balance > 0).map(d => ({ id: d.id, name: d.name, bal: +d.balance, apr: Math.max(0, +d.apr || 0), min: Math.max(0, +d.min || 0), interest: 0, payoff: null }));
+  const ds = debts.filter(d => d.balance > 0).map(d => ({ id: d.id, name: d.name, bal: +d.balance, apr: Math.max(0, +d.apr || 0), min: Math.max(0, +d.min || 0), noMin: !!d.minZero, interest: 0, payoff: null }));
   if (!ds.length) return { months: 0, interest: 0, order: [], feasible: true };
   // a blank minimum is set the way most card issuers do: 1% of the balance plus the month's interest, at least $35
-  for (const d of ds) if (!d.min) d.min = Math.max(35, slRound2(d.bal * 0.01 + d.bal * d.apr / 1200));
+  for (const d of ds) if (!d.min && !d.noMin) d.min = Math.max(35, slRound2(d.bal * 0.01 + d.bal * d.apr / 1200));
   const budget = ds.reduce((a, d) => a + d.min, 0) + (method === 'minimum' ? 0 : Math.max(0, +extra || 0));
   const maxInterest = Math.max(...ds.map(d => d.bal * d.apr / 1200));
   if (budget <= maxInterest * 0.999 && method !== 'minimum') { /* still try; may never finish */ }
@@ -5286,7 +5313,9 @@ function makeTxn(p, account, source) {
 }
 function recategorize(t, force) {
   if (t.lock && !force) return false;
-  const c = slCategorize(t.desc, t.merchant, t.amount, compiledRules);
+  let c = slCategorize(t.desc, t.merchant, t.amount, compiledRules);
+  // money in already counted as Income stays Income while no rule names it (typed by hand, or restored from a backup)
+  if (!force && c === 'Uncategorized' && t.amount > 0 && t.category === 'Income') c = 'Income';
   if (c !== t.category) { t.category = c; return true; }
   return false;
 }
@@ -5436,11 +5465,12 @@ function focusKey(el) {
 }
 function rerender(fn) {
   setTimeout(() => {
-    const key = focusKey(document.activeElement); const y = window.scrollY;
+    const act = document.activeElement, key = focusKey(act); const y = window.scrollY;
+    let sel = null; try { if (act && typeof act.selectionStart === 'number') sel = [act.selectionStart, act.selectionEnd, act.value.length]; } catch (e) { /* not a text field */ }
     const openNotes = [...document.querySelectorAll('details.why[open] > summary')].map(s => s.textContent);
     fn();
     if (openNotes.length) document.querySelectorAll('details.why > summary').forEach(s => { if (openNotes.includes(s.textContent)) s.parentElement.open = true; });
-    if (key) { const el = document.querySelector(key); if (el) { el.focus({ preventScroll: true }); try { if (typeof el.selectionStart === 'number') el.setSelectionRange(el.value.length, el.value.length); } catch (e) { /* not a text field */ } } }
+    if (key) { const el = document.querySelector(key); if (el) { el.focus({ preventScroll: true }); try { if (typeof el.selectionStart === 'number') { if (sel && sel[2] === el.value.length) el.setSelectionRange(sel[0], sel[1]); else el.select(); } } catch (e) { /* not a text field */ } } }
     window.scrollTo(0, y);
   }, 0);
 }
@@ -5535,7 +5565,7 @@ function renderOverview() {
     const showCats = state.ui.allCats ? spendCats : spendCats.slice(0, 8);
     for (const c of showCats) {
       const col = (catMap[c.name] || {}).color || '#999';
-      const pc = prev && prev.byCat[c.name] ? prev.byCat[c.name].spend - prev.byCat[c.name].refunds : (prev ? 0 : null);
+      const pc = prev && prev.byCat[c.name] ? slCatNet(c.name, prev.byCat[c.name]) : (prev ? 0 : null);
       let meta = c.count + (c.count === 1 ? ' transaction' : ' transactions');
       if (pc != null && (pc > 0 || c.net > 0)) meta += ' · ' + deltaText(c.net, pc, true, span).replace(' vs ' + span, '');
       const b = state.budgets[c.name];
@@ -5609,7 +5639,7 @@ function insights(s, prev, cur, rec, r, span) {
   if (spendCats.length >= 2) out.push('<b>' + esc(spendCats[0].name) + '</b> took the biggest share: ' + pct(spendCats[0].net, total) + ' of spending (' + money(spendCats[0].net) + ').');
   if (prev && prev.spend > 0) {
     let best = null;
-    for (const c of s.cats) { const p = prev.byCat[c.name]; const pv = p ? p.spend - p.refunds : 0; if (pv < 20 && c.net < 20) continue; const d = c.net - pv; if (!best || Math.abs(d) > Math.abs(best.d)) best = { name: c.name, d, pv }; }
+    for (const c of s.cats) { const p = prev.byCat[c.name]; const pv = p ? slCatNet(c.name, p) : 0; if (pv < 20 && c.net < 20) continue; const d = c.net - pv; if (!best || Math.abs(d) > Math.abs(best.d)) best = { name: c.name, d, pv }; }
     if (best && Math.abs(best.d) >= 25) out.push('<b>' + esc(best.name) + '</b> moved the most: ' + (best.d > 0 ? 'up ' : 'down ') + money(Math.abs(best.d)) + (best.pv ? ' (' + Math.round(Math.abs(best.d) / best.pv * 100) + '%)' : '') + ' compared with ' + esc(span || 'the previous period') + '.');
   }
   const FIXED_NEEDS = ['Housing', 'Utilities', 'Insurance', 'Taxes', 'Kids & education', 'Fees & interest', 'Transfer', 'Savings & investments', 'Credit card payment', 'Income'];
@@ -5735,7 +5765,8 @@ function sheetKeydown(e) {
 function suggestCat() {
   const desc = $('#mDesc').value; const a = slParseAmountToken($('#mAmount').value); const sign = $('#mType').value === 'income' ? 1 : -1;
   const amount = a ? sign * Math.abs(a.value) : sign;
-  const c = desc.trim() ? slCategorize(desc, slNormalizeMerchant(desc), amount, compiledRules) : 'Uncategorized';
+  let c = desc.trim() ? slCategorize(desc, slNormalizeMerchant(desc), amount, compiledRules) : 'Uncategorized';
+  if (sign > 0 && c === 'Uncategorized') c = 'Income';
   $('#mCat').options[0].textContent = 'Pick automatically (' + c + ')';
 }
 function renderRecent() {
@@ -6256,9 +6287,10 @@ function renderPreview() {
   if (p.kind === 'text' && p.seenBefore) h += '<div class="notice">This statement was already imported on ' + esc(slFmtDate(p.seenBefore.at)) + ' (same statement). Rows already saved are unticked.</div>';
   if (p.kind === 'text') { const view = (res.txns || []).map(t => Object.assign({}, t, { amount: p.flipRow[t._i] ? -t.amount : t.amount })); p.checks = slStatementChecks(view, p.text, p.details); }
   if (p.kind === 'text') h += verdictBlock(p) + signQuestion(p) + statementDetailsBlock(p) + statementChecksBlock(p);
+  if (res.backup && p.opts.replaceAsked === undefined) { p.opts.replaceAsked = true; const filled = (o) => !!o && typeof o === 'object' && Object.entries(o).some(([k, v]) => k !== 'freq' && k !== 'freqSet' && k !== 'buffer' && k !== 'method' && v !== '' && v != null && v !== false); if (!state.txns.length && ![state.rules, state.goals, state.accounts, state.snapshots, state.customCats].some(x => Array.isArray(x) && x.length) && !Object.keys(state.balances || {}).length && !Object.keys(state.budgets || {}).length && !filled(state.plan) && !filled(state.cash) && !filled(state.paycheck) && !filled(state.insurance) && !(Array.isArray(state.bills) && state.bills.some(b => b && (!SL_DEFAULT_BILLS.some(d => d.id === b.id) || (b.expected != null && b.expected !== ''))))) p.opts.replace = true; }
   if (res.backup) h += '<div class="notice">This is a PFAT backup with ' + res.backup.txns.length + ' transactions, ' + (res.backup.rules || []).length + ' rules and your categories. Choose below whether to add its transactions to what you have, or replace everything.</div>';
   h += '<div class="form"><label>Account name <input type="text" id="pvAccount" list="accountList" value="' + esc(p.account) + '"></label>';
-  if (res.backup) h += '<div class="radios"><label><input type="radio" name="pvReplace" value="0"' + (!p.opts.replace ? ' checked' : '') + '> Add transactions</label><label><input type="radio" name="pvReplace" value="1"' + (p.opts.replace ? ' checked' : '') + '> Replace everything with this backup</label></div>';
+  if (res.backup) h += '<div class="radios"><label><input type="radio" name="pvReplace" value="0"' + (!p.opts.replace ? ' checked' : '') + '> Add its transactions only</label><label><input type="radio" name="pvReplace" value="1"' + (p.opts.replace ? ' checked' : '') + '> Restore everything: transactions, rules, bills, balances, plan, and goals (replaces what is here now)</label></div>';
   if (p.kind === 'csv') {
     const cols = p.rows[p.map.headerRow] || []; const n = Math.max(...p.rows.map(r => r.length));
     const opt = (key) => { let o = '<option value="-1">—</option>'; for (let i = 0; i < n; i++) { const label = p.map.header ? (cols[i] || 'column ' + (i + 1)) : 'column ' + (i + 1) + ': ' + String((p.rows[p.map.header ? p.map.headerRow + 1 : 0] || [])[i] || '').slice(0, 18); o += '<option value="' + i + '"' + (p.map[key] === i ? ' selected' : '') + '>' + esc(label) + '</option>'; } return o; };
@@ -6409,7 +6441,7 @@ function renderData() {
   let h = '<section class="section" style="margin-top:4px"><h2>Your data</h2><dl class="kv"><dt>Transactions</dt><dd>' + state.txns.length + (b.min ? ' (' + esc(slFmtDate(b.min)) + ' – ' + esc(slFmtDate(b.max)) + ')' : '') + '</dd><dt>Accounts</dt><dd>' + (esc(accounts().join(', ')) || '—') + '</dd><dt>Saved in this browser</dt><dd>' + (bytes ? (bytes / 1024).toFixed(1) + ' KB' : 'nothing yet') + '</dd></dl>' +
     '<label class="check" style="margin-top:10px"><input type="checkbox" id="autosave"' + (state.settings.autosave ? ' checked' : '') + '> Keep my data in this browser between visits</label>' +
     '<div class="actions"><button class="btn" id="saveNow">Save now</button><button class="btn danger" id="clearAll">Back up or start over…</button></div></section>';
-  h += '<section class="section"><h2>Export</h2><p class="sub">A CSV opens in any spreadsheet. The backup file restores transactions, rules, categories, budgets, and display settings on another device, via Add → From a file. It holds your data as plain text unless you lock it, so keep it somewhere private.</p>' +
+  h += '<section class="section"><h2>Export</h2><p class="sub">A CSV opens in any spreadsheet. The backup file restores everything here (transactions, rules, categories, budgets, bills, balances, plan, goals, and display settings) on another device, via Add → From a file. It holds your data as plain text unless you lock it, so keep it somewhere private.</p>' +
     (canLock() ? '<label class="check"><input type="checkbox" id="expLock"> Lock the backup with a passphrase</label><div class="form" id="expLockBox" hidden><div class="grid2"><label>Passphrase (8 or more characters) <input type="password" id="expPass" autocomplete="new-password"></label><label>Passphrase again <input type="password" id="expPass2" autocomplete="new-password"></label></div><p class="hint">A locked backup opens only with this passphrase, here or on another device. Keep it somewhere safe: it is the only way to open the file.</p></div>' : '') +
     '<div class="actions"><button class="btn primary" id="expCsv">Download CSV</button><button class="btn" id="expJson">Download backup</button><button class="btn" id="copyCsv">Copy CSV to clipboard</button></div></section>';
   h += '<section class="section"><h2>Print a report</h2><p class="sub">Prints the tab you choose, without the controls. Pick ' + homeName() + ' or Overview and a period, then print; save as PDF from the print dialog to share.</p><div class="actions"><button class="btn" id="printHud">Print ' + theHome() + '</button><button class="btn" id="printOverview">Print the Overview</button></div></section>';
@@ -6477,7 +6509,7 @@ function loadSample() {
 }
 
 /* ---------- HUD ---------- */
-function ensureBills() { if (!Array.isArray(state.bills)) state.bills = SL_DEFAULT_BILLS.map(b => ({ id: b.id, name: b.name, kind: b.kind, kws: b.kws.slice(), cat: b.cat, expected: null })); }
+function ensureBills() { if (!Array.isArray(state.bills)) state.bills = SL_DEFAULT_BILLS.map(b => ({ id: b.id, name: b.name, kind: b.kind, kws: b.kws.slice(), cat: b.cat, expected: null })); for (const b of state.bills) if (b && SL_BILL_KWS_2[b.id] && b.kv !== 2 && Array.isArray(b.kws)) { const other = state.bills.filter(o => o && o !== b && Array.isArray(o.kws)).flatMap(o => o.kws.map(x => String(x).toLowerCase().trim()).filter(Boolean)); for (const k of SL_BILL_KWS_2[b.id]) if (!b.kws.includes(k) && !other.some(x => slMakeRule(x, '').re.test(k) || slMakeRule(k, '').re.test(x))) b.kws.push(k); b.kv = 2; } }
 function cardName(m) { const w = String(m).split(' ').filter(x => !/^(CRCARDPMT|PAYMENT|PAYMENTS|PYMT|PMT|PMTS|AUTOPAY|EPAY|E-PAYMENT|EPAYMENT|ONLINE|CARD|CARDS|SERV|SERVICES|BILL|PAY|DES|ACH|WEB|ID|TYPE|THANK|YOU|MOBILE|INTERNET|TRANSFER|TO)$/.test(x)); return titleCase(w.join(' ') || m); }
 function ordinal(n) { const s = ['th', 'st', 'nd', 'rd'], v = n % 100; return n + (s[(v - 20) % 10] || s[v] || s[0]); }
 function billStatus(b, st, single, r, fresh) {
@@ -6552,6 +6584,7 @@ function renderHud() {
   h += '<p class="figline">' + esc(r.label) + ' · ' + s.count + (s.count === 1 ? ' transaction' : ' transactions') + (counted ? ' · card payments counted as spending: ' + money(counted) : cardPay ? ' · card payments ' + money(cardPay) + ' (the purchases come from the card statements)' : '') + (r.partial && fresh.latest ? ' · records through ' + esc(slFmtDateShort(fresh.latest)) : '') + '</p>';
   const toCash = slRound2(scoped.filter(t => t.atmToCash).reduce((a, t) => a - t.amount, 0));
   if (toCash > 0) h += '<p class="figline">ATM withdrawals of ' + money(toCash) + ' moved money into Cash; the cash rows you typed hold that spending, so each dollar counts once.</p>';
+  if (s.unsortedIn > 0) h += '<p class="figline">' + money(s.unsortedIn) + ' of money in is waiting for a category, so Money in leaves it out for now. <button class="btn link" data-cat="Uncategorized">Sort it</button></p>';
   h += freshNote(fresh, r);
   // asked once: card payments with no card statement behind them leave the purchases out of spending
   const unbacked = !subtract && !state.settings.cardPayAsked ? unbackedCardPay() : 0;
@@ -6683,6 +6716,8 @@ function planModel() {
   const p = state.plan;
   const cpm = slChecksPerMonth(p.freq);
   const history = moneyTxns();
+  // until the visitor saves the form, "Paid" follows the paydays seen in the records
+  if (!p.freqSet && p.gross === '' && p.net === '' && history.length) { const seen = slPaydayPattern(history); if (seen && FREQ_LABEL[seen.cadence]) p.freq = seen.cadence; }
   const act = history.length ? slPlanActuals(history, state.bills, catMap, 3, null, planOpts()) : null;
   const grossCheck = num(p.gross), grossM = grossCheck * cpm, grossY = grossM * 12;
   const netCheckIn = num(p.net);
@@ -6713,9 +6748,10 @@ function renderPlan() {
     '<label>Employer adds (% of gross) <input type="text" inputmode="decimal" id="pMatch" value="' + esc(p.match) + '" placeholder="e.g. 5"></label>' +
     '<label>Retirement balance today (401k, 403b, IRA…) <input type="text" inputmode="decimal" id="pRetireBal" value="' + esc(p.retireBal) + '" placeholder="' + (m.retFromAccounts ? esc(money(m.retireBal, { whole: true })) + ' (accounts)' : '0.00') + '"' + (m.retFromAccounts ? ' disabled' : '') + '></label>' +
     '<label>Emergency fund balance <input type="text" inputmode="decimal" id="pEfBal" value="' + esc(p.efBal) + '" placeholder="' + (m.efFromAccounts ? esc(money(m.efBal, { whole: true })) + ' (accounts)' : '0.00') + '"' + (m.efFromAccounts ? ' disabled' : '') + '></label>' +
-    '</div><div class="actions" style="margin-top:0;padding-bottom:12px"><button type="submit" class="btn small">Save</button></div></form>') + '</section>';
+    '</div><div class="actions" style="margin-top:0;padding-bottom:12px"><button type="submit" class="btn small">Save</button></div><details class="why"><summary>Military pay and the TSP</summary><p class="hint">Your TSP percent and your service\'s match are shares of <b>basic pay</b>; housing and food allowances stay out of them. With total entitlements as gross pay above, multiply each percent by basic pay divided by gross pay before you type it: With basic pay at 64% of gross, 5% becomes 3.2%. Source: <a href="https://www.tsp.gov/what-is-contribution/" target="_blank" rel="noopener noreferrer">TSP, What is a contribution?</a>, read December 24, 2026.</p></details></form>') + '</section>';
   h += renderAccountsSection(m);
   if (!m.grossM) { h += renderYearForecast(m); h += '<div class="empty"><h2>Enter your gross pay to see the plan</h2><p>The guidelines are percentages of gross and take-home pay, so the plan starts once that is in. Your actual spending comes from the transactions you have imported' + (m.act ? ' (last ' + m.act.k + (m.act.k === 1 ? ' month' : ' months') + ' on record)' : '') + '.</p></div>'; el.innerHTML = h; nameRowInputs(el); return; }
+  if (m.netCheck > m.grossCheck * 1.02) h += '<div class="notice">Your take-home pay per check (' + money(m.netCheck) + (m.netFromData ? ', from your transactions' : '') + ') is larger than the gross pay typed above (' + money(m.grossCheck) + '). Gross pay is one whole paycheck before taxes and other deductions, so check that figure and how often you are paid. The percentages below rest on it.</div>';
   const a = m.act;
   // with less than a full month of records, the figures show what is known, and the ratings wait for a full month
   const capR = (x, y) => a && a.partial ? 'none' : slStatusCap(x, y), floorR = (x, y) => a && a.partial ? 'none' : slStatusFloor(x, y);
@@ -6726,11 +6762,12 @@ function renderPlan() {
   // Ideal paycheck (50/30/20)
   const base = m.netM + m.retireM; // after-tax pay plus pre-tax retirement, so the three buckets add up
   const needsCap = base * R.needsPct, wantsCap = base * R.wantsPct, saveFloor = base * R.savePct;
-  h += '<section class="section"><h2>Ideal paycheck</h2><p class="sub">The 50/30/20 split: needs, wants, and savings or debt payoff, on take-home pay' + (m.netFromData ? ' (using the income seen in your transactions, ' + money(m.netM) + ' a month)' : '') + (m.retireM ? ' plus what you already put into retirement before tax' : '') + '. Paid ' + FREQ_LABEL[p.freq] + ', that is:</p>';
+  h += '<section class="section"><h2>Ideal paycheck</h2><p class="sub">The 50/30/20 split: needs, wants, and savings or debt payoff, on take-home pay' + (m.netFromData && m.netM > 0 ? ' (using the income seen in your transactions, ' + money(m.netM) + ' a month)' : '') + (m.retireM ? ' plus what you already put into retirement before tax' : '') + '. Paid ' + FREQ_LABEL[p.freq] + ', that is:</p>';
   h += '<div class="ribbon" aria-hidden="true"><span style="width:50%;background:var(--accent)"></span><span style="width:30%;background:#D6A32A"></span><span style="width:20%;background:var(--in)"></span></div>';
   const buckets = [['Needs', 'up to', needsCap, a ? a.needs : null, capS, 'rent, utilities, groceries, transport, insurance, minimum payments', sword], ['Wants', 'up to', wantsCap, a ? a.wants : null, capS, 'dining, shopping, subscriptions, travel, fun', sword], ['Savings & debt payoff', 'at least', saveFloor, a ? a.saveOut + m.retireM : null, floorR, 'retirement, emergency fund, and extra on loans and cards', fword]];
+  if (!(m.netM > 0)) h += '<p class="hud-note">Type your take-home pay per check above, or add a month of transactions, and the amounts appear here.</p>';
   h += '<div class="hud-table">';
-  for (const [name, dir, target, actual, fn, what, wf] of buckets) {
+  for (const [name, dir, target, actual, fn, what, wf] of m.netM > 0 ? buckets : []) {
     const st = actual == null ? 'none' : fn(actual, target);
     h += '<div class="bill plan"><span class="name">' + name + '<span class="pm">' + what + '</span></span><span class="num">' + dir + '<br>' + money(target / m.cpm) + '<span class="pm">' + money(target) + '/mo · ' + Math.round(target / base * 100) + '%</span></span><span class="num actual">' + (actual == null ? '—' : sdot(st) + money(actual) + '<span class="pm">' + Math.round(actual / base * 100) + '% of pay · ' + wf(st) + '</span>') + '</span></div>';
   }
@@ -6741,6 +6778,9 @@ function renderPlan() {
   // Guideline table
   const rent = a ? a.billAvg.rent || 0 : null;
   const car = a ? (a.billAvg['car-payment'] || 0) + (a.billAvg['car-insurance'] || 0) : null;
+  // a part of the car line with nothing found in the records: said on the line, and no rating rests on $0
+  const carPay = a ? a.billAvg['car-payment'] || 0 : 0, carIns = a ? a.billAvg['car-insurance'] || 0 : 0;
+  const carGap = !a || (carPay && carIns) ? '' : !carPay && !carIns ? 'Car payment and car insurance: None found in your records yet.' : !carPay ? 'Car payment: None found in your records yet.' : 'Car insurance: None found in your records yet.', carSt = car == null || !car ? 'none' : capR(car, m.grossM * R.carPctGross);
   const loans = a ? state.bills.filter(b => b.kind === 'loan').reduce((s, b) => s + (a.billAvg[b.id] || 0), 0) : 0;
   const cards = Object.values(state.balances || {}).filter(v => v && v.kind === 'card');
   const cardMins = cards.reduce((s0, v) => s0 + (+v.min > 0 ? +v.min : 0), 0);
@@ -6752,7 +6792,7 @@ function renderPlan() {
   h += '<section class="section"><h2>Guidelines against your numbers</h2><p class="sub">' + note + '</p><div class="hud-table"><div class="bill head"><span class="name">Rule of thumb</span><span class="num">Guideline</span><span class="num">Yours</span></div>';
   const line = (name, rule, target, actualText, status, detail) => '<div class="bill plan"><span class="name">' + name + '<span class="pm">' + rule + '</span></span><span class="num">' + target + '</span><span class="num actual">' + (actualText == null ? '—' : sdot(status) + actualText) + '</span>' + (detail ? '<span class="status">' + detail + '</span>' : '') + '</div>';
   h += line('Rent or mortgage', 'no more than 30% of gross pay', money(m.grossM * R.rentPctGross) + '<span class="pm">/mo · ' + money(m.grossCheck * R.rentPctGross) + ' per check</span>', rent == null ? null : money(rent) + '<span class="pm">' + Math.round(rent / m.grossM * 100) + '% of gross</span>', rent == null ? 'none' : capR(rent, m.grossM * R.rentPctGross), 'A common mortgage guideline is 28%. Above 30%, counting utilities, the federal housing department (HUD) calls a household cost-burdened. ' + cap(sword(rent == null ? 'none' : capR(rent, m.grossM * R.rentPctGross))));
-  h += line('Car payment + insurance', 'no more than 10% of gross pay (20/4/10 rule)', money(m.grossM * R.carPctGross) + '<span class="pm">/mo · ' + money(m.grossCheck * R.carPctGross) + ' per check</span>', car == null ? null : money(car) + '<span class="pm">' + Math.round(car / m.grossM * 100) + '% of gross</span>', car == null ? 'none' : capR(car, m.grossM * R.carPctGross), '20% down, 4-year loan at most, all car costs under 10% of gross. The rule\'s 10% also covers fuel and upkeep; this line counts only payment and insurance, so leave room for them. ' + cap(sword(car == null ? 'none' : capR(car, m.grossM * R.carPctGross))));
+  h += line('Car payment + insurance', 'no more than 10% of gross pay (20/4/10 rule)', money(m.grossM * R.carPctGross) + '<span class="pm">/mo · ' + money(m.grossCheck * R.carPctGross) + ' per check</span>', car == null ? null : !car ? 'none found yet' : money(car) + '<span class="pm">' + Math.round(car / m.grossM * 100) + '% of gross' + (carGap ? ' · ' + (carPay ? 'payment only' : 'insurance only') : '') + '</span>', carSt, '20% down, 4-year loan at most, all car costs under 10% of gross. The rule\'s 10% also covers fuel and upkeep; this line counts only payment and insurance, so leave room for them. ' + cap(sword(carSt)) + (carGap ? (carSt === 'none' ? '' : '. ') + carGap + ' If you pay one, open that bill on ' + theHome() + ', or add a bill there, with the company\'s name as your transactions show it.' : ''));
   h += line('Housing + loans + card minimums', 'no more than 36% of gross pay (28/36 rule)', money(m.grossM * R.dtiPctGross) + '<span class="pm">/mo</span>', dti == null ? null : money(dti) + '<span class="pm">' + Math.round(dti / m.grossM * 100) + '% of gross</span>', dti == null ? 'none' : capR(dti, m.grossM * R.dtiPctGross), 'What mortgage lenders call debt-to-income' + (a && a.cardPay > 0 && !cardMins ? '; add each card\'s minimum payment on ' + theHome() + ' to count cards here' : '') + '. ' + cap(sword(dti == null ? 'none' : capR(dti, m.grossM * R.dtiPctGross))));
   h += line('Retirement contributions', 'at least 15% of gross, counting what your employer adds (Fidelity\'s figure for saving from age 25; starting from zero, 18% at 30 or 23% at 35)', money(m.grossM * R.retirePctGross) + '<span class="pm">/mo · ' + money(m.grossCheck * R.retirePctGross) + ' per check, all in</span>', (p.contrib === '' && p.match === '' && !m.retireFromAccounts) ? null : Math.round(retirePct * 100) + '%<span class="pm">' + money(m.retireM + m.matchM) + '/mo ' + (m.retireFromAccounts ? '(from your 401k account, match included)' : '(you ' + Math.round(m.contrib * 100) + '% + employer ' + Math.round(m.match * 100) + '%)') + '</span>', (p.contrib === '' && p.match === '' && !m.retireFromAccounts) ? 'none' : slStatusFloor(retirePct, R.retirePctGross), (p.contrib !== '' || p.match !== '' || m.retireFromAccounts) ? (retirePct >= R.retirePctGross ? 'On track. ' : 'Raising your share to ' + Math.max(0, Math.round((R.retirePctGross - m.match) * 100)) + '% would get you there: about ' + money(Math.max(0, (R.retirePctGross - m.match - m.contrib)) * m.grossCheck) + ' more per check. ') + cap(fword(slStatusFloor(retirePct, R.retirePctGross))) : 'Enter your contribution above.');
   h += line('Emergency fund', m.efLo === 6 ? '6 to 12 months of essential expenses, since your pay varies' : '3 to 6 months of essential expenses', a && a.essentials ? money(efTargetLo, { whole: true }) + ' – ' + money(efTargetHi, { whole: true }) + '<span class="pm">essentials run ' + money(a.essentials) + '/mo</span>' : '—', (p.efBal === '' && !m.efFromAccounts) ? null : money(m.efBal) + (efMonths != null ? '<span class="pm">' + efMonths.toFixed(1) + ' months covered</span>' : ''), (p.efBal === '' && !m.efFromAccounts) || efMonths == null ? 'none' : floorS(efMonths, m.efLo), holdSplit ? 'This waits for ' + heldWhy + '. ' : (p.efBal !== '' || m.efFromAccounts) && a && a.essentials ? (m.efBal >= efTargetLo ? (m.efBal >= efTargetHi ? 'Fully funded; extra can go to retirement or goals. ' : 'Floor reached; ' + m.efHi + ' months gives more room. ') : 'To reach ' + m.efLo + ' months in a year: about ' + money((efTargetLo - m.efBal) / 12 / m.cpm) + ' per check. ') + cap(fword(floorS(efMonths, m.efLo))) : 'Enter your balance above.');
@@ -6778,9 +6818,9 @@ function renderPlan() {
   const steps = [];
   if (m.match > 0) steps.push('Contribute enough to get every dollar of your employer\'s match' + (m.contrib < m.match ? ': You are at ' + Math.round(m.contrib * 100) + '%, and a ' + Math.round(m.match * 100) + '% match takes at least ' + Math.round(m.match * 100) + '% from you (' + money((m.match - m.contrib) * m.grossCheck) + ' more per check)' : '') + '. Check your plan\'s formula: For example, a plan that adds 50 cents per dollar on the first 6% of pay gives its full 3% when you put in 6%.');
   else steps.push('If your employer matches retirement contributions, contribute enough to get all of it: A dollar-for-dollar match is an immediate 100% return, and 50 cents per dollar is 50%. Some plans ask you to stay a set time before the match is fully yours (called vesting).');
-  if (m.grossY < 71000) steps.push((m.grossY < 35500 ? 'Look at' : m.grossY < 53250 ? 'If you file taxes jointly or as head of household, look at' : 'If you file taxes jointly, look at') + ' the federal <b>Saver\'s Match</b>, which starts in 2027: It adds up to 50 cents for each dollar you put into retirement savings, up to $1,000 a year, and shrinks as income rises. Checkup, Retirement extras has the income ranges.');
+  if (m.grossY < 71000 && (!m.age || m.age >= 18)) steps.push((m.grossY < 35500 ? 'Look at' : m.grossY < 53250 ? 'If you file taxes jointly or as head of household, look at' : 'If you file taxes jointly, look at') + ' the federal <b>Saver\'s Match</b>, which starts in 2027: It adds up to 50 cents for each dollar you put into retirement savings, up to $1,000 a year, and shrinks as income rises. It is for US residents 18 or older; full-time students and anyone claimed as a dependent are left out. <button class="btn link" data-go="check:retire">Checkup, Retirement extras</button> has the income ranges.');
   steps.push('Starter emergency fund: one month of essentials' + (a && a.essentials ? ' (' + money(a.essentials, { whole: true }) + ')' : '') + ((p.efBal !== '' || m.efFromAccounts) && a && a.essentials && !holdSplit ? (m.efBal >= a.essentials ? ' — done' : ' — ' + money(a.essentials - m.efBal, { whole: true }) + ' to go') : '') + '.');
-  steps.push('Pay down high-interest debt, cards first' + (cardDebt > 0 ? ' — ' + money(cardDebt, { whole: true }) + ' on cards that charge interest' : ', when a balance carries over from month to month') + '.');
+  steps.push('Pay down high-interest debt, cards first' + (cardDebt > 0 ? ' — ' + money(cardDebt, { whole: true }) + ' on cards that charge interest' : ', when a balance carries over from month to month') + '. <button class="btn link" data-go="ahead:debts">Debt payoff</button> compares the ways to do it.');
   steps.push('Grow the emergency fund to ' + m.efLo + ' months' + (a && a.essentials ? ' (' + money(efTargetLo, { whole: true }) + ')' : '') + ((p.efBal !== '' || m.efFromAccounts) && a && a.essentials && !holdSplit ? (m.efBal >= efTargetLo ? ' — done' : ' — ' + money(Math.max(0, efTargetLo - m.efBal), { whole: true }) + ' to go') : '') + (m.efLo === 6 ? ', since your pay varies, then toward 12.' : ', then 6 months if your income is less steady.'));
   steps.push('Raise retirement to 15% of gross including the match' + ((p.contrib !== '' || p.match !== '') ? (retirePct >= R.retirePctGross ? ' — done' : ' — ' + Math.round((R.retirePctGross - retirePct) * 100) + ' points to go') : '') + '.');
   steps.push('Then goals: house down payment, car replacement fund, college, travel — ideally as named savings transfers so they show up here.');
@@ -6803,7 +6843,7 @@ function bindPlan() {
   const pb = $('#planBody');
   function applyPlanForm(quiet) {
     ensurePlan();
-    Object.assign(state.plan, { age: $('#pAge').value.trim(), freq: $('#pFreq').value, gross: $('#pGross').value.trim(), net: $('#pNet').value.trim(), contrib: $('#pContrib').value.trim(), match: $('#pMatch').value.trim(), retireBal: $('#pRetireBal').value.trim(), efBal: $('#pEfBal').value.trim() });
+    Object.assign(state.plan, { age: $('#pAge').value.trim(), freq: $('#pFreq').value, freqSet: !!state.plan.freqSet || $('#pFreq').value !== state.plan.freq, gross: $('#pGross').value.trim(), net: $('#pNet').value.trim(), contrib: $('#pContrib').value.trim(), match: $('#pMatch').value.trim(), retireBal: $('#pRetireBal').value.trim(), efBal: $('#pEfBal').value.trim() });
     save();
     if (quiet) rerender(() => { renderPlan(); renderHud(); }); else { renderPlan(); renderHud(); toast('Plan updated'); }
   }
@@ -6828,7 +6868,7 @@ function ensureAhead() {
   if (!state.balances || typeof state.balances !== 'object') state.balances = {};
 }
 function debtList() {
-  return Object.entries(state.balances).filter(([, v]) => v && +v.balance > 0).map(([k, v]) => ({ id: k, name: v.name ? (k.startsWith('card:') ? cardName(v.name) : v.name) : k, kind: v.kind || 'card', balance: +v.balance, apr: +v.apr || 0, min: +v.min || 0, limit: +v.limit || 0 }));
+  return Object.entries(state.balances).filter(([, v]) => v && +v.balance > 0).map(([k, v]) => ({ id: k, name: v.name ? (k.startsWith('card:') ? cardName(v.name) : v.name) : k, kind: v.kind || 'card', balance: +v.balance, apr: +v.apr || 0, min: +v.min || 0, minZero: !!v.minZero && !(+v.min > 0), limit: +v.limit || 0 }));
 }
 function sectionSelect(id, sections, current) {
   const key = { aheadSec: 'ahead', checkSec: 'check', moreSec: 'more' }[id] || id;
@@ -6861,9 +6901,9 @@ function renderDebts() {
   let h = '<section class="section" style="margin-top:4px"><h2>Debt payoff</h2><p class="sub">Balances come from ' + theHome() + '. Add each one\'s interest rate and minimum payment, then compare payoff orders.</p>';
   if (!debts.length) return h + '<div class="empty"><h2>No balances entered</h2><p>Add each card and loan with what you owe, or type balances on ' + theHome() + ' under Cards & loans.</p><div class="actions"><button class="btn primary" data-ahead="addAccount">Add a card or loan</button><button class="btn" data-go="hud">Go to ' + homeName() + '</button></div></div></section>';
   h += '<div class="hud-table"><div class="acct head debt"><span class="name">Debt</span><span class="num">Balance</span><span class="num">APR %</span><span class="num">Min / mo</span></div>';
-  for (const d of debts) h += '<div class="acct debt"><span class="name">' + esc(d.name) + '<span class="pm">' + (d.kind === 'card' ? 'card' : 'loan') + '</span></span><span class="num">' + money(d.balance, { whole: true }) + '</span><input type="text" inputmode="decimal" data-debt="' + esc(d.id) + '" data-field="apr" value="' + (d.apr ? esc(d.apr) : '') + '" placeholder="24.9" aria-label="APR"><input type="text" inputmode="decimal" data-debt="' + esc(d.id) + '" data-field="min" value="' + (d.min ? esc(d.min) : '') + '" placeholder="' + esc(Math.max(35, slRound2(d.balance * 0.01 + d.balance * (+d.apr || 0) / 1200)).toFixed(0)) + '" aria-label="Minimum payment"></div>';
+  for (const d of debts) h += '<div class="acct debt"><span class="name">' + esc(d.name) + '<span class="pm">' + (d.kind === 'card' ? 'card' : 'loan') + '</span></span><span class="num">' + money(d.balance, { whole: true }) + '</span><input type="text" inputmode="decimal" data-debt="' + esc(d.id) + '" data-field="apr" value="' + (d.apr ? esc(d.apr) : '') + '" placeholder="24.9" aria-label="APR"><input type="text" inputmode="decimal" data-debt="' + esc(d.id) + '" data-field="min" value="' + (d.min ? esc(d.min) : d.minZero ? '0' : '') + '" placeholder="' + esc(Math.max(35, slRound2(d.balance * 0.01 + d.balance * (+d.apr || 0) / 1200)).toFixed(0)) + '" aria-label="Minimum payment"></div>';
   const noApr = debts.filter(d => d.balance > 0 && !(+d.apr > 0));
-  h += '</div><p class="hint">Blank minimum = 1% of the balance plus a month\'s interest (at least $35), a common card formula. Your statement shows your real minimum, so type that in when you can.' + (noApr.length ? ' Interest needs each rate: ' + noApr.map(d => esc(d.name)).join(', ') + (noApr.length === 1 ? ' counts' : ' count') + ' as 0% until you add one.' : '') + '</p><div class="actions" style="margin-top:0"><button class="btn small" data-ahead="addAccount">Add a card or loan</button></div>';
+  h += '</div><p class="hint">Blank minimum = 1% of the balance plus a month\'s interest (at least $35), a common card formula. Your statement shows your real minimum, so type that in when you can. For a loan with no payment due yet (while you are in school, for example), type 0.' + (noApr.length ? ' Interest needs each rate: ' + noApr.map(d => esc(d.name)).join(', ') + (noApr.length === 1 ? ' counts' : ' count') + ' as 0% until you add one.' : '') + '</p><div class="actions" style="margin-top:0"><button class="btn small" data-ahead="addAccount">Add a card or loan</button></div>';
   h += '<div class="grid2"><label class="flabel">Extra per month, on top of minimums <input type="text" inputmode="decimal" id="debtExtra" value="' + esc(c.extra) + '" placeholder="0"></label><label class="flabel">Order <select id="debtMethod"><option value="avalanche"' + (c.method !== 'snowball' ? ' selected' : '') + '>Avalanche: highest rate first</option><option value="snowball"' + (c.method === 'snowball' ? ' selected' : '') + '>Snowball: smallest balance first</option></select></label></div>';
   const extra = num(c.extra);
   const minOnly = slDebtPlan(debts, 0, 'minimum'), ava = slDebtPlan(debts, extra, 'avalanche'), snow = slDebtPlan(debts, extra, 'snowball');
@@ -6872,7 +6912,7 @@ function renderDebts() {
   const total = debts.reduce((a, d) => a + d.balance, 0);
   h += '<section class="section"><h2>Three ways to pay ' + money(total, { whole: true }) + '</h2><div class="hud-table"><div class="bill head"><span class="name">Approach</span><span class="num">Debt-free</span><span class="num">Interest paid</span></div>';
   for (const [name, r, note] of [['Minimums only', minOnly, 'paying today\'s minimum every month'], ['Avalanche', ava, 'highest rate first; least interest'], ['Snowball', snow, 'smallest balance first; quickest wins']]) {
-    h += '<div class="bill plan' + (name.toLowerCase() === method ? ' chosen' : '') + '"><span class="name">' + name + '<span class="pm">' + note + '</span></span><span class="num">' + (r.months ? r.months + ' mo<span class="pm">' + when(r.months) + '</span>' : '—<span class="pm">payments never catch the interest</span>') + '</span><span class="num actual">' + (r.months ? money(r.interest, { whole: true }) : 'keeps growing') + '</span></div>';
+    h += '<div class="bill plan' + (name.toLowerCase() === method ? ' chosen' : '') + '"><span class="name">' + name + '<span class="pm">' + note + '</span></span><span class="num">' + (r.months ? r.months + ' mo<span class="pm">' + when(r.months) + '</span>' : '—<span class="pm">' + (debts.some(d => d.minZero && d.balance > 0) && debts.every(d => d.minZero || !(d.min > 0) || d.min > d.balance * d.apr / 1200) ? 'one debt has no payment due yet, so its interest adds up' : 'payments never catch the interest') + '</span>') + '</span><span class="num actual">' + (r.months ? money(r.interest, { whole: true }) : 'keeps growing') + '</span></div>';
   }
   h += '</div>';
   if (minOnly.months && chosen.months && (minOnly.months > chosen.months || minOnly.interest - chosen.interest >= 1)) h += '<p class="hud-note">' + (extra ? money(extra, { whole: true }) + ' extra a month in ' : 'The ') + method + ' order saves about ' + money(minOnly.interest - chosen.interest, { whole: true }) + ' in interest and finishes ' + (minOnly.months - chosen.months) + ' months sooner than minimums only.</p>';
@@ -7018,9 +7058,11 @@ function cashEvents(today, to) {
 function renderCash() {
   const c = state.cash; const today = slTodayISO(); const to = slAddDays(today, 30);
   const pay = slPaydayPattern(state.txns);
+  // the figures start from the typed balance: its age in days (null when it was typed before the day was saved)
+  const bAge = c.balance !== '' && /^\d{4}-\d{2}-\d{2}$/.test(c.balanceDate || '') ? Math.max(0, slDaysFromISO(today) - slDaysFromISO(c.balanceDate)) : null, bOld = c.balance !== '' && bAge !== 0;
   let h = '<section class="section" style="margin-top:4px"><h2>Safe to spend</h2><p class="sub">Today\'s checking balance, minus what is due before the next payday, minus a cushion, is what is safe to spend.</p>';
-  const cashSummary = c.balance !== '' ? 'Balance ' + money(num(c.balance), { whole: true }) + ' · cushion ' + money(num(c.buffer), { whole: true }) + (c.nextPay ? ' · next payday ' + esc(slFmtDateShort(c.nextPay)) : (pay ? ' · paydays detected' : '')) : 'Enter today\'s balance to start';
-  h += setupBlock('cash', 'Balance & paydays', cashSummary, c.balance !== '', '<form id="cashForm" class="form" style="margin-top:10px"><div class="grid3">' +
+  const cashSummary = c.balance !== '' ? 'Balance ' + money(num(c.balance), { whole: true }) + (bAge !== null ? ' typed ' + esc(slFmtDateShort(c.balanceDate)) : '') + ' · cushion ' + money(num(c.buffer), { whole: true }) + (c.nextPay ? ' · next payday ' + esc(slFmtDateShort(c.nextPay)) : (pay ? ' · paydays detected' : '')) : 'Enter today\'s balance to start';
+  h += setupBlock('cash', 'Balance & paydays', cashSummary, c.balance !== '' && !bOld, '<form id="cashForm" class="form" style="margin-top:10px"><div class="grid3">' +
     '<label>Checking balance today <input type="text" inputmode="decimal" id="cBal" value="' + esc(c.balance) + '" placeholder="0.00"></label>' +
     '<label>Cushion to keep <input type="text" inputmode="decimal" id="cBuf" value="' + esc(c.buffer) + '" placeholder="200"></label>' +
     '<label>Take-home per check <input type="text" inputmode="decimal" id="cPay" value="' + esc(c.payNet) + '" placeholder="' + (pay ? 'seen: ' + money(pay.typical, { whole: true }) : '0.00') + '"></label>' +
@@ -7031,11 +7073,16 @@ function renderCash() {
   const buffer = num(c.buffer);
   const pr = slProject(events, num(c.balance), today, to, buffer);
   const safeSt = pr.safe < 0 ? 'bad' : pr.safe < buffer ? 'warn' : 'good';
-  h += '<div class="figures hud"><div class="figure"><div class="label">Safe to spend</div><div class="value ' + (pr.safe < 0 ? 'out' : 'in') + '">' + money(Math.max(0, pr.safe)) + '</div><div class="delta">' + (pr.nextPayday ? 'until payday ' + esc(slFmtDateShort(pr.nextPayday)) : 'no payday in the next 30 days') + '</div></div>' +
+  if (bOld) h += '<div class="notice">' + (bAge === null ? 'These figures start from a balance typed on an earlier visit (' + money(num(c.balance)) + ').' : 'These figures start from the balance typed on ' + esc(slFmtDate(c.balanceDate)) + ' (' + money(num(c.balance)) + '), ' + bAge + (bAge === 1 ? ' day' : ' days') + ' ago.') + ' Type today\'s checking balance above for a current answer. <button class="btn link" data-ahead="balToday">It is still ' + money(num(c.balance)) + ' today</button></div>';
+  h += '<div class="figures hud"><div class="figure"><div class="label">Safe to spend</div><div class="value ' + (pr.safe < 0 ? 'out' : bOld ? '' : 'in') + '">' + money(Math.max(0, pr.safe)) + '</div><div class="delta">' + (pr.nextPayday ? 'until payday ' + esc(slFmtDateShort(pr.nextPayday)) : 'no payday in the next 30 days') + '</div></div>' +
     '<div class="figure"><div class="label">Lowest point</div><div class="value ' + (pr.min < 0 ? 'out' : pr.min < buffer ? '' : '') + '">' + money(pr.min) + '</div><div class="delta">' + (pr.rows.length ? 'on ' + esc(slFmtDateShort(pr.minDate)) : '') + '</div></div>' +
     '<div class="figure"><div class="label">In 30 days</div><div class="value ' + (pr.end < 0 ? 'out' : '') + '">' + money(pr.end) + '</div><div class="delta">after everything listed</div></div></div>';
-  if (pr.safe < 0) h += '<div class="notice">Short by ' + money(-pr.safe) + ' before the next payday, counting the cushion. Something below needs to move, or the cushion shrinks.</div>';
-  else if (pr.min < 0) h += '<div class="notice">The balance dips below zero on ' + esc(slFmtDate(pr.minDate)) + '. A bill lands before the paycheck that covers it.</div>';
+  const upTo = pr.rows.filter(x => !pr.nextPayday || x.date <= pr.nextPayday), spanText = pr.nextPayday ? 'through the next payday' : 'in the next 30 days';
+  const below = upTo.find(x => x.balance < 0 && x.amount < 0), low = upTo.reduce((m, x) => x.balance < m.balance ? x : m, { balance: num(c.balance), date: today });
+  if (below) h += '<div class="notice">Your balance goes below zero on ' + esc(slFmtDate(below.date)) + ', when ' + esc(below.label) + ' (' + money(-below.amount) + ') comes out. Three things to try: Ask for a later due date on a bill, hold spending that can wait until payday, and open <button class="btn link" data-go="check:human">When to see a human</button> for free help with bills.</div>';
+  else if (pr.safe < 0 && low.balance < buffer) h += '<div class="notice">Your balance stays at zero or more ' + spanText + ', and its lowest point, ' + money(low.balance) + ' on ' + esc(slFmtDate(low.date)) + ', is ' + money(buffer - low.balance) + ' under your ' + money(buffer) + ' cushion. The cushion is yours to set: Change it under Balance & paydays above.</div>';
+  else if (pr.safe < 0) h += '<div class="notice">To be careful, Safe to spend sets today\'s balance alone against everything due ' + spanText + '. With the money that comes in first, the list below stays at or above your cushion ' + spanText + '.</div>';
+  if (!below && pr.min < 0) h += '<div class="notice">The balance dips below zero on ' + esc(slFmtDate(pr.minDate)) + '. A bill lands before the paycheck that covers it.</div>';
   if (pr.rows.length) {
     h += '<div class="hud-table" style="margin-top:12px"><div class="cf head"><span>Date</span><span>What</span><span class="num">Amount</span><span class="num">Balance</span></div>';
     for (const r of pr.rows) h += '<div class="cf' + (r.balance < 0 ? ' bad' : r.balance < buffer ? ' warn' : '') + '"><span>' + esc(slFmtDateShort(r.date)) + '</span><span>' + esc(r.label) + '</span><span class="num ' + (r.amount < 0 ? 'out' : 'in') + '">' + money(r.amount, { signed: true }) + '</span><span class="num">' + money(r.balance) + '</span></div>';
@@ -7091,15 +7138,15 @@ function bindAhead() {
     const t = e.target;
     if (t.id === 'aheadSec') { state.ui.aheadSec = t.value; openSetups.clear(); renderAhead(); return; }
     if (t.closest('#cashForm')) { keepOpen(e); applyCashForm(true); return; }
-    if (t.dataset.debt) { const v = state.balances[t.dataset.debt]; if (v) { v[t.dataset.field] = num(t.value); save(); rerender(renderAhead); } return; }
+    if (t.dataset.debt) { const v = state.balances[t.dataset.debt]; if (v) { v[t.dataset.field] = num(t.value); if (t.dataset.field === 'min') { if (/\d/.test(t.value) && num(t.value) === 0) v.minZero = true; else delete v.minZero; } save(); rerender(renderAhead); } return; }
     if (t.id === 'debtExtra') { state.cash.extra = t.value.trim(); save(); rerender(renderAhead); return; }
     if (t.id === 'debtMethod') { state.cash.method = t.value; save(); rerender(renderAhead); return; }
   });
-  function applyCashForm(quiet) { Object.assign(state.cash, { balance: $('#cBal').value.trim(), buffer: $('#cBuf').value.trim(), payNet: $('#cPay').value.trim(), nextPay: $('#cNext').value.trim() }); save(); if (quiet) rerender(renderAhead); else renderAhead(); }
+  function applyCashForm(quiet) { const nb = $('#cBal').value.trim(); if (nb !== state.cash.balance) state.cash.balanceDate = nb === '' ? '' : slTodayISO(); Object.assign(state.cash, { balance: nb, buffer: $('#cBuf').value.trim(), payNet: $('#cPay').value.trim(), nextPay: $('#cNext').value.trim() }); save(); if (quiet) rerender(renderAhead); else renderAhead(); }
   ab.addEventListener('submit', e => { if (e.target.id !== 'cashForm') return; e.preventDefault(); applyCashForm(false); });
   ab.addEventListener('click', e => {
     const act = e.target.closest('[data-ahead]');
-    if (act) { if (act.dataset.ahead === 'addAccount') openAccountAdd(); if (act.dataset.ahead === 'addGoal') openGoalEdit(null); if (act.dataset.ahead === 'addEf') { const m = planModel(); openGoalEdit(null, { name: 'Emergency fund', target: m.act ? String(Math.round(m.act.essentials * m.efLo)) : '', saved: state.plan.efBal || '', kw: 'savings' }); } return; }
+    if (act) { if (act.dataset.ahead === 'balToday') { state.cash.balanceDate = slTodayISO(); save(); renderAhead(); const f = $('#aheadBody h2'); if (f) { f.tabIndex = -1; f.focus({ preventScroll: true }); } return; } if (act.dataset.ahead === 'addAccount') openAccountAdd(); if (act.dataset.ahead === 'addGoal') openGoalEdit(null); if (act.dataset.ahead === 'addEf') { const m = planModel(); openGoalEdit(null, { name: 'Emergency fund', target: m.act ? String(Math.round(m.act.essentials * m.efLo)) : '', saved: state.plan.efBal || '', kw: 'savings' }); } return; }
     const sink = e.target.closest('[data-sink]'); if (sink) { const x = yearlyBills().find(y => y.b.id === sink.dataset.sink); if (x) openGoalEdit(null, { name: x.b.name, target: String(Math.round(x.st.expected)), by: x.st.next.slice(0, 7) }); return; }
     const row = e.target.closest('.bill[data-goal]'); if (row) openGoalEdit(row.dataset.goal);
   });
@@ -8071,9 +8118,11 @@ function bind() {
     const sign = $('#mType').value === 'income' ? 1 : -1;
     const cat = $('#mCat').value;
     const t = makeTxn({ date: d, desc: $('#mDesc').value, amount: sign * Math.abs(a.value), note: $('#mNote').value, account: $('#mAccount').value, category: cat || null, lock: !!cat }, '', 'manual');
+    // typed as money in, with the category left on automatic and no rule that names it: money in
+    if (!cat && sign > 0 && t.category === 'Uncategorized') t.category = 'Income';
     state.txns.push(t); recentAdds.unshift(t); state.ui.lastAccount = t.account;
     save(); renderAll();
-    $('#mDesc').value = ''; $('#mAmount').value = ''; $('#mNote').value = ''; $('#mCat').value = ''; suggestCat();
+    $('#mDesc').value = ''; $('#mAmount').value = ''; $('#mNote').value = ''; $('#mCat').value = ''; $('#mType').value = 'expense'; suggestCat();
     toast('Added ' + money(t.amount, { signed: true }) + ' · ' + t.category);
     $('#mDesc').focus();
   });
@@ -8175,7 +8224,7 @@ function bind() {
     if (e.target.id === 'catForm') { const name = $('#newCatName').value.trim(); if (!name) return; if (catMap[name]) { toast('That category already exists', true); return; } state.customCats.push({ name, color: $('#newCatColor').value }); refreshCats(); save(); renderRules(); toast('Category added'); }
   });
   rb.addEventListener('click', e => {
-    const dr = e.target.closest('[data-delrule]'); if (dr) { state.rules = state.rules.filter(r => r.kw !== dr.dataset.delrule); compileRules(); save(); renderRules(); return; }
+    const dr = e.target.closest('[data-delrule]'); if (dr) { const gone = state.rules.filter(r => r.kw === dr.dataset.delrule && r.cat === 'Income').map(r => slMakeRule(r.kw, '').re); state.rules = state.rules.filter(r => r.kw !== dr.dataset.delrule); compileRules(); let n = 0; for (const re of gone) for (const t of state.txns) if (!t.lock && t.category === 'Income' && (re.test(t.desc) || re.test(t.merchant)) && recategorize(t, true)) n++; save(); if (n) renderAll(); renderRules(); return; }
     const dc = e.target.closest('[data-delcat]'); if (dc) { const name = dc.dataset.delcat; state.customCats = state.customCats.filter(c => c.name !== name); delete state.catOverrides[name]; delete state.budgets[name]; state.rules = state.rules.filter(r => r.cat !== name); refreshCats(); compileRules(); save(); renderRules(); return; }
     if (e.target.id === 'applyUncat') { let n = 0; for (const t of state.txns) if (t.category === 'Uncategorized' && recategorize(t, true)) n++; save(); renderAll(); renderRules(); toast(n + ' transactions categorized'); }
     if (e.target.id === 'applyAll') armConfirm(e.target, 'Tap again to replace hand-set categories', () => { let n = 0; for (const t of state.txns) { t.lock = false; if (recategorize(t, true)) n++; } save(); renderAll(); renderRules(); toast(n + ' transactions changed'); });
