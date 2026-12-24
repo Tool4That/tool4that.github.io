@@ -13,6 +13,8 @@ A category with a "nav_label" (Cybersecurity, Languages) gets the site bar, comp
 own page and its series pages (HUB_SYS): each card takes the tint, band, and name chip of its tool's "system" ("none" for
 a Languages tool: plain green page, plain card). Its own page shows one tab per section (TABS) when it has sections. Those pages alone run script of their own: the bar's menus and the tabs, each pinned by its SHA-256 in
 the page's policy. Every other page stays plain and script-free, apart from the privacy card below.
+A category with a "parent" (a trade under Skilled trades) is listed on its parent's page, one card each (child_card),
+in place of a tile of its own on the home page; it gets its own page, site bar, and tabs once it has a tool.
 site.json (optional, read only, shared with prepare_tool.py) holds site-wide text: "privacy_notice", the one-time
 privacy card at the end of every page (prep.privacy_block, the same markup and script as on the tool pages; its script
 is pinned in every hub page's policy while the card is on, and with "on": false every page keeps its bytes from before
@@ -34,7 +36,10 @@ _spec = importlib.util.spec_from_file_location("prepare_tool", ROOT / "prepare_t
 prep = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(prep)
 def hub_nav(cat, here, current):
-    return prep.nav_block(cfg, cat, here, current) if prep.nav_category(cfg, cat) else ""
+    """The site bar of a hub page. A parent category goes without one until it or a child has a tool: until then the
+    bar would hold one link, to the very page it sits on."""
+    if not prep.nav_category(cfg, cat) or (kids_of(cat) and not family_tools(cat)): return ""
+    return prep.nav_block(cfg, cat, here, current)
 def csp_for(*scripts):
     """The hub policy, with script-src pinning each script's text (CSP alone when there are none). While site.json's
     privacy card is on, every hub page carries its script (prep.PN_SCRIPT), so every policy pins it too."""
@@ -58,6 +63,9 @@ ICONS = {
     "map": '<path d="M6.5 9.5l6.3-2.5 6.4 2.5 6.3-2.5v15.5l-6.3 2.5-6.4-2.5-6.3 2.5z" fill="none" stroke="#fff" stroke-width="2.4" stroke-linejoin="round"/><path d="M12.8 7v15.5M19.2 9.5V25" stroke="#fff" stroke-width="2.4"/>',
     "sparkle": '<path d="M14.5 5.5c.9 5.6 3.4 8.1 9 9-5.6.9-8.1 3.4-9 9-.9-5.6-3.4-8.1-9-9 5.6-.9 8.1-3.4 9-9z" fill="#fff"/><path d="M24.5 20.5c.35 2.2 1.3 3.15 3.5 3.5-2.2.35-3.15 1.3-3.5 3.5-.35-2.2-1.3-3.15-3.5-3.5 2.2-.35 3.15-1.3 3.5-3.5z" fill="#fff"/>',
     "speech": '<path d="M14.5 5.5h11a1.6 1.6 0 0 1 1.6 1.6v7.3a1.6 1.6 0 0 1-1.6 1.6H25v3.2l-3.6-3.2h-6.9a1.6 1.6 0 0 1-1.6-1.6V7.1a1.6 1.6 0 0 1 1.6-1.6z" fill="none" stroke="#fff" stroke-width="2.2" stroke-linejoin="round"/><path d="M6.5 11.5h11.2a1.6 1.6 0 0 1 1.6 1.6v7.6a1.6 1.6 0 0 1-1.6 1.6h-6.4l-3.8 3.4v-3.4h-1a1.6 1.6 0 0 1-1.6-1.6v-7.6a1.6 1.6 0 0 1 1.6-1.6z" fill="#fff" stroke="#0A7552" stroke-width="1.6" stroke-linejoin="round"/><text x="12.1" y="20.4" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-weight="700" font-size="9" fill="#0A7552">A</text>',
+    "car": '<path d="M7 21H5.2v-4.6l3-1 2.7-4.7a2 2 0 0 1 1.7-1h5.9a2 2 0 0 1 1.6.8l3.7 4.9 2.6.8a1.6 1.6 0 0 1 1.1 1.5V21h-1.8M13.5 21h5" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><circle cx="10.2" cy="21.2" r="2.6" fill="none" stroke="#fff" stroke-width="2.4"/><circle cx="21.8" cy="21.2" r="2.6" fill="none" stroke="#fff" stroke-width="2.4"/>',
+    "bolt": '<path d="M18 5.5L8.5 18H15l-1.5 8.5L23.5 14H17z" fill="none" stroke="#fff" stroke-width="2.6" stroke-linejoin="round"/>',
+    "thermometer": '<path d="M16.4 17.6V8.8a2.9 2.9 0 0 0-5.8 0v8.8a5 5 0 1 0 5.8 0z" fill="none" stroke="#fff" stroke-width="2.4" stroke-linejoin="round"/><circle cx="13.5" cy="21.6" r="2" fill="#fff"/><path d="M13.5 21V13M20.5 9h4M20.5 13.5h2.6M20.5 18h4" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/>',
     "vinyl": '<circle cx="16" cy="16" r="10" fill="none" stroke="#fff" stroke-width="2.6"/><circle cx="16" cy="16" r="3.2" fill="#fff"/><path d="M16 9.6a6.4 6.4 0 0 1 6.4 6.4" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/>',
 }
 def mark(icon="four", size=32):
@@ -632,7 +640,7 @@ CAT_SLUGS, SER_SLUGS = {c["slug"] for c in CATS}, {s["slug"] for s in SERIES}
 SITE_LINKS = (("accessibility", "Accessibility"), ("changes", "What changed"), ("schools", "For schools"))
 RESERVED = {"all", "give"} | {s for s, _ in SITE_LINKS}
 SEC_KEYS = {(sec["category"], sec["slug"]) for sec in SECTIONS}
-problems = []
+problems = prep.category_problems(cfg)   # each "parent", and a section slug that two categories share
 for sec in SECTIONS:
     if sec.get("category") not in CAT_SLUGS: problems.append(f'section "{sec.get("slug")}": unknown category "{sec.get("category")}"')
 for s in SERIES:
@@ -910,6 +918,17 @@ for t in cfg["tools"]:
         refresh(x)
 def tools_in(slug): return [t for t in cfg["tools"] if t.get("category") == slug]
 def in_series(slug): return [t for t in cfg["tools"] if t.get("series") == slug]
+def kids_of(cat): return prep.child_categories(cfg, cat)
+def family_tools(cat): return tools_in(cat) + [t for k in kids_of(cat) for t in tools_in(k["slug"])]   # a parent's own and its children's
+def in_text(title): return title if title[1:2].isupper() else title[:1].lower() + title[1:]   # a title inside a sentence ("CNC" stays as it is)
+def described(c):
+    """A category's description, a parent's CHILD_KEY swapped for its children's titles, so each title is typed once."""
+    kids = [in_text(k["title"]) for k in kids_of(c["slug"])]
+    return c["description"].replace(prep.CHILD_KEY, oxford(kids)) if kids else c["description"]
+def count(n): return f'{n} tool{"s" if n != 1 else ""}'
+WAITING = "In the works"   # a category whose first tool is still to come
+# the categories in page order, each parent's children right after it; a child without a tool has no page, so it is left out
+OPEN_CATS = [x for c in CATS if "parent" not in c for x in [c] + [k for k in kids_of(c["slug"]) if tools_in(k["slug"])]]
 def series_in(cat): return [s for s in SERIES if s["category"] == cat and in_series(s["slug"])]
 def loose_in(cat, sec=None): return [t for t in cfg["tools"] if t.get("category") == cat and not t.get("series") and (sec is None or t.get("section") == sec)]
 def series_in_sec(cat, sec): return [s for s in SERIES if s["category"] == cat and s.get("section") == sec and in_series(s["slug"])]
@@ -946,12 +965,14 @@ total = len(cfg["tools"])
 
 # ---- home: pick a category
 def tile(c):
-    n = len(tools_in(c["slug"]))
+    """A category's tile: its count, then its sections (or its series). A parent counts its children's tools too and
+    names the children that have a page, or, while none has, every child as in the works."""
+    n = len(family_tools(c["slug"]))
     secs = sections_in(c["slug"])
-    groups = secs if secs else series_in(c["slug"])
+    groups = (secs if secs else series_in(c["slug"])) + [k for k in kids_of(c["slug"]) if tools_in(k["slug"]) or not n]
     names = "".join(f" &middot; {e(g['title'])}" for g in groups)
     return (f'      <li class="tile"><a href="{e(c["slug"])}/">{mark(c.get("icon", "four"), 48)}<span class="tile-body"><span class="tile-t">{e(c["title"])}</span>'
-            f'<span class="tile-s">{e(c["tagline"])}</span><span class="tile-n">{n} tool{"s" if n != 1 else ""}{names} &rarr;</span></span></a></li>\n')
+            f'<span class="tile-s">{e(c["tagline"])}</span><span class="tile-n">{count(n) if n else WAITING}{names} &rarr;</span></span></a></li>\n')
 def give_card():
     """The home page's Give back card (splash "card" or "both"), full width under the category cards."""
     if SPLASH not in ("card", "both"): return ""
@@ -977,7 +998,7 @@ home = head(title, desc, SITE + "/", SITE + "/og-image.png", GIVE_CARD_CSS if SP
   <section aria-labelledby="h-pick">
     <h2 id="h-pick">Pick a category</h2>
     <ul class="tiles">
-{"".join(tile(c) for c in CATS)}    </ul>
+{"".join(tile(c) for c in CATS if "parent" not in c)}    </ul>
     <p class="all-link">Or <a href="all/">browse all {total} tools on one page</a>.</p>
   </section>
 """ + give_card() + HOW + "</main>\n" + foot("./")
@@ -1047,6 +1068,33 @@ def series_card(s, base, lvl):
 {ack(s, base, "        ")}        <div class="actions"><a class="btn primary" href="{base}{e(s['slug'])}/">Open {e(s['title'])}</a><span class="count">{len(ts)} {e(s.get('tile_noun', 'tools'))}</span></div>
       </li>
 """
+# A parent category's page (Skilled trades): one compact card per child, under the parent's own tools. A child with a
+# tool has a page, so its card carries Open and a Details; until then the card says "In the works" and leads nowhere.
+# The style goes only to a page that shows such cards, so every other hub page keeps its bytes.
+CHILD_CARD_CSS = """
+.works { display: inline-flex; align-items: center; min-height: 44px; margin: 0; padding: 0 14px; border: 1.5px dashed var(--muted); border-radius: 5px; color: var(--ink-2); font-weight: 700; font-size: 14.5px; }
+.tool.wait { padding-bottom: 16px; }
+html.cards-on li.tool.wait { cursor: auto; }
+"""
+def child_card(c, base, lvl):
+    n, title = len(tools_in(c["slug"])), e(c["title"])
+    nm = f'<span class="vh">: {title}</span>'   # as on the compact card: "Open: Electrical"
+    name = f'<a href="{base}{e(c["slug"])}/">{title}</a>' if n else title
+    return (f'      <li class="tool{"" if n else " wait"}">\n'
+            f'        <div class="tool-head">{mark(c.get("icon", "four"), 40)}<div><h{lvl} class="tool-name">{name}</h{lvl}><p class="tagline">{e(c["tagline"])}</p></div></div>\n'
+            + (f'        <div class="actions"><a class="btn primary" href="{base}{e(c["slug"])}/">Open{nm}</a></div>\n'
+               f'        <details class="more"><summary>Details{nm}</summary><div class="more-body">\n'
+               f'          <p class="desc">{e(described(c))}</p>\n          <p class="meta">{count(n)}</p>\n        </div></details>\n' if n else
+               f'        <div class="actions"><p class="works">{WAITING}</p></div>\n')
+            + '      </li>\n')
+def child_cards(c, base, lvl):
+    """The cards of a parent's children, then the parent's note in full view: on Skilled trades it says who stands
+    beside a learner at real wiring, gas, and vehicles, and that is read before a card is opened."""
+    return (f'    <ul class="tools" aria-label="{e(c["nav_label"])}">\n' + "".join(child_card(k, base, lvl) for k in kids_of(c["slug"])) + "    </ul>\n" + note(c)) if kids_of(c["slug"]) else ""
+def waiting_line(c):
+    """On /all/, under a parent: the children whose first tool is still to come, which have no heading there."""
+    kids = [in_text(k["title"]) for k in kids_of(c["slug"]) if not tools_in(k["slug"])]
+    return f'    <p class="cat-note">{WAITING}: {e(oxford(kids))}.</p>\n' if kids else ""
 # the Cyber Start briefs (cyber/briefs/, see the README), linked from the Cyber page's About; each link shows once its file is in that folder
 BRIEFS = (("cyber-start-learners.pdf", "Cyber Start for learners", "PDF"), ("cyber-start-coaches.pdf", "Cyber Start for coaches", "PDF"),
           ("cyber-start-coaches.pptx", "the coach slides to present", "PowerPoint"))
@@ -1137,12 +1185,17 @@ def hub_hero(title, line, crumb="", tabs="", source=None, cat=None):
 {tabs}  </div>
 </header>
 """
-for c in CATS:
+for c in OPEN_CATS:
+    kids = kids_of(c["slug"])
     colored = bool(prep.nav_category(cfg, c["slug"]))   # system colors, the bar's menus, the tabs, and the cards' clicks go with the site bar
     tabbed = colored and bool(sections_in(c["slug"]))
     secs = sections_in(c["slug"]) if tabbed else []
     resume = resume_script(c) if tabbed else ""
-    hero = (hub_hero(c["title"], c["tagline"], '<p class="crumb"><a href="../">&larr; All categories</a></p>', tab_nav(c, secs) if tabbed else "", cat=c["slug"]) if colored else f"""<header class="hero small">
+    bar = hub_nav(c["slug"], c["slug"] + "/", ("category", c["slug"]))
+    clicks = colored and bool(family_tools(c["slug"]))   # CARDS opens a card's Details, which a card in the works lacks
+    # the link up: to the parent's page from a child, else to the home page
+    up = next(((f'../{p["slug"]}/', p["title"]) for p in CATS if p["slug"] == c.get("parent")), ("../", "All categories"))
+    hero = (hub_hero(c["title"], c["tagline"], f'<p class="crumb"><a href="{e(up[0])}">&larr; {e(up[1])}</a></p>', tab_nav(c, secs) if tabbed else "", cat=c["slug"]) if colored else f"""<header class="hero small">
   <div class="wrap">
     {top("../")}
     <p class="crumb"><a href="../">&larr; All categories</a></p>
@@ -1151,14 +1204,14 @@ for c in CATS:
   </div>
 </header>
 """)
-    page = head(f"{c['title']} | {cfg['name']}", c["description"], f"{SITE}/{c['slug']}/", SITE + "/og-image.png",
-                (HUB_SYS if colored else "") + (SERIES_CARD_CSS if any(s.get("tile") for s in series_in(c["slug"])) and not sections_in(c["slug"]) else "") + ack_css(series_in(c["slug"])) + native_css(c),
-                csp_for(*([prep.NAV_HUB_SCRIPT] if colored else []), *([TABS] if tabbed else []), *([resume] if resume else []), *([CARDS] if colored else []))) + f"""<body>{hub_nav(c["slug"], c["slug"] + "/", ("category", c["slug"]))}
+    page = head(f"{c['title']} | {cfg['name']}", described(c), f"{SITE}/{c['slug']}/", SITE + "/og-image.png",
+                (HUB_SYS if colored else "") + (SERIES_CARD_CSS if any(s.get("tile") for s in series_in(c["slug"])) and not sections_in(c["slug"]) else "") + ack_css(series_in(c["slug"])) + native_css(c) + (CHILD_CARD_CSS if kids else ""),
+                csp_for(*([prep.NAV_HUB_SCRIPT] if bar else []), *([TABS] if tabbed else []), *([resume] if resume else []), *([CARDS] if clicks else []))) + f"""<body>{bar}
 {hero}<main class="wrap">
   <section aria-label="{e(c['title'])} tools">
-{listing(c, "../", 2, sectioned=True, colored=colored, tabbed=tabbed, tiles=True)}  </section>
-{changed(c["slug"]) + about(c, prep.nav_category(cfg, c["slug"])["nav_label"], c["slug"], briefs(c)) if colored else ""}</main>
-""" + (f"<script>{TABS}</script>\n" if tabbed else "") + (f"<script>{resume}</script>\n" if resume else "") + (f"<script>{CARDS}</script>\n" if colored else "") + foot("../")
+{listing(c, "../", 2, sectioned=True, colored=colored, tabbed=tabbed, tiles=True)}{child_cards(c, "../", 2)}  </section>
+{changed(c["slug"]) + about({} if kids else c, c["nav_label"], c["slug"], f'    <p class="cat-note">{e(described(c))}</p>' + chr(10) if kids else briefs(c)) if colored else ""}</main>
+""" + (f"<script>{TABS}</script>\n" if tabbed else "") + (f"<script>{resume}</script>\n" if resume else "") + (f"<script>{CARDS}</script>\n" if clicks else "") + foot("../")
     (ROOT / c["slug"]).mkdir(exist_ok=True)
     (ROOT / c["slug"] / "index.html").write_text(page, encoding="utf-8", newline="\n")
 for s in SERIES:
@@ -1193,7 +1246,7 @@ for s in SERIES:
 """ + foot("../")
     (ROOT / s["slug"]).mkdir(exist_ok=True)
     (ROOT / s["slug"] / "index.html").write_text(page, encoding="utf-8", newline="\n")
-allpage = head(f"All tools | {cfg['name']}", f"Every {cfg['name']} tool on one page: " + ", ".join(c["title"].lower() for c in CATS) + ".", SITE + "/all/", SITE + "/og-image.png", ack_css([s for s in SERIES if in_series(s["slug"])])) + f"""<body>
+allpage = head(f"All tools | {cfg['name']}", f"Every {cfg['name']} tool on one page: " + ", ".join(c["title"].lower() for c in OPEN_CATS) + ".", SITE + "/all/", SITE + "/og-image.png", ack_css([s for s in SERIES if in_series(s["slug"])])) + f"""<body>
 <header class="hero small">
   <div class="wrap">
     {top("../")}
@@ -1203,7 +1256,7 @@ allpage = head(f"All tools | {cfg['name']}", f"Every {cfg['name']} tool on one p
   </div>
 </header>
 <main class="wrap">
-""" + "".join(f'  <section aria-labelledby="h-{e(c["slug"])}">\n    <h2 id="h-{e(c["slug"])}"><a href="../{e(c["slug"])}/">{e(c["title"])}</a></h2>\n' + listing(c, "../", 3) + "  </section>\n" for c in CATS) + "</main>\n" + foot("../")
+""" + "".join(f'  <section aria-labelledby="h-{e(c["slug"])}">\n    <h2 id="h-{e(c["slug"])}"><a href="../{e(c["slug"])}/">{e(c["title"])}</a></h2>\n' + listing(c, "../", 3) + waiting_line(c) + "  </section>\n" for c in OPEN_CATS) + "</main>\n" + foot("../")
 (ROOT / "all").mkdir(exist_ok=True)
 (ROOT / "all" / "index.html").write_text(allpage, encoding="utf-8", newline="\n")
 
@@ -1376,7 +1429,7 @@ notfound = head(f"Page not found | {cfg['name']}", "That page doesn't exist.", S
 ARCHIVE_BOTS = ["ia_archiver", "archive.org_bot"]
 (ROOT / "robots.txt").write_text("".join(f"User-agent: {b}\nDisallow: /\n\n" for b in ARCHIVE_BOTS) + f"User-agent: *\nAllow: /\n\nSitemap: {SITE}/sitemap.xml\n", encoding="utf-8", newline="\n")
 latest = max([TODAY] + [t["updated"] for t in cfg["tools"]])
-urls = [(SITE + "/", latest), (SITE + "/all/", latest)] + [(f"{SITE}/{c['slug']}/", max([t["updated"] for t in tools_in(c["slug"])] or [TODAY])) for c in CATS] + [(f"{SITE}/{s['slug']}/", max(t["updated"] for t in in_series(s["slug"]))) for s in SERIES if in_series(s["slug"])] + [(f"{SITE}/{t['slug']}/", t["updated"]) for t in cfg["tools"]] + ([(SITE + "/give/", max([c["checked"] for c in GIVE["causes"] if c["status"] != "retired" and c.get("checked")] or [None]))] if GIVE_ON else []) + ([(SITE + "/accessibility/", ACCESS["checked"])] if ACCESS_ON else []) + ([(SITE + "/changes/", changes_sorted()[0]["date"])] if CHANGES_ON else []) + [(SITE + "/schools/", SCHOOLS_CHECKED)]
+urls = [(SITE + "/", latest), (SITE + "/all/", latest)] + [(f"{SITE}/{c['slug']}/", max([t["updated"] for t in family_tools(c["slug"])] or [TODAY])) for c in OPEN_CATS] + [(f"{SITE}/{s['slug']}/", max(t["updated"] for t in in_series(s["slug"]))) for s in SERIES if in_series(s["slug"])] + [(f"{SITE}/{t['slug']}/", t["updated"]) for t in cfg["tools"]] + ([(SITE + "/give/", max([c["checked"] for c in GIVE["causes"] if c["status"] != "retired" and c.get("checked")] or [None]))] if GIVE_ON else []) + ([(SITE + "/accessibility/", ACCESS["checked"])] if ACCESS_ON else []) + ([(SITE + "/changes/", changes_sorted()[0]["date"])] if CHANGES_ON else []) + [(SITE + "/schools/", SCHOOLS_CHECKED)]
 (ROOT / "sitemap.xml").write_text('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
     + "".join(f"  <url><loc>{u}</loc><lastmod>{d}</lastmod></url>\n" if d else f"  <url><loc>{u}</loc></url>\n" for u, d in urls) + "</urlset>\n", encoding="utf-8", newline="\n")
 (ROOT / ".nojekyll").touch()

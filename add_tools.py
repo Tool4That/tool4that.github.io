@@ -150,7 +150,10 @@ def main():
         sys.exit("Keep sources outside this repository, e.g. ../tool4that-src/<series>.")
     cfg = json.loads(CFG.read_text(encoding="utf-8"))
     cats, sers = {c["slug"] for c in cfg["categories"]}, {s["slug"] for s in cfg.get("series", [])}
-    secs = {s["slug"] for s in cfg.get("sections", [])}
+    secs = {(s.get("category"), s["slug"]) for s in cfg.get("sections", [])}   # two categories may share a section slug
+    bad = _prep.category_problems(cfg)
+    if bad:
+        sys.exit("tools.json problems, nothing prepared:\n  " + "\n  ".join(bad))
     # categories with the site bar: their tools carry a "system", and tools of every other category carry none
     with_bar = {c["slug"]: c["nav_label"] for c in cfg["categories"] if c.get("nav_label")}
 
@@ -174,12 +177,12 @@ def main():
             sys.exit(f'{s["slug"]}: category "{s["category"]}" is not in tools.json.')
         if s.get("series") and s["series"] not in sers:
             sys.exit(f'{s["slug"]}: series "{s["series"]}" is not in tools.json; add it under "series" first.')
-        if s.get("section") and s["section"] not in secs:
-            sys.exit(f'{s["slug"]}: section "{s["section"]}" is not in tools.json; add it under "sections" first.')
+        if s.get("section") and (s["category"], s["section"]) not in secs:
+            sys.exit(f'{s["slug"]}: section "{s["section"]}" of category "{s["category"]}" is not in tools.json; add it under "sections" first.')
         if s["category"] in with_bar and s.get("system") not in SYSTEMS:
             sys.exit(f'{s["slug"]}: a {with_bar[s["category"]]} tool needs "system" in its manifest entry (windows, unix, cisco, all, or none).')
         if s["category"] not in with_bar and s.get("system") is not None:
-            sys.exit(f'{s["slug"]}: "system" belongs to {" and ".join(with_bar.values()) or "site bar"} tools alone; take it out of this manifest entry.')
+            sys.exit(f'{s["slug"]}: "system" belongs to tools of a category with the site bar ({", ".join(with_bar.values()) or "none yet"}) alone; take it out of this manifest entry.')
         # one mapping: a tool that tools.json already lists keeps one "system" in both files, so a change made in one
         # of them alone stops here instead of being carried over, or undone, without a word
         if listed is not None and listed.get("system") is not None and listed["system"] != s.get("system"):

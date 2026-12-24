@@ -72,7 +72,7 @@ The same files open online at https://freeapp4that.store/cyber/briefs/.
    git add -A && git commit -m "Add <tool>" && git push
    ```
 
-`tools.json` groups tools by `categories`, optional `series` (each with its own page), and optional `sections` (an in-page grouping inside a category, above its series, e.g. My Stats, Learning, Drills, Ranges, and Team, which the Cyber page shows as tabs). `build_hub.py` validates `tools.json`, then regenerates `index.html`, the category, series, and all-tools pages, `404.html`, `robots.txt`, and `sitemap.xml`. It computes each tool's size and SHA-256, and changes a tool's "Updated" date only when its file changes. It uses the Python standard library only. `concepts.json` holds the public concept data behind the Concept Codex; `build_concepts.py` confirms it against the tool pages.
+`tools.json` groups tools by `categories` (a category with a `parent`, such as each trade under Skilled trades, shows as a card on its parent's page and gets a page of its own with its first tool), optional `series` (each with its own page), and optional `sections` (an in-page grouping inside a category, above its series, e.g. My Stats, Learning, Drills, Ranges, and Team, which the Cyber page shows as tabs). `build_hub.py` validates `tools.json`, then regenerates `index.html`, the category, series, and all-tools pages, `404.html`, `robots.txt`, and `sitemap.xml`. It computes each tool's size and SHA-256, and changes a tool's "Updated" date only when its file changes. It uses the Python standard library only. `concepts.json` holds the public concept data behind the Concept Codex; `build_concepts.py` confirms it against the tool pages.
 
 ## Verify a download
 

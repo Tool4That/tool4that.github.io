@@ -138,7 +138,8 @@ def head_at(page):
 # Learning, Drills, Ranges, and Team on Cyber). A menu lists its section's loose tools, then its series: a series
 # shows as one link to its page, or, with "nav_tools": true in tools.json, as its tools (the Ranges menu lists the
 # three Ranges). A category without sections (Languages) gets one menu per series with "nav_tools", named after the series
-# (Language Frames: Deutsch, Español, and ʻŌlelo Hawaiʻi (preview)); see nav_menus. A new tool joins its section's menu through its "section" (or its series'), so adding one is a data
+# (Language Frames: Deutsch, Español, and ʻŌlelo Hawaiʻi (preview)); see nav_menus. A category with a "parent" (a trade
+# under Skilled trades) adds one last menu that leads to the parent and to each sibling that has a page; see nav_family. A new tool joins its section's menu through its "section" (or its series'), so adding one is a data
 # change alone. The current page carries aria-current="page", and its menu's button a mark. Nothing outside the
 # category appears. The markup works without script: each menu button is a link to its section's tab on the
 # category page (cyber/#my-stats), and on phones (600 px and narrower) one "Menu" link leads there. NAV_CORE (on tool
@@ -648,19 +649,75 @@ def nav_menus(cfg, cat, tools):
     return out
 
 
+def child_categories(cfg, cat):
+    """The categories that name cat as their "parent", in tools.json order; [] for every other category."""
+    return [c for c in cfg["categories"] if c.get("parent") == cat]
+
+
+def nav_family(cfg, cat, tools):
+    """(the parent category, its children that have a page) for a parent or one of its children: the menu that joins
+    their pages, named by the parent's "nav_label". A child has a page once it has a tool (tools: every tool, the one
+    being prepared included). None for any other category, and while no child has a page."""
+    c = next((c for c in cfg["categories"] if c["slug"] == cat), {})
+    parent = nav_category(cfg, c.get("parent") or cat)
+    has = {t.get("category") for t in tools}
+    kids = [k for k in child_categories(cfg, parent["slug"]) if k["slug"] in has] if parent else []
+    return (parent, kids) if kids else None
+
+
+# A category's text fields; its description alone may hold CHILD_KEY, which build_hub.py swaps for its children's titles.
+CAT_TEXT = ("title", "tagline", "description", "note", "nav_label", "nav_noun")
+CHILD_KEY = "{{children}}"
+
+
+def category_problems(cfg):
+    """Why the "parent" of a category, or a section shared by two categories, cannot be built (build_hub.py and
+    add_tools.py both stop on any), or []."""
+    out, cats = [], {c["slug"]: c for c in cfg["categories"]}
+    for c in cfg["categories"]:
+        w, kids = f'category "{c["slug"]}":', child_categories(cfg, c["slug"])
+        for k in CAT_TEXT:
+            text = str(c.get(k) or "")
+            if "{{" in (text.replace(CHILD_KEY, "") if kids and k == "description" else text):
+                out.append(f'{w} "{k}" holds a key the build has no name for; {CHILD_KEY} works in the "description" of a category with children alone')
+        if kids:
+            named = ", ".join(f'"{k["slug"]}"' for k in kids)
+            own = [f'"{s["slug"]}"' for s in cfg.get("sections", []) if s.get("category") == c["slug"]]
+            if own: out.append(f'{w} is the parent of {named}, so it holds no sections; move {", ".join(own)} to one of its children, or take "parent" out of them')
+            if not c.get("nav_label"): out.append(f'{w} is the parent of {named}, so it needs a "nav_label", the name of the menu that lists them')
+        if "parent" not in c:
+            continue
+        p = cats.get(c["parent"]) if isinstance(c["parent"], str) else None
+        if p is None: out.append(f'{w} unknown parent {json.dumps(c["parent"])}; name a category that tools.json lists, or take "parent" out')
+        elif "parent" in p: out.append(f'{w} its parent "{p["slug"]}" has a parent of its own; name a category without one')
+        if not c.get("nav_label"): out.append(f'{w} has a parent, so it needs a "nav_label", the short name its site bar shows')
+    # two categories may share a section slug (each trade can have its own Learning); the names ledger holds one title a slug
+    titles = {}
+    for s in cfg.get("sections", []):
+        first = titles.setdefault(s["slug"], s)
+        if s["title"] != first["title"]:
+            out.append(f'section "{s["slug"]}" of "{s.get("category")}": titled "{s["title"]}", and "{first.get("category")}" titles it "{first["title"]}"; '
+                       f'one slug keeps one title ({{{{section:{s["slug"]}}}}} names it), so give both the same title or this one its own slug')
+    return out
+
+
 def nav_block(cfg, cat, here, current, tool_page=False, extra_tool=None):
     """The site bar for one page, as a <!-- tool4that:nav --> block.
     cat: the category slug; here: the site path of the page's folder ("lockdown-range/windows/", "cyber/");
     current: ("tool", slug), ("series", slug), or ("category", slug); tool_page: NAV_SCRIPT and the NAV_ACTS buttons
     (NAV_PAGE_SCRIPT for a bar without such a button), and the address a downloaded copy points its links at (hub
     pages get NAV_HUB_SCRIPT); extra_tool: a tool
-    tools.json doesn't list yet (from add_tools.py)."""
+    tools.json doesn't list yet (from add_tools.py). A category with a "parent", and the parent itself, end the row with
+    one more menu (nav_family): the parent's page, then each child that has one. The page's own category is marked there
+    (aria-current "page" on that very page, "true" on its tools' pages), while the green line stays with the tool's own
+    menu. The parent's own link carries its title, since its "nav_label" names that menu."""
     c = nav_category(cfg, cat)
     e = lambda s: html.escape(s, quote=True)
-    label, up = c["nav_label"], "../" * here.count("/")
+    label, up = c["title"] if child_categories(cfg, cat) else c["nav_label"], "../" * here.count("/")
     tools = [extra_tool if extra_tool and t["slug"] == extra_tool["slug"] else t for t in cfg["tools"]]
     if extra_tool and extra_tool not in tools:
         tools.append(extra_tool)
+    family = nav_family(cfg, cat, tools)
     tools = [t for t in tools if t.get("category") == cat]
     cur = lambda kind, slug: ' aria-current="page"' if current == (kind, slug) else ""
     link = lambda path, text, attrs="": f'<a{attrs} href="{e(up + path)}">{native_names(cfg, cat, text)}</a>'
@@ -671,6 +728,9 @@ def nav_block(cfg, cat, here, current, tool_page=False, extra_tool=None):
         s = next((s for s in cfg.get("series", []) if s["slug"] == t.get("series")), None)
         if s and not s.get("nav_tools"):
             owner = ("series", s["slug"])
+    group = lambda pid, title, href, lis, cls="": (
+        f'<li class="t4t-nav-g{cls}"><a class="t4t-nav-t" href="{e(up + href)}">{e(title)}</a>'
+        f'<span class="t4t-nav-h">{e(title)}</span><ul class="t4t-nav-panel" id="t4t-nav-p-{e(pid)}">{lis}</ul></li>')
     groups, any_act = [], False
     for slug, title, items in nav_menus(cfg, cat, tools):
         lis = "".join(f'<li>{link(s + "/", name, cur(kind, s))}</li>' for kind, s, name in items)
@@ -681,8 +741,12 @@ def nav_block(cfg, cat, here, current, tool_page=False, extra_tool=None):
                 lis += '<li class="t4t-nav-more"><ul>' + "".join(f'<li><button type="button" data-t4t-nav-act="{e(act)}">{e(text)}</button></li>'
                                                                  + (NAV_OUT if act == "copy-code" else "") for text, act in acts) + "</ul></li>"
         here_cls = " t4t-nav-here" if any((k, s) == owner for k, s, _ in items) else ""
-        groups.append(f'<li class="t4t-nav-g{here_cls}"><a class="t4t-nav-t" href="{e(up + cat + "/#" + slug)}">{e(title)}</a>'
-                      f'<span class="t4t-nav-h">{e(title)}</span><ul class="t4t-nav-panel" id="t4t-nav-p-{e(slug)}">{lis}</ul></li>')
+        groups.append(group(slug, title, cat + "/#" + slug, lis, here_cls))
+    if family:
+        parent, kids = family
+        mine = lambda s: cur("category", s) or (' aria-current="true"' if s == cat else "")
+        groups.append(group("c-" + parent["slug"], parent["nav_label"], parent["slug"] + "/",
+                            "".join(f'<li>{link(x["slug"] + "/", x["title"], mine(x["slug"]))}</li>' for x in [parent] + kids)))
     base = f' data-t4t-nav-base="{e(SITE + "/" + here)}"' if tool_page else ""
     bar = (f'<div class="t4t-nav" id="t4t-nav"{base}><style>{NAV_CSS}</style><nav class="t4t-nav-in" aria-label="{e(label)}">'
            + link(cat + "/", label, ' class="t4t-nav-top"' + cur("category", cat))
