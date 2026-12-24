@@ -180,7 +180,7 @@ def main():
         if s.get("section") and (s["category"], s["section"]) not in secs:
             sys.exit(f'{s["slug"]}: section "{s["section"]}" of category "{s["category"]}" is not in tools.json; add it under "sections" first.')
         if s["category"] in with_bar and s.get("system") not in SYSTEMS:
-            sys.exit(f'{s["slug"]}: a {with_bar[s["category"]]} tool needs "system" in its manifest entry (windows, unix, cisco, all, or none).')
+            sys.exit(f'{s["slug"]}: every {with_bar[s["category"]]} tool needs "system" in its manifest entry (windows, unix, cisco, all, or none).')
         if s["category"] not in with_bar and s.get("system") is not None:
             sys.exit(f'{s["slug"]}: "system" belongs to tools of a category with the site bar ({", ".join(with_bar.values()) or "none yet"}) alone; take it out of this manifest entry.')
         # one mapping: a tool that tools.json already lists keeps one "system" in both files, so a change made in one

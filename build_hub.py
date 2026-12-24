@@ -344,7 +344,7 @@ GIVE_LEAVE_PLANNED = "Nothing to give to yet. When a cause opens, its link will 
 GIVE_GIFT_LABEL = "A personal gift, not a tax-deductible donation"
 # query keys that only track a visit; a cause's address may carry none of them
 TRACKING_KEYS = re.compile(r"^(utm_\w+|gclid|gbraid|wbraid|dclid|fbclid|msclkid|yclid|twclid|igshid|mc_cid|mc_eid|_hsenc|_hsmi|mkt_tok|li_fat_id|ttclid|_ga|_gl)$", re.I)
-SLUG_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
+SLUG_RE = prep.SLUG_RE
 GIVE = json.loads(GIVE_PATH.read_text(encoding="utf-8")) if GIVE_PATH.is_file() else None
 def text_ok(x): return isinstance(x, str) and bool(x.strip())
 def give_problems(g):
@@ -366,7 +366,7 @@ def give_problems(g):
         if not isinstance(c, dict): out.append(f"give.json: cause {i + 1} must be an object"); continue
         w = f'give.json cause "{c.get("slug") or i + 1}"'
         out += [f'{w}: unknown key "{k}"' for k in c if k not in GIVE_KEYS and not k.startswith("_")]
-        if not isinstance(c.get("slug"), str) or not SLUG_RE.match(c["slug"]): out.append(f"{w}: slug must be lower-case letters, digits, and single hyphens")
+        if not isinstance(c.get("slug"), str) or not SLUG_RE.fullmatch(c["slug"]): out.append(f"{w}: slug must be lower-case letters, digits, and single hyphens")
         elif c["slug"] in seen: out.append(f"{w}: slug used twice")
         else: seen.add(c["slug"])
         for k in ("name", "why"):
@@ -633,6 +633,10 @@ def tool_card(t, base, lvl=3, colored=False):
 """
 
 CATS = cfg["categories"]
+# the category table first: a slug, a parent, or a title that is missing or incorrect would mislead every check after it
+_bad = prep.category_problems(cfg)
+if _bad:
+    sys.exit("tools.json problems, nothing written:\n  " + "\n  ".join(_bad))
 SERIES = cfg.setdefault("series", [])
 SECTIONS = cfg.setdefault("sections", [])
 CAT_SLUGS, SER_SLUGS = {c["slug"] for c in CATS}, {s["slug"] for s in SERIES}
@@ -640,7 +644,7 @@ CAT_SLUGS, SER_SLUGS = {c["slug"] for c in CATS}, {s["slug"] for s in SERIES}
 SITE_LINKS = (("accessibility", "Accessibility"), ("changes", "What changed"), ("schools", "For schools"))
 RESERVED = {"all", "give"} | {s for s, _ in SITE_LINKS}
 SEC_KEYS = {(sec["category"], sec["slug"]) for sec in SECTIONS}
-problems = prep.category_problems(cfg)   # each "parent", and a section slug that two categories share
+problems = []
 for sec in SECTIONS:
     if sec.get("category") not in CAT_SLUGS: problems.append(f'section "{sec.get("slug")}": unknown category "{sec.get("category")}"')
 for s in SERIES:
@@ -920,7 +924,7 @@ def tools_in(slug): return [t for t in cfg["tools"] if t.get("category") == slug
 def in_series(slug): return [t for t in cfg["tools"] if t.get("series") == slug]
 def kids_of(cat): return prep.child_categories(cfg, cat)
 def family_tools(cat): return tools_in(cat) + [t for k in kids_of(cat) for t in tools_in(k["slug"])]   # a parent's own and its children's
-def in_text(title): return title if title[1:2].isupper() else title[:1].lower() + title[1:]   # a title inside a sentence ("CNC" stays as it is)
+def in_text(title): return title[:1].lower() + title[1:] if title[1:2].islower() else title   # a title inside a sentence ("CNC" and "A/C" stay as they are)
 def described(c):
     """A category's description, a parent's CHILD_KEY swapped for its children's titles, so each title is typed once."""
     kids = [in_text(k["title"]) for k in kids_of(c["slug"])]
@@ -1069,10 +1073,13 @@ def series_card(s, base, lvl):
       </li>
 """
 # A parent category's page (Skilled trades): one compact card per child, under the parent's own tools. A child with a
-# tool has a page, so its card carries Open and a Details; until then the card says "In the works" and leads nowhere.
-# The style goes only to a page that shows such cards, so every other hub page keeps its bytes.
-CHILD_CARD_CSS = """
-.works { display: inline-flex; align-items: center; min-height: 44px; margin: 0; padding: 0 14px; border: 1.5px dashed var(--muted); border-radius: 5px; color: var(--ink-2); font-weight: 700; font-size: 14.5px; }
+# tool has a page, so its card carries Open and a Details; until then the card carries a small label, "In the works",
+# under its tagline and leads nowhere. The label is a tag like the ones on a tool's card, smaller than any button; its
+# clear border shows with forced colors on, where the fill goes. The style goes only to the pages of a parent and its
+# children, so every other hub page keeps its bytes.
+FAMILY_CSS = """
+.works { width: max-content; margin: 8px 0 0; padding: 1px 9px; border: 1px solid transparent; border-radius: 999px; background: var(--go-soft); color: var(--ink-2); font-size: 13px; font-weight: 600; }
+.safety { margin-bottom: 16px; font-size: 15px; color: var(--ink-2); }
 .tool.wait { padding-bottom: 16px; }
 html.cards-on li.tool.wait { cursor: auto; }
 """
@@ -1081,20 +1088,33 @@ def child_card(c, base, lvl):
     nm = f'<span class="vh">: {title}</span>'   # as on the compact card: "Open: Electrical"
     name = f'<a href="{base}{e(c["slug"])}/">{title}</a>' if n else title
     return (f'      <li class="tool{"" if n else " wait"}">\n'
-            f'        <div class="tool-head">{mark(c.get("icon", "four"), 40)}<div><h{lvl} class="tool-name">{name}</h{lvl}><p class="tagline">{e(c["tagline"])}</p></div></div>\n'
+            f'        <div class="tool-head">{mark(c.get("icon", "four"), 40)}<div><h{lvl} class="tool-name">{name}</h{lvl}><p class="tagline">{e(c["tagline"])}</p>{"" if n else f'<p class="works">{WAITING}</p>'}</div></div>\n'
             + (f'        <div class="actions"><a class="btn primary" href="{base}{e(c["slug"])}/">Open{nm}</a></div>\n'
                f'        <details class="more"><summary>Details{nm}</summary><div class="more-body">\n'
-               f'          <p class="desc">{e(described(c))}</p>\n          <p class="meta">{count(n)}</p>\n        </div></details>\n' if n else
-               f'        <div class="actions"><p class="works">{WAITING}</p></div>\n')
+               f'          <p class="desc">{e(described(c))}</p>\n          <p class="meta">{count(n)}</p>\n        </div></details>\n' if n else "")
             + '      </li>\n')
+def in_family(c): return "parent" in c or bool(kids_of(c["slug"]))
+def safety(c):
+    """The note of a parent or a child, in full view and in print on each of their pages, where every other category
+    with the site bar folds its note into About these tools: on Skilled trades it names what can kill and who does the
+    real work. Why: A learner who arrives by a search or a shared link meets a trade's page first."""
+    return f'    <p class="cat-note safety">{e(c["note"])}</p>\n' if c.get("note") and in_family(c) else ""
 def child_cards(c, base, lvl):
-    """The cards of a parent's children, then the parent's note in full view: on Skilled trades it says who stands
-    beside a learner at real wiring, gas, and vehicles, and that is read before a card is opened."""
-    return (f'    <ul class="tools" aria-label="{e(c["nav_label"])}">\n' + "".join(child_card(k, base, lvl) for k in kids_of(c["slug"])) + "    </ul>\n" + note(c)) if kids_of(c["slug"]) else ""
+    """The cards of a parent's children, then the parent's note. While the whole family waits for its first tool, one
+    line above the cards says what "In the works" means for the visitor."""
+    if not kids_of(c["slug"]): return ""
+    wait = "" if family_tools(c["slug"]) else f'    <p class="section-intro">The first courses are being built. Each {e(c.get("nav_noun") or "one")} opens here with its first course.</p>\n'
+    return wait + f'    <ul class="tools" aria-label="{e(c["nav_label"])}">\n' + "".join(child_card(k, base, lvl) for k in kids_of(c["slug"])) + "    </ul>\n" + safety(c)
+def family_about(c):
+    """What About these tools opens with on the page of a parent or a child: its description, and, once there is a tool
+    to have progress in, where that progress stays."""
+    return (f'    <p class="cat-note">{e(described(c))}</p>\n'
+            + ('    <p class="cat-note">Progress stays in your browser.</p>\n' if family_tools(c["slug"]) else ""))
 def waiting_line(c):
-    """On /all/, under a parent: the children whose first tool is still to come, which have no heading there."""
-    kids = [in_text(k["title"]) for k in kids_of(c["slug"]) if not tools_in(k["slug"])]
-    return f'    <p class="cat-note">{WAITING}: {e(oxford(kids))}.</p>\n' if kids else ""
+    """On /all/, under a parent: the children whose first tool is still to come, which have no heading there. The titles
+    stand apart as on the home tile, since a title may hold an "and" of its own (Heating and cooling)."""
+    kids = [e(k["title"]) for k in kids_of(c["slug"]) if not tools_in(k["slug"])]
+    return f'    <p class="cat-note">{WAITING}: {" &middot; ".join(kids)}</p>\n' if kids else ""
 # the Cyber Start briefs (cyber/briefs/, see the README), linked from the Cyber page's About; each link shows once its file is in that folder
 BRIEFS = (("cyber-start-learners.pdf", "Cyber Start for learners", "PDF"), ("cyber-start-coaches.pdf", "Cyber Start for coaches", "PDF"),
           ("cyber-start-coaches.pptx", "the coach slides to present", "PowerPoint"))
@@ -1186,7 +1206,7 @@ def hub_hero(title, line, crumb="", tabs="", source=None, cat=None):
 </header>
 """
 for c in OPEN_CATS:
-    kids = kids_of(c["slug"])
+    kids, family = kids_of(c["slug"]), in_family(c)
     colored = bool(prep.nav_category(cfg, c["slug"]))   # system colors, the bar's menus, the tabs, and the cards' clicks go with the site bar
     tabbed = colored and bool(sections_in(c["slug"]))
     secs = sections_in(c["slug"]) if tabbed else []
@@ -1205,12 +1225,12 @@ for c in OPEN_CATS:
 </header>
 """)
     page = head(f"{c['title']} | {cfg['name']}", described(c), f"{SITE}/{c['slug']}/", SITE + "/og-image.png",
-                (HUB_SYS if colored else "") + (SERIES_CARD_CSS if any(s.get("tile") for s in series_in(c["slug"])) and not sections_in(c["slug"]) else "") + ack_css(series_in(c["slug"])) + native_css(c) + (CHILD_CARD_CSS if kids else ""),
+                (HUB_SYS if colored else "") + (SERIES_CARD_CSS if any(s.get("tile") for s in series_in(c["slug"])) and not sections_in(c["slug"]) else "") + ack_css(series_in(c["slug"])) + native_css(c) + (FAMILY_CSS if family else ""),
                 csp_for(*([prep.NAV_HUB_SCRIPT] if bar else []), *([TABS] if tabbed else []), *([resume] if resume else []), *([CARDS] if clicks else []))) + f"""<body>{bar}
 {hero}<main class="wrap">
   <section aria-label="{e(c['title'])} tools">
-{listing(c, "../", 2, sectioned=True, colored=colored, tabbed=tabbed, tiles=True)}{child_cards(c, "../", 2)}  </section>
-{changed(c["slug"]) + about({} if kids else c, c["nav_label"], c["slug"], f'    <p class="cat-note">{e(described(c))}</p>' + chr(10) if kids else briefs(c)) if colored else ""}</main>
+{"" if kids else safety(c)}{listing(c, "../", 2, sectioned=True, colored=colored, tabbed=tabbed, tiles=True)}{child_cards(c, "../", 2)}  </section>
+{changed(c["slug"]) + about({} if family else c, c["nav_label"], c["slug"], family_about(c) if family else briefs(c)) if colored else ""}</main>
 """ + (f"<script>{TABS}</script>\n" if tabbed else "") + (f"<script>{resume}</script>\n" if resume else "") + (f"<script>{CARDS}</script>\n" if clicks else "") + foot("../")
     (ROOT / c["slug"]).mkdir(exist_ok=True)
     (ROOT / c["slug"] / "index.html").write_text(page, encoding="utf-8", newline="\n")
@@ -1221,11 +1241,11 @@ for s in SERIES:
     # the site bar's trail already links up to the category page, so a series page with the bar skips the back link
     colored = bool(prep.nav_category(cfg, c["slug"]))
     if colored:
-        page = head(f"{s['title']} | {cfg['name']}", s["description"], f"{SITE}/{s['slug']}/", SITE + "/og-image.png", HUB_SYS + ack_css([s]) + native_css(c),
+        page = head(f"{s['title']} | {cfg['name']}", s["description"], f"{SITE}/{s['slug']}/", SITE + "/og-image.png", HUB_SYS + ack_css([s]) + native_css(c) + (FAMILY_CSS if in_family(c) else ""),
                     csp_for(prep.NAV_HUB_SCRIPT, CARDS)) + f"""<body>{hub_nav(c["slug"], s["slug"] + "/", ("series", s["slug"]))}
 {hub_hero(s["title"], s.get("line") or s["description"], source=s.get("source"), cat=c["slug"])}<main class="wrap">
   <section aria-label="{e(s['title'])} tools">
-{cards(in_series(s["slug"]), "../", 2, colored)}{ack(s, "../")}  </section>
+{safety(c)}{cards(in_series(s["slug"]), "../", 2, colored)}{ack(s, "../")}  </section>
 {about(s, prep.nav_category(cfg, c["slug"])["nav_label"], c["slug"], f'    <p class="cat-note">{tongue(s["description"], c["slug"])}</p>' + chr(10))}</main>
 <script>{CARDS}</script>
 """ + foot("../")
@@ -1352,6 +1372,9 @@ def drop_page(slug):
     if (d / "index.html").is_file():
         (d / "index.html").unlink()
         if not any(d.iterdir()): d.rmdir()
+# no tool, no page: a child or a series whose last tool has left tools.json loses the page an earlier build wrote for it
+for x in [c for c in CATS if "parent" in c and not tools_in(c["slug"])] + [s for s in SERIES if not in_series(s["slug"])]:
+    if prep.hub_page(x["slug"]): drop_page(x["slug"])
 def sec(key, title, inner): return f'  <section aria-labelledby="h-{key}">\n    <h2 id="h-{key}">{e(title)}</h2>\n{inner}  </section>\n'
 def ul(items, pad="    "): return f"{pad}<ul>\n" + "".join(f"{pad}  <li>{x}</li>\n" for x in items) + f"{pad}</ul>\n"
 if ACCESS_ON:

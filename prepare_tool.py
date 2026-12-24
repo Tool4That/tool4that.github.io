@@ -668,14 +668,52 @@ def nav_family(cfg, cat, tools):
 # A category's text fields; its description alone may hold CHILD_KEY, which build_hub.py swaps for its children's titles.
 CAT_TEXT = ("title", "tagline", "description", "note", "nav_label", "nav_noun")
 CHILD_KEY = "{{children}}"
+SLUG_RE = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")   # one folder name; used with fullmatch
+
+
+def hub_page(slug):
+    """True when <slug>/index.html is a page build_hub.py wrote for that address (a category's or a series'): it names the
+    address as its own, whatever the site's domain was then, and lacks the head block prepare_tool.py gives a tool."""
+    f = ROOT / slug / "index.html"
+    if not f.is_file():
+        return False
+    text = f.read_bytes().decode("utf-8", "replace")
+    return bool(re.search(rf'<link rel="canonical" href="https?://[^"/]+/{re.escape(slug)}/">', text)) and "<!-- tool4that:head -->" not in text
+
+
+def folder_free(slug):
+    """True when a category may live at <slug>/: nothing is there, or a page build_hub.py wrote, or a folder without a
+    page of its own that is empty or holds prepared tools (electrical/course/, before the first build or after the
+    last tool left tools.json)."""
+    d = ROOT / slug
+    if not d.exists() or hub_page(slug):
+        return True
+    if not d.is_dir() or (d / "index.html").exists():
+        return False
+    return not any(d.iterdir()) or any("<!-- tool4that:head -->" in f.read_bytes().decode("utf-8", "replace") for f in d.glob("*/index.html"))
 
 
 def category_problems(cfg):
-    """Why the "parent" of a category, or a section shared by two categories, cannot be built (build_hub.py and
-    add_tools.py both stop on any), or []."""
-    out, cats = [], {c["slug"]: c for c in cfg["categories"]}
-    for c in cfg["categories"]:
-        w, kids = f'category "{c["slug"]}":', child_categories(cfg, c["slug"])
+    """Why a category, its "parent", or a section shared by two categories cannot be built, or []. build_hub.py and
+    add_tools.py both stop on any before they read further."""
+    out, cats = [], {}
+    for i, c in enumerate(cfg["categories"], 1):
+        slug = c.get("slug")
+        w = f'category "{slug}":' if slug else f'category {i} ("{c.get("title") or "untitled"}"):'
+        for k in ("slug", "title", "tagline", "description"):
+            if not isinstance(c.get(k), str) or not c[k].strip(): out.append(f'{w} needs a "{k}"')
+        if not isinstance(slug, str) or not slug.strip():
+            continue
+        if not SLUG_RE.fullmatch(slug): out.append(f'{w} its slug is one folder name: lower-case letters, digits, and single hyphens, without a slash (a child sits beside its parent, as "electrical" does)')
+        elif slug in cats: out.append(f'{w} "{cats[slug].get("title")}" and "{c.get("title")}" both have this slug; give one of them its own')
+        elif not folder_free(slug): out.append(f'{w} the folder {slug}/ already holds something other than a page of the hub; choose another slug')
+        cats.setdefault(slug, c)
+    for kind, key in (("tool", "tools"), ("series", "series"), ("section", "sections")):
+        for x in cfg.get(key, []):
+            held = [k for k, v in x.items() if CHILD_KEY in json.dumps(v)]
+            if held: out.append(f'{kind} "{x.get("slug")}": {", ".join(held)} holds {CHILD_KEY}, which works in the "description" of a category with children alone; write the words out')
+    for c in cats.values():
+        w, kids = f'category "{c["slug"]}":', [k for k in child_categories(cfg, c["slug"]) if k.get("slug")]
         for k in CAT_TEXT:
             text = str(c.get(k) or "")
             if "{{" in (text.replace(CHILD_KEY, "") if kids and k == "description" else text):
@@ -731,6 +769,10 @@ def nav_block(cfg, cat, here, current, tool_page=False, extra_tool=None):
     group = lambda pid, title, href, lis, cls="": (
         f'<li class="t4t-nav-g{cls}"><a class="t4t-nav-t" href="{e(up + href)}">{e(title)}</a>'
         f'<span class="t4t-nav-h">{e(title)}</span><ul class="t4t-nav-panel" id="t4t-nav-p-{e(pid)}">{lis}</ul></li>')
+    # a menu's own link, for a page without script: its place on the category page. The "Tools" menu of a category without
+    # sections has no heading there, so it leads to the page itself.
+    sectioned = any(s["category"] == cat for s in cfg.get("sections", []))
+    place = lambda slug: cat + "/" + ("" if slug == "all" and not sectioned else "#" + slug)
     groups, any_act = [], False
     for slug, title, items in nav_menus(cfg, cat, tools):
         lis = "".join(f'<li>{link(s + "/", name, cur(kind, s))}</li>' for kind, s, name in items)
@@ -741,7 +783,7 @@ def nav_block(cfg, cat, here, current, tool_page=False, extra_tool=None):
                 lis += '<li class="t4t-nav-more"><ul>' + "".join(f'<li><button type="button" data-t4t-nav-act="{e(act)}">{e(text)}</button></li>'
                                                                  + (NAV_OUT if act == "copy-code" else "") for text, act in acts) + "</ul></li>"
         here_cls = " t4t-nav-here" if any((k, s) == owner for k, s, _ in items) else ""
-        groups.append(group(slug, title, cat + "/#" + slug, lis, here_cls))
+        groups.append(group(slug, title, place(slug), lis, here_cls))
     if family:
         parent, kids = family
         mine = lambda s: cur("category", s) or (' aria-current="true"' if s == cat else "")
