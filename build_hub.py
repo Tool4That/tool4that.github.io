@@ -66,6 +66,7 @@ def mark(icon="four", size=32):
 FAVICON = "data:image/svg+xml," + mark().replace('"', "'").replace("#", "%23").replace("<", "%3C").replace(">", "%3E")
 
 CSP = "default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'none'"
+VH = "position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap;border:0"
 STYLE = """
 :root { --paper:#EEF2EF; --sheet:#FAFBF9; --ink:#13223A; --ink-2:#3D5068; --muted:#5E6F7F; --rule:#C6D1CC; --go:#0A7552; --go-2:#3CC48F; --go-soft:#D6EEE3; --focus:#1D5FD1;
   --font: "Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,"Helvetica Neue",Ubuntu,"Noto Sans",Arial,sans-serif; }
@@ -97,9 +98,9 @@ h2 { font-size: 22px; margin: 0 0 14px; }
 .hero.small { padding: 26px 0 30px; }
 .hero.small h1 { font-size: clamp(26px, 4vw, 36px); }
 .crumb { margin: 0 0 14px; font-size: 14px; }
-.crumb a { color: #B9C6D6; text-decoration: none; }
+.crumb a { display: inline-flex; align-items: center; min-height: 44px; color: #B9C6D6; text-decoration: none; }
 .crumb a:hover { color: #fff; text-decoration: underline; }
-.logo a { color: inherit; text-decoration: none; display: inline-flex; align-items: center; gap: 12px; }
+.logo a { color: inherit; text-decoration: none; display: inline-flex; align-items: center; gap: 12px; min-height: 44px; }
 .cat { font-size: 17px; margin: 26px 0 4px; color: var(--ink-2); }
 h2 + .cat { margin-top: 6px; }
 .cat-note { margin: 0 0 12px; font-size: 14px; color: var(--muted); max-width: 75ch; }
@@ -122,7 +123,7 @@ section > .series-h:first-child { margin-top: 0; }
 .badges { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
 .badges li { background: var(--go-soft); color: var(--go); border-radius: 4px; padding: 2px 8px; font-size: 12.5px; font-weight: 700; }
 .actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: auto; }
-.btn { display: inline-block; border: 1.5px solid var(--ink); border-radius: 5px; padding: 8px 16px; font-weight: 700; font-size: 15px; text-decoration: none; color: var(--ink); background: #fff; }
+.btn { display: inline-block; border: 1.5px solid var(--ink); border-radius: 5px; padding: 10px 16px; min-height: 44px; font-weight: 700; font-size: 15px; text-decoration: none; color: var(--ink); background: #fff; }
 .btn.primary { background: var(--ink); color: #fff; }
 .btn:hover { filter: brightness(1.08); }
 .meta { margin: 0; font-size: 12.5px; color: var(--muted); }
@@ -133,7 +134,7 @@ section > .series-h:first-child { margin-top: 0; }
 .dlmenu[open] > summary::after { content: " ▴"; }
 .dlmenu ul { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 8px; }
 .dlmenu li { display: grid; gap: 2px; }
-.dlmenu li a { font-weight: 700; color: var(--ink); }
+.dlmenu li a { display: inline-flex; align-items: center; min-height: 44px; font-weight: 700; color: var(--ink); }
 .dlmenu .dlm { font-size: 12.5px; color: var(--muted); }
 .dlmenu .dlm code { display: block; font: 11.5px/1.4 ui-monospace, "SF Mono", Consolas, "DejaVu Sans Mono", monospace; overflow-wrap: anywhere; color: var(--ink-2); }
 .meta code { display: block; margin-top: 3px; font: 11.5px/1.4 ui-monospace, "SF Mono", Consolas, "DejaVu Sans Mono", monospace; overflow-wrap: anywhere; color: var(--ink-2); }
@@ -142,13 +143,17 @@ section > .series-h:first-child { margin-top: 0; }
 .how li { margin: 8px 0; }
 .how code { font: 13.5px ui-monospace, Consolas, "DejaVu Sans Mono", monospace; background: var(--sheet); border: 1px solid var(--rule); border-radius: 3px; padding: 1px 5px; }
 footer { border-top: 1px solid var(--rule); padding: 18px 0 30px; font-size: 13px; color: var(--muted); }
+.vh { """ + VH + """; }
+.foot-links ul { display: flex; flex-wrap: wrap; gap: 0 20px; margin: 4px 0 0; padding: 0; list-style: none; }
+.foot-links a { display: inline-flex; align-items: center; min-height: 44px; color: var(--ink-2); font-weight: 600; font-size: 14px; }
+.foot-links a[aria-current] { text-decoration: none; }
 :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 @media (prefers-color-scheme: dark) {
   :root { --paper:#0F1826; --sheet:#152234; --ink:#E6ECF3; --ink-2:#B9C6D6; --muted:#93A3B5; --rule:#2A3B52; --go-soft:#123A2C; --focus:#7FB0FF; }
   .hero { background: #0B1320; }
   .btn { background: var(--sheet); color: var(--ink); border-color: var(--ink-2); }
   .btn.primary { background: var(--go); border-color: var(--go); color: #fff; }
-  .badges li, .tagline { color: var(--go-2); }
+  .badges li, .tagline, .tile-n { color: var(--go-2); }
 }
 """
 
@@ -248,6 +253,11 @@ details.more > summary:hover, details.about > summary:hover { text-decoration: u
 .about { margin: 12px 0 28px; padding-top: 4px; border-top: 1px solid var(--rule); }
 .about > summary { font-size: 16px; }
 .about .cat-note { margin: 4px 0 12px; }
+.about.changed { margin-bottom: 0; }
+.about.changed + .about { margin-top: 0; }
+.chg { margin: 4px 0 4px; padding-left: 20px; font-size: 14px; color: var(--muted); max-width: 75ch; }
+.chg li { margin: 6px 0; overflow-wrap: anywhere; }
+.all-chg { display: inline-flex; align-items: center; min-height: 44px; }
 @media (prefers-color-scheme: dark) { .tabs a { background: #16243A; border-color: #4A5F7E; } .tabs a:hover { background: #1F3150; } }
 @media (max-width: 600px) {
   .tabs ul { grid-auto-columns: minmax(0, 1fr); gap: 5px; margin-top: 14px; }
@@ -391,7 +401,6 @@ def heart(size=18, cls="heart"):
 # GitHub's mark (Octicons "mark-github", MIT), the shape GitHub asks sites to use when they link to it
 GH_MARK = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="22" height="22" aria-hidden="true" focusable="false"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>')
 EXT_ICON = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>'
-VH = "position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap;border:0"
 # Style for the header corner (the GitHub mark, the home page's heart button) and the footer's Give back link. Added
 # to every hub page only while one of them shows, so with neither every page keeps its bytes.
 CHROME_CSS = ("""
@@ -425,7 +434,6 @@ GIVE_CARD_CSS = """
 # The give page.
 GIVE_PAGE_CSS = """
 .vh { """ + VH + """; }
-.givep .crumb a { display: inline-flex; align-items: center; min-height: 44px; }
 .leave { display: flex; gap: 10px; align-items: flex-start; margin: 0 0 24px; padding: 14px 16px; background: var(--sheet); border: 1px solid var(--rule); border-left: 4px solid var(--go); border-radius: 8px; font-weight: 600; max-width: 75ch; }
 .leave svg { flex: none; margin-top: 3px; }
 .causes { list-style: none; margin: 0 0 30px; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 16px; }
@@ -539,7 +547,7 @@ def compact_card(t, base, lvl):
     if t.get("download_menu"):
         items = [(t.get("download_label", "Everything"), t, t["file"], t["download_as"])] + [
             (x["label"], x, x["file"], x.get("download_as") or Path(x["file"]).name) for x in html_extras(t)]
-        lis = "".join(f'<li><a href="{base}{e(f)}" download="{e(da)}">{e(lab)}</a><span class="dlm">{size(x["_kb"])} &middot; Updated {x["updated"]} &middot; SHA&#8209;256<code>{x["sha256"]}</code></span></li>'
+        lis = "".join(f'<li><a href="{base}{e(f)}" download="{e(da)}">{e(lab)}{nm}</a><span class="dlm">{size(x["_kb"])} &middot; Updated {x["updated"]} &middot; SHA&#8209;256<code>{x["sha256"]}</code></span></li>'
                       for lab, x, f, da in items)
         actions = opens + f'<details class="dlmenu"><summary class="btn">{e(t.get("download_menu_label", "Download"))}{nm}</summary><ul>{lis}</ul></details>'
         meta = ""
@@ -580,25 +588,26 @@ def tool_card(t, base, lvl=3, colored=False):
     if colored:
         return compact_card(t, base, lvl)
     chip = prep.SYS_LABELS[t["system"]][0] if colored else ""
+    nm = f'<span class="vh">: {tongue(t["name"], t.get("category"))}</span>'   # as on the compact card: "Open: <tool>"
     tool = f'<li class="tool" data-t4t-sys="{e(t["system"])}">' if colored else '<li class="tool">'
     badges = (f'<li class="sys t4t-chip">{e(chip)}</li>' if chip else "") + "".join(f"<li>{tongue(b, t.get('category'))}</li>" for b in t.get("badges", []) if not chip or b.lower() != chip.lower())
-    extras = "".join(f'<a class="btn" href="{base}{e(x["file"])}" download="{e(x.get("download_as") or Path(x["file"]).name)}">{e(x["label"])}</a>' for x in t.get("extras", []))
+    extras = "".join(f'<a class="btn" href="{base}{e(x["file"])}" download="{e(x.get("download_as") or Path(x["file"]).name)}">{e(x["label"])}{nm}</a>' for x in t.get("extras", []))
     # an extra with "open_label" also opens in the browser, beside the main Open button
-    opens = "".join(f'<a class="btn" href="{base}{e(x["file"])}">{e(x["open_label"])}</a>' for x in t.get("extras", []) if x.get("open_label"))
+    opens = "".join(f'<a class="btn" href="{base}{e(x["file"])}">{e(x["open_label"])}{nm}</a>' for x in t.get("extras", []) if x.get("open_label"))
     label = t.get("download_label", "Download .html")
     note = f'        <p class="desc">{e(t["download_note"])}</p>\n' if t.get("download_note") else ""
     if t.get("download_menu"):
         # one Download menu: the main file first, then each .html extra, each with its size and SHA-256
         items = [(t.get("download_label", "Everything"), t, t["file"], t["download_as"])] + [
             (x["label"], x, x["file"], x.get("download_as") or Path(x["file"]).name) for x in html_extras(t)]
-        lis = "".join(f'<li><a href="{base}{e(f)}" download="{e(da)}">{e(lab)}</a><span class="dlm">{size(x["_kb"])} &middot; Updated {x["updated"]} &middot; SHA&#8209;256<code>{x["sha256"]}</code></span></li>'
+        lis = "".join(f'<li><a href="{base}{e(f)}" download="{e(da)}">{e(lab)}{nm}</a><span class="dlm">{size(x["_kb"])} &middot; Updated {x["updated"]} &middot; SHA&#8209;256<code>{x["sha256"]}</code></span></li>'
                       for lab, x, f, da in items)
-        menu = f'<details class="dlmenu"><summary class="btn">{e(t.get("download_menu_label", "Download"))}</summary><ul>{lis}</ul></details>'
+        menu = f'<details class="dlmenu"><summary class="btn">{e(t.get("download_menu_label", "Download"))}{nm}</summary><ul>{lis}</ul></details>'
         return f"""      {tool}
         <div class="tool-head">{mark(t.get('icon', 'four'), 44)}<div><h{lvl} class="tool-name"><a href="{base}{e(t['slug'])}/">{tongue(t['name'], t.get('category'))}</a></h{lvl}><p class="tagline">{tongue(t['tagline'], t.get('category'))}</p></div></div>
         <p class="desc">{tongue(t['description'], t.get('category'))}</p>
         <ul class="badges" aria-label="Tags">{badges}</ul>
-        <div class="actions"><a class="btn primary" href="{base}{e(t['slug'])}/">Open</a>{menu}</div>
+        <div class="actions"><a class="btn primary" href="{base}{e(t['slug'])}/">Open{nm}</a>{menu}</div>
 {note}      </li>
 """
     if html_extras(t):
@@ -610,7 +619,7 @@ def tool_card(t, base, lvl=3, colored=False):
         <div class="tool-head">{mark(t.get('icon', 'four'), 44)}<div><h{lvl} class="tool-name"><a href="{base}{e(t['slug'])}/">{tongue(t['name'], t.get('category'))}</a></h{lvl}><p class="tagline">{tongue(t['tagline'], t.get('category'))}</p></div></div>
         <p class="desc">{tongue(t['description'], t.get('category'))}</p>
         <ul class="badges" aria-label="Tags">{badges}</ul>
-        <div class="actions"><a class="btn primary" href="{base}{e(t['slug'])}/">Open</a>{opens}<a class="btn" href="{base}{e(t['file'])}" download="{e(t['download_as'])}">{e(label)}</a>{extras}</div>
+        <div class="actions"><a class="btn primary" href="{base}{e(t['slug'])}/">Open{nm}</a>{opens}<a class="btn" href="{base}{e(t['file'])}" download="{e(t['download_as'])}">{e(label)}{nm}</a>{extras}</div>
 {note}        <p class="meta">{meta}</p>
       </li>
 """
@@ -619,18 +628,21 @@ CATS = cfg["categories"]
 SERIES = cfg.setdefault("series", [])
 SECTIONS = cfg.setdefault("sections", [])
 CAT_SLUGS, SER_SLUGS = {c["slug"] for c in CATS}, {s["slug"] for s in SERIES}
+# The site's own pages (see "the site's own pages" below): their folders, with "all" and "give", are reserved names.
+SITE_LINKS = (("accessibility", "Accessibility"), ("changes", "What changed"), ("schools", "For schools"))
+RESERVED = {"all", "give"} | {s for s, _ in SITE_LINKS}
 SEC_KEYS = {(sec["category"], sec["slug"]) for sec in SECTIONS}
 problems = []
 for sec in SECTIONS:
     if sec.get("category") not in CAT_SLUGS: problems.append(f'section "{sec.get("slug")}": unknown category "{sec.get("category")}"')
 for s in SERIES:
     if s.get("category") not in CAT_SLUGS: problems.append(f'series "{s["slug"]}": unknown category "{s.get("category")}"')
-    if "/" in s["slug"] or s["slug"] in CAT_SLUGS | {"all", "give"}: problems.append(f'series "{s["slug"]}": slug must be one folder name, not a category, "all", or "give"')
+    if "/" in s["slug"] or s["slug"] in CAT_SLUGS | RESERVED: problems.append(f'series "{s["slug"]}": slug must be one folder name, not a category or a reserved name (' + ", ".join(sorted(RESERVED)) + ")")
     problems += source_problems(s.get("source"), f'series "{s["slug"]}":')
     if s.get("section") and (s.get("category"), s["section"]) not in SEC_KEYS: problems.append(f'series "{s["slug"]}": unknown section "{s.get("section")}" in its category')
 def sectioned_cat(cat): return any(sec["category"] == cat for sec in SECTIONS)
 for t in cfg["tools"]:
-    if t["slug"] in CAT_SLUGS | SER_SLUGS | {"all", "give"}: problems.append(f'tool "{t["slug"]}": slug is a reserved folder name')
+    if t["slug"].split("/")[0] in RESERVED or t["slug"] in CAT_SLUGS | SER_SLUGS: problems.append(f'tool "{t["slug"]}": slug is a reserved folder name')
     if t.get("category") not in CAT_SLUGS: problems.append(f'tool "{t["slug"]}": unknown category "{t.get("category")}"')
     if t.get("series") and t["series"] not in SER_SLUGS: problems.append(f'tool "{t["slug"]}": unknown series "{t["series"]}"')
     elif t.get("series") and next(s for s in SERIES if s["slug"] == t["series"])["category"] != t.get("category"): problems.append(f'tool "{t["slug"]}": its series belongs to another category')
@@ -654,7 +666,95 @@ for s, w in SYS_WORD.items():
     if not w: problems.append(f'system colors: SYS_PALETTE gives {s} the values {" and ".join(prep.SYS_PALETTE[prep.SYS_SHORT[s]][:2])}, which HUE_WORDS in build_hub.py gives no single color word; the color key needs one')
 if all(SYS_WORD.values()) and len(set(SYS_WORD.values())) < len(SYS_WORD): problems.append("system colors: two systems share one color word (" + ", ".join(f"{s}: {w}" for s, w in SYS_WORD.items()) + "); the color key tells the systems apart by word")
 # "give" is the give page's folder; give.json and the site's "source" are checked here too
-problems += [f'category "{c["slug"]}": "give" is a reserved folder name' for c in CATS if c["slug"] == "give"] + GIVE_BAD + source_problems(SOURCE, "tools.json")
+problems += [f'category "{c["slug"]}": "{c["slug"]}" is a reserved folder name' for c in CATS if c["slug"] in RESERVED] + GIVE_BAD + source_problems(SOURCE, "tools.json")
+# ---- the site's own pages: /accessibility/ (accessibility.json), /changes/ (changes.json), and /schools/ (facts the
+# build reads from the published pages). Each JSON file is the owner's text file, read here and never rewritten; with
+# a file absent its page and every link to it are left out. Why: The 2026-12-23 evaluation (sixteen evaluators) found
+# no accessibility page (four evaluators: "claim only what was tested"), no dated list of changes (two), and no facts
+# for a school's technician (one, the school-team persona).
+def day_ok(x):
+    try: return isinstance(x, str) and len(x) == 10 and datetime.date.fromisoformat(x).isoformat() == x and x <= TODAY
+    except ValueError: return False
+def day(d): return f'<time datetime="{d}">{datetime.date.fromisoformat(d).strftime("%B")} {int(d[8:])}, {d[:4]}</time>'   # December 23, 2026
+def lines_ok(x): return isinstance(x, list) and bool(x) and all(text_ok(v) for v in x)
+def read_json(name):
+    f = ROOT / name
+    if not f.is_file(): return None, []
+    try: d = json.loads(f.read_text(encoding="utf-8"))
+    except (ValueError, UnicodeDecodeError) as err: return None, [f"{name}: not readable as JSON in UTF-8 ({err})"]
+    return (d, []) if isinstance(d, dict) else (None, [f"{name}: should be one object"])
+ACCESS, ACCESS_BAD = read_json("accessibility.json")
+CHANGES, CHANGES_BAD = read_json("changes.json")
+ACCESS_STALE_DAYS = 180   # the build prints a reminder once "checked" is older than this
+def access_problems(a):
+    if a is None: return []
+    out, w = [], "accessibility.json:"
+    extra = {k for k in a if not k.startswith("_")} - {"checked", "goal", "method", "scope", "works", "gaps"}
+    if extra: out.append(f"{w} unknown keys: " + ", ".join(sorted(extra)))
+    if not day_ok(a.get("checked")): out.append(f'{w} "checked" should be a day, today or earlier (YYYY-MM-DD)')
+    for k in ("goal", "scope"):
+        if not text_ok(a.get(k)): out.append(f'{w} "{k}" should be one paragraph of text')
+    for k in ("method", "works"):
+        if not lines_ok(a.get(k)): out.append(f'{w} "{k}" should be a list of one or more sentences')
+    gaps = a.get("gaps")
+    if not isinstance(gaps, list): return out + [f'{w} "gaps" should be a list (empty when none is known)']
+    for i, g in enumerate(gaps, 1):
+        if not isinstance(g, dict) or set(g) != {"where", "text", "found"} or not text_ok(g.get("where")) or not text_ok(g.get("text")) or not day_ok(g.get("found")):
+            out.append(f'{w} gap {i} needs "where", "text", and "found" (a day, today or earlier), and no other key')
+        elif day_ok(a.get("checked")) and g["found"] > a["checked"]: out.append(f'{w} gap {i} was found after "checked"; move "checked" to the day of the latest check')
+    return out
+def changes_problems(c):
+    if c is None: return []
+    out, w = [], "changes.json:"
+    extra = {k for k in c if not k.startswith("_")} - {"since", "changes"}
+    if extra: out.append(f"{w} unknown keys: " + ", ".join(sorted(extra)))
+    if not day_ok(c.get("since")): out.append(f'{w} "since" should be the day the list starts (YYYY-MM-DD)')
+    rows = c.get("changes")
+    if not isinstance(rows, list) or not rows: return out + [f'{w} "changes" should be a list of one or more lines']
+    seen = set()
+    for i, r in enumerate(rows, 1):
+        if not isinstance(r, dict) or set(r) != {"date", "where", "text"} or not day_ok(r.get("date")) or not text_ok(r.get("text")):
+            out.append(f'{w} line {i} needs "date" (a day, today or earlier), "where", and "text", and no other key'); continue
+        if not isinstance(r["where"], str) or (r["where"] != "site" and r["where"] not in CAT_SLUGS): out.append(f'{w} line {i}: "where" should be site or a category ({", ".join(sorted(CAT_SLUGS))})')
+        if not r["text"].rstrip().endswith((".", '."')): out.append(f"{w} line {i}: end the text with a period")
+        if day_ok(c.get("since")) and r["date"] < c["since"]: out.append(f'{w} line {i} is dated before "since"')
+        if (r["date"], r["text"]) in seen: out.append(f"{w} line {i} repeats an earlier line")
+        seen.add((r["date"], r["text"]))
+    return out
+ACCESS_BAD += access_problems(ACCESS)
+CHANGES_BAD += changes_problems(CHANGES)
+problems += ACCESS_BAD + CHANGES_BAD
+ACCESS_ON, CHANGES_ON = bool(ACCESS) and not ACCESS_BAD, bool(CHANGES) and not CHANGES_BAD
+SITE_ON = {"schools"} | ({"accessibility"} if ACCESS_ON else set()) | ({"changes"} if CHANGES_ON else set())
+# /schools/ names the outside addresses each tool reaches, read from the tool page's own Content-Security-Policy. The
+# build stops, before it writes a page, on a policy that starts elsewhere than default-src 'none' or that holds a
+# source it cannot read as one https address, so the page never says "one address" by oversight.
+NOT_SOURCES = ("upgrade-insecure-requests", "block-all-mixed-content", "sandbox", "require-trusted-types-for", "trusted-types")
+SAFE_SOURCE = re.compile(r"^('[^']+'|data:|blob:)$")
+def policy_hosts(f):
+    """(the outside hosts a published page may reach, problems), from its Content-Security-Policy."""
+    if not (ROOT / f).is_file(): return [], []   # a missing file is reported above
+    m = re.search(r'<meta http-equiv="Content-Security-Policy" content="([^"]*)"', (ROOT / f).read_bytes().decode("utf-8", "replace"))
+    pol = html.unescape(m.group(1)) if m else ""
+    if not pol.startswith("default-src 'none'"): return [], [f"{f}: its Content-Security-Policy should start from default-src 'none', so that /schools/ can say what it loads; prepare the page again"]
+    hosts, bad = set(), set()
+    for d in pol.split(";"):
+        w = d.split()
+        if not w or w[0] in NOT_SOURCES: continue   # every other directive is read as a list of sources
+        for src in w[1:]:
+            u = urlsplit(src) if not SAFE_SOURCE.match(src) else None
+            if u is None: continue
+            if u.scheme == "https" and u.hostname and "*" not in u.hostname: hosts.add(u.hostname)
+            else: bad.add(src)
+    return sorted(hosts - {urlsplit(SITE).hostname}), ([f"{f}: /schools/ can't read the source {', '.join(sorted(bad))} in its Content-Security-Policy; name each outside address as https://host/..."] if bad else [])
+REACH = {}
+for t in cfg["tools"]:
+    main, bad = policy_hosts(t["file"]); problems += bad
+    extras = []
+    for x in html_extras(t):
+        h, bad = policy_hosts(x["file"]); problems += bad; extras.append((x, h))
+    REACH[t["slug"]] = (main, extras)
+def changes_sorted(): return sorted(CHANGES["changes"], key=lambda r: r["date"], reverse=True) if CHANGES_ON else []   # stable: the file's order within a day
 # site.json: the privacy card and the series acknowledgements (prepare_tool.site_problems checks its form; here each
 # note must name a series tools.json lists and a cause give.json lists)
 problems += prep.SITE_BAD
@@ -820,10 +920,12 @@ LOGO = lambda base: f'<p class="logo"><a href="{base}">{mark(size=40)}<span>Tool
 # plain-words page, which also lists the parts made by others), or to the licence's own page without a source.
 LICENCE_URL = (SOURCE["url"].rstrip("/") + "/blob/main/LICENSING.md") if SOURCE else "https://creativecommons.org/licenses/by-nc-sa/4.0/"
 LICENCE_LINE = f'Free for non-commercial use, with credit, on the same terms: <a href="{e(LICENCE_URL)}">CC BY-NC-SA 4.0</a>.'
-def foot(base, here=False):
-    """The footer of every hub page: the disclaimer, where the site lives, and, while give.json lists an active or planned cause,
-    a heart and "Give back" right under that line (marked as the current page on the give page itself)."""
-    give = (f'<p class="foot-give"><a href="{base}give/"' + (' aria-current="page"' if here else "") + f'>{heart(16)}Give back</a></p>') if GIVE_ON else ""
+def foot(base, here=None):
+    """The footer of every hub page: the disclaimer, where the site lives, links to the site's own pages (SITE_LINKS),
+    and, while give.json lists an active or planned cause, a heart and "Give back" under them. here: the folder of the
+    page itself ("give", "accessibility", ...), whose link is marked as the current page."""
+    links = "".join(f'<li><a href="{base}{s}/"' + (' aria-current="page"' if here == s else "") + f'>{e(t)}</a></li>' for s, t in SITE_LINKS if s in SITE_ON)
+    give = (f'<nav class="foot-links" aria-label="About this site"><ul>{links}</ul></nav>' if links else "") + ((f'<p class="foot-give"><a href="{base}give/"' + (' aria-current="page"' if here == "give" else "") + f'>{heart(16)}Give back</a></p>') if GIVE_ON else "")
     return f"""<footer>
   <div class="wrap">Independent projects, free to use. Not affiliated with any government agency. Planning aids, not professional advice.<br>{LICENCE_LINE}<br>Tool4That started on GitHub at <a href="https://tool4that.github.io/">tool4that.github.io</a>, which stays online as the backup copy of this site. Main site: <a href="https://freeapp4that.store/">freeapp4that.store</a>.{give}</div>
 </footer>
@@ -957,14 +1059,22 @@ def about(x, label, cat, more=""):
     """About these tools, at the foot of a hub page with the site bar: the page's longer text (more), its note (the
     disclaimer), and the system color key (sys_key, for category cat), in a native Details."""
     return (f'  <details class="about"><summary>About these tools</summary>\n{more}{note(x)}{report_line()}{sys_key(label, cat)}  </details>\n')
-def report_line():
+def report_line(ask="Found a mistake?", cls=' class="cat-note"'):
     """Where to report a mistake: the public issue page of the site's source (tools.json "source"), as the Language
     Frames courses already link it. It says first that the page is public and asks for an account there. Why: The
     2026-12-23 evaluation (four evaluators) found no way to report a mistake from the Cyber section."""
     url = (cfg.get("source") or {}).get("url", "")
     if not url.startswith("https://github.com/"): return ""
-    return (f'    <p class="cat-note">Found a mistake? <a href="{e(url.rstrip("/"))}/issues/new">Report it on GitHub</a>. '
+    return (f'    <p{cls}>{e(ask)} <a href="{e(url.rstrip("/"))}/issues/new">Report it on GitHub</a>. '
             'That page is public and asks for a GitHub account; a coach or a friend can post for you.</p>\n')
+def changed(cat, most=5):
+    """What changed, above About these tools on a category page with the site bar: the category's newest lines from
+    changes.json (most of them), each with its day, and a link to /changes/. Empty while the category has no line."""
+    rows = [r for r in changes_sorted() if r["where"] == cat][:most]
+    if not rows: return ""
+    return ('  <details class="about changed"><summary>What changed</summary>\n    <ul class="chg">\n'
+            + "".join(f'      <li>{day(r["date"])}: {tongue(r["text"], cat)}</li>\n' for r in rows)
+            + '    </ul>\n    <p class="cat-note"><a class="all-chg" href="../changes/">Every change, by date</a></p>\n  </details>\n')
 def tab_nav(c, secs):
     """The Cyber page's tabs, in its header under the title: one link per section (#<slug>), an icon above each label."""
     return ('    <nav class="tabs" aria-label="' + e(c["title"]) + ' groups"><ul>'
@@ -1047,7 +1157,7 @@ for c in CATS:
 {hero}<main class="wrap">
   <section aria-label="{e(c['title'])} tools">
 {listing(c, "../", 2, sectioned=True, colored=colored, tabbed=tabbed, tiles=True)}  </section>
-{about(c, prep.nav_category(cfg, c["slug"])["nav_label"], c["slug"], briefs(c)) if colored else ""}</main>
+{changed(c["slug"]) + about(c, prep.nav_category(cfg, c["slug"])["nav_label"], c["slug"], briefs(c)) if colored else ""}</main>
 """ + (f"<script>{TABS}</script>\n" if tabbed else "") + (f"<script>{resume}</script>\n" if resume else "") + (f"<script>{CARDS}</script>\n" if colored else "") + foot("../")
     (ROOT / c["slug"]).mkdir(exist_ok=True)
     (ROOT / c["slug"] / "index.html").write_text(page, encoding="utf-8", newline="\n")
@@ -1149,7 +1259,7 @@ if GIVE_ON:
   <section aria-labelledby="h-causes">
     <h2 id="h-causes">Causes {e(cfg["name"])} supports</h2>
     <ul class="causes">
-""" + "".join(cause_card(c) for c in act + soon) + "    </ul>\n  </section>\n" + past + outro + "</main>\n" + foot("../", here=True)
+""" + "".join(cause_card(c) for c in act + soon) + "    </ul>\n  </section>\n" + past + outro + "</main>\n" + foot("../", here="give")
     GIVE_DIR.mkdir(exist_ok=True)
     (GIVE_DIR / "index.html").write_text(givepage, encoding="utf-8", newline="\n")
 elif (GIVE_DIR / "index.html").is_file():
@@ -1157,9 +1267,107 @@ elif (GIVE_DIR / "index.html").is_file():
     (GIVE_DIR / "index.html").unlink()
     if not any(GIVE_DIR.iterdir()): GIVE_DIR.rmdir()
 
+# ---- the site's own pages (see the checks above). Plain pages with no script of their own; each says only what its
+# data file or the published pages themselves show.
+PAGE_CSS = """
+.page h2 { margin: 30px 0 8px; }
+.page > :first-child, .page section:first-child > h2 { margin-top: 0; }
+.page h3 { margin: 18px 0 4px; font-size: 17px; color: var(--ink-2); }
+.page p, .page ul { margin: 0 0 12px; max-width: 75ch; }
+.page ul { padding-left: 20px; }
+.page li { margin: 7px 0; overflow-wrap: anywhere; }
+.page .when { color: var(--muted); font-size: 14px; }
+.page code { font: 13.5px ui-monospace, Consolas, "DejaVu Sans Mono", monospace; background: var(--sheet); border: 1px solid var(--rule); border-radius: 3px; padding: 1px 5px; overflow-wrap: anywhere; }
+"""
+def site_page(slug, title, lede, desc, body):
+    page = head(f"{title} | {cfg['name']}", desc, f"{SITE}/{slug}/", SITE + "/og-image.png", PAGE_CSS) + f"""<body class="sitep">
+<header class="hero small">
+  <div class="wrap">
+    {top("../")}
+    <p class="crumb"><a href="../">&larr; All categories</a></p>
+    <h1>{e(title)}</h1>
+    <p class="lede">{e(lede)}</p>
+  </div>
+</header>
+<main class="wrap page">
+{body}</main>
+""" + foot("../", here=slug)
+    (ROOT / slug).mkdir(exist_ok=True)
+    (ROOT / slug / "index.html").write_text(page, encoding="utf-8", newline="\n")
+def drop_page(slug):
+    d = ROOT / slug
+    if (d / "index.html").is_file():
+        (d / "index.html").unlink()
+        if not any(d.iterdir()): d.rmdir()
+def sec(key, title, inner): return f'  <section aria-labelledby="h-{key}">\n    <h2 id="h-{key}">{e(title)}</h2>\n{inner}  </section>\n'
+def ul(items, pad="    "): return f"{pad}<ul>\n" + "".join(f"{pad}  <li>{x}</li>\n" for x in items) + f"{pad}</ul>\n"
+if ACCESS_ON:
+    wheres = list(dict.fromkeys(g["where"] for g in ACCESS["gaps"]))
+    gaps = "".join(f'    <h3>{e(w)}</h3>\n' + ul(f'{e(g["text"])} <span class="when">Found {day(g["found"])}.</span>' for g in ACCESS["gaps"] if g["where"] == w) for w in wheres)
+    listed = ('    <p>These are the main gaps found so far. Each gap leaves this list when its fix is published' + (', and the fix is named under <a href="../changes/">What changed</a>' if CHANGES_ON else "") + '.</p>\n') if gaps else "    <p>None is known today.</p>\n"
+    site_page("accessibility", "Accessibility", "What was checked, what works, and what falls short today.",
+              f"How {cfg['name']} was checked for accessibility, what works, the known gaps, and how to report a barrier.",
+              f'  <p>{e(ACCESS["goal"])}</p>\n'
+              + sec("checked", "How it was checked", ul(e(x) for x in ACCESS["method"]) + f'    <p>{e(ACCESS["scope"])}</p>\n    <p class="when">Latest check: {day(ACCESS["checked"])}.</p>\n')
+              + sec("works", "What works", ul(e(x) for x in ACCESS["works"]))
+              + sec("gaps", "Known gaps", listed + gaps)
+              + sec("report", "Report a barrier", report_line("Something here keeps you from learning?", "") or "    <p>Tell the person who gave you this link.</p>\n"))
+else: drop_page("accessibility")
+if CHANGES_ON:
+    rows, label = changes_sorted(), {c["slug"]: c["title"] for c in CATS} | {"site": "Whole site"}
+    days = list(dict.fromkeys(r["date"] for r in rows))
+    earlier = (f' Earlier changes are in <a href="{e(SOURCE["url"].rstrip("/"))}/commits/main">the public history on GitHub</a>.' if SOURCE and SOURCE.get("url", "").startswith("https://github.com/") else "")
+    site_page("changes", "What changed", "What a learner would notice, by date, newest first.",
+              f"What changed on {cfg['name']}, by date: New lessons, fixes, and pages.",
+              f'  <p class="when">This list starts on {day(CHANGES["since"])}.{earlier}</p>\n'
+              + "".join(f'  <section aria-labelledby="d-{d}">\n    <h2 id="d-{d}">{day(d)}</h2>\n' + ul(f'{e(label[r["where"]])}: {tongue(r["text"], r["where"])}' for r in rows if r["date"] == d) + "  </section>\n" for d in days))
+else: drop_page("changes")
+# /schools/: what a school's technician asks before allowing a site. The addresses come from each published tool page's
+# own Content-Security-Policy (REACH, checked above), so the page says what the pages themselves enforce.
+SCHOOLS_CHECKED = "2026-12-23"   # the day the fixed sentences below were last checked against the pages
+def reaches(t): return bool(REACH[t["slug"]][0]) or any(h for _, h in REACH[t["slug"]][1])
+own = [c["title"] for c in CATS if tools_in(c["slug"]) and not any(reaches(t) for t in tools_in(c["slug"]))]
+def reach_line(t):
+    main, extras = REACH[t["slug"]]
+    out = f'{e(t["name"])}: ' + (oxford([f"<code>{e(h)}</code>" for h in main]) if main else "no outside address") + "."
+    for x, h in extras:
+        out += f' Its second download ({e(x.get("label") or Path(x["file"]).name)}) reaches ' + (oxford([f"<code>{e(h2)}</code>" for h2 in h]) if h else "no outside address") + "."
+    return out
+others = [reach_line(t) for t in cfg["tools"] if reaches(t)]
+host, backup = urlsplit(SITE).hostname, "tool4that.github.io"
+site_page("schools", "For schools", "Facts for the person who looks after a school's network and computers.",
+          f"What {cfg['name']} needs from a school network: One address, nothing to install, and what stays on the computer.",
+          sec("allow", "One address to allow", ul([
+              f'Allow <code>{e(host)}</code> over HTTPS (port 443). A backup copy of the site is at <code>{backup}</code>.',
+              (f'Every {oxford([e(x) for x in own])} page loads all of its parts from that one address.' if own else "Each tool names the addresses it reaches in its own policy."),
+              "Each page carries a Content-Security-Policy that lists every address its own code may load from or send to, and the browser blocks the rest.",
+              "Cloudflare, the host, also asks the browser to report failed connections to <code>a.nel.cloudflare.com</code>. The site works with that address blocked.",
+              "Links to official documentation and to GitHub open other sites. The lessons read without them; a few labs ask for a virtual machine, which is set up separately.",
+              ]) + ("    <p>These tools reach other addresses, which their policies name:</p>\n" + ul(others) if others else ""))
+          + sec("install", "Nothing to install", ul([
+              "The tools run in the browser, free of accounts, sign-ins, extensions, and plug-ins.",
+              "The pages are free of ads, analytics, trackers, and cookies.",
+              "The site is served by Cloudflare Pages, and its backup by GitHub Pages. Like any web host, each sees the request for a page.",
+              "Chop Lab asks for the microphone when a learner presses Mic, and the audio stays on the device."]))
+          + sec("stays", "What stays on the computer", ul([
+              "Progress is saved in the browser's own storage for this site (localStorage; Chop Lab also uses IndexedDB), on that computer and browser profile alone.",
+              "Clearing the site's data in the browser clears that progress. So does a computer that wipes its profile at sign-out.",
+              'To carry Cybersecurity results to another computer, a learner opens any Cyber tool, chooses "Copy my progress code" under My Stats in its menu, and adds the code in Record on the other computer. A coach reads codes in Team Roster.',
+              "A progress code holds results (right, or to retry), how each was reached (tries, hints, repeats, and a rough time), and Baseline results. It carries no name.",
+              'To move the whole Defense Ladder course, a learner uses "Save everything to a file" on the first computer, then "Load from a file" on the other.']))
+          + sec("offline", "Offline, from a file", ul([
+              "Each tool is one HTML file. Its card has a Download button, and the file opens from a disk or a shared folder.",
+              "A tool that loads everything from this site runs offline from that file.",
+              "Each card shows the file's SHA-256, on some pages under Details. Compare it with <code>certutil -hashfile FILE SHA256</code> (Windows), <code>shasum -a 256 FILE</code> (Mac), or <code>sha256sum FILE</code> (Linux).",
+              "A file opened from a disk keeps its progress apart from the website's."]))
+          + sec("browsers", "Browsers", ul([
+              "The December 2026 reviews ran in Microsoft Edge, which shares its engine with Google Chrome. Firefox and Safari await a check.",
+              ] + (['What was checked for accessibility, and the known gaps, are on <a href="../accessibility/">Accessibility</a>.'] if ACCESS_ON else [])))
+          + sec("ask", "Questions", (report_line("Something here is unclear or incorrect?", "") or "    <p>Ask the person who gave you this link.</p>\n") + f'    <p class="when">Facts checked: {day(SCHOOLS_CHECKED)}.</p>\n'))
+
 notfound = head(f"Page not found | {cfg['name']}", "That page doesn't exist.", SITE + "/", SITE + "/og-image.png", chrome=False).replace('<link rel="canonical"', '<meta name="robots" content="noindex">\n<link rel="canonical"') + f"""<body>
 <header class="hero"><div class="wrap">{LOGO(SITE + "/")}<h1>That page isn't here.</h1>
-<p class="lede"><a href="{SITE}/" style="color:#fff">Back to all tools</a></p></div></header>
+<p class="lede"><a href="{SITE}/" style="color:#fff;display:inline-flex;align-items:center;min-height:44px">Back to all tools</a></p></div></header>
 {prep.privacy_block()}</body>
 </html>
 """
@@ -1168,7 +1376,7 @@ notfound = head(f"Page not found | {cfg['name']}", "That page doesn't exist.", S
 ARCHIVE_BOTS = ["ia_archiver", "archive.org_bot"]
 (ROOT / "robots.txt").write_text("".join(f"User-agent: {b}\nDisallow: /\n\n" for b in ARCHIVE_BOTS) + f"User-agent: *\nAllow: /\n\nSitemap: {SITE}/sitemap.xml\n", encoding="utf-8", newline="\n")
 latest = max([TODAY] + [t["updated"] for t in cfg["tools"]])
-urls = [(SITE + "/", latest), (SITE + "/all/", latest)] + [(f"{SITE}/{c['slug']}/", max([t["updated"] for t in tools_in(c["slug"])] or [TODAY])) for c in CATS] + [(f"{SITE}/{s['slug']}/", max(t["updated"] for t in in_series(s["slug"]))) for s in SERIES if in_series(s["slug"])] + [(f"{SITE}/{t['slug']}/", t["updated"]) for t in cfg["tools"]] + ([(SITE + "/give/", max([c["checked"] for c in GIVE["causes"] if c["status"] != "retired" and c.get("checked")] or [None]))] if GIVE_ON else [])
+urls = [(SITE + "/", latest), (SITE + "/all/", latest)] + [(f"{SITE}/{c['slug']}/", max([t["updated"] for t in tools_in(c["slug"])] or [TODAY])) for c in CATS] + [(f"{SITE}/{s['slug']}/", max(t["updated"] for t in in_series(s["slug"]))) for s in SERIES if in_series(s["slug"])] + [(f"{SITE}/{t['slug']}/", t["updated"]) for t in cfg["tools"]] + ([(SITE + "/give/", max([c["checked"] for c in GIVE["causes"] if c["status"] != "retired" and c.get("checked")] or [None]))] if GIVE_ON else []) + ([(SITE + "/accessibility/", ACCESS["checked"])] if ACCESS_ON else []) + ([(SITE + "/changes/", changes_sorted()[0]["date"])] if CHANGES_ON else []) + [(SITE + "/schools/", SCHOOLS_CHECKED)]
 (ROOT / "sitemap.xml").write_text('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
     + "".join(f"  <url><loc>{u}</loc><lastmod>{d}</lastmod></url>\n" if d else f"  <url><loc>{u}</loc></url>\n" for u, d in urls) + "</urlset>\n", encoding="utf-8", newline="\n")
 (ROOT / ".nojekyll").touch()
@@ -1191,6 +1399,9 @@ if GIVE_ON:
             print(f'  reminder: "{c["slug"]}" was last checked {days} days ago; open its link, then update "checked" in give.json')
 elif GIVE is not None:
     print("give page: no active or planned cause in give.json, so no page and no links to it")
+print("site pages: " + ", ".join(f"/{s}/" for s, _ in SITE_LINKS if s in SITE_ON) + ("" if ACCESS_ON else "; accessibility.json is absent, so no /accessibility/") + ("" if CHANGES_ON else "; changes.json is absent, so no /changes/"))
+if ACCESS_ON and (datetime.date.today() - datetime.date.fromisoformat(ACCESS["checked"])).days > ACCESS_STALE_DAYS:
+    print(f'  reminder: accessibility.json was last checked on {ACCESS["checked"]}; check the pages again, then update "checked" and the gaps')
 print("privacy card: " + ("on, on every hub page (tool pages get it from prepare_tool.py --refresh-nav)" if prep.PN_ON else "off"))
 for k, a in ACKS.items():
     print(f'acknowledgement under "{k}": ' + (f'its link_words lead to /give/#{a["give_cause"]}' if ack_open(a) else f'shown without a link: give.json has no open cause "{a["give_cause"]}"'))
