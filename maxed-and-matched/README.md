@@ -30,7 +30,7 @@ The page is layered. Most members only need the top.
 
 **Fit it to your situation.** Cards that open in place, each showing its live answer while closed:
 - Pay changing?
-- Money tight right now? (Set my own %, with over/under alerts and a monthly take-home figure)
+- Money tight right now? (Full match or My own %, each with its cost a month)
 - Roth or Traditional?
 - Next year
 - Where your TSP is heading
@@ -92,7 +92,7 @@ Setting a **Cushion ($)** turns rounding up off.
 
 The same rule drives the alerts:
 - "If you change nothing" quantifies the match at risk when the last paycheck can't absorb the overage.
-- In **Set my own %**, a last-paycheck overage counts as on target, and any unused dollar is flagged.
+- In **My own %**, a last-paycheck overage counts as on target, the change list compares with the percentages in effect now, and next year's boxes follow this year's until typed.
 
 
 - 402(g) elective limit (Traditional + Roth), 414(v) catch-up incl. ages 60–63 (spillover, basic pay only, matched within the first 5% of basic pay), 415(c) annual additions.
@@ -100,6 +100,8 @@ The same rule drives the alerts:
 - Special/incentive/bonus contributions need a basic-pay election; contributions past a limit are rejected, forfeiting later match.
 - Base pay prorated on the DFAS 30-day month: longevity steps on the PEBD anniversary, promotions on their date, E-1 under 4 months rate.
 - LES pay types are classified by reconciling the TSP deduction against your rates to the cent (for example, SAVE PAY counted as special pay).
+- When the deduction does not reconcile (the yearly limit was reached, or a part month), pay types are read from their names. The TSP box for each name follows the list of pays open to TSP in DoD FMR Volume 7A, Chapter 51, Table 51-1 (May 2025, read December 24, 2026): For example, Assignment Incentive Pay is incentive pay, and language pay sits with the bonuses and is counted each month. Save Pay is counted as special pay, and that type is assumed: The table leaves it out.
+- A line named as a pay that the page leaves out shows in the LES review, unticked, so the reader drops nothing unseen.
 
 ## Privacy (PII / PHI)
 

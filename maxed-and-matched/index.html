@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src https://cdnjs.cloudflare.com 'sha256-wqgqL2PXPvTVXEJ4P5qx5vFIqFEm7eFmtk4b+vfAH7U=' 'sha256-fEwjL+HFZUTkO1pmZ0waDSlk7UvoJayPzKNqpT7LjtM=' 'sha256-eAvYJjpMSIIEyshPmrzGhkJsU+XzA0N+/GtXDXKLBwY='; style-src 'unsafe-inline'; img-src data:; connect-src https://www.dfas.mil https://www.tsp.gov; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src https://cdnjs.cloudflare.com 'sha256-wqgqL2PXPvTVXEJ4P5qx5vFIqFEm7eFmtk4b+vfAH7U=' 'sha256-J8wnNJVVILUNhrgxCUe7T7mifzPIvrqUm8ITimxXqks=' 'sha256-4HWBVydKmt2Z/NxrWsst8M89EOBsPAY+LqKW7+F8QhY='; style-src 'unsafe-inline'; img-src data:; connect-src https://www.dfas.mil https://www.tsp.gov; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="color-scheme" content="light dark">
 <title>Maxed &amp; Matched TSP Calculator: Max Your Military TSP, Keep the Match</title>
@@ -364,6 +364,18 @@ body:not(.optimize-extras) .extras-order { display: none !important; }
 .switch input::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.3); transition: transform .15s; }
 .switch input:checked { background: var(--warn); }
 .switch input:checked::after { transform: translateX(14px); }
+.goal { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; padding: 10px 14px 12px; }
+.goal button { display: flex; flex-direction: column; gap: 2px; align-items: flex-start; text-align: left; min-height: 56px; padding: 8px 10px; border: 1px solid var(--ink); border-radius: var(--r); background: var(--field); color: var(--ink); font-size: 13.5px; cursor: pointer; }
+.goal button b { font-size: 15px; }
+.goal button[aria-pressed="true"] { background: var(--ink); color: var(--sheet); }
+.goal-note { margin: 0; padding: 0 14px 10px; font-size: 14px; color: var(--ink-2); }
+.late-note { margin: 0; padding: 12px 14px; font-size: 14.5px; }
+.mypay-band.care { background: var(--warn-soft); color: var(--ink); border-bottom: 1px solid var(--warn); }
+.words dt { font-weight: 700; margin-top: 10px; }
+.words dd { margin: 2px 0 0; }
+.words-link { margin: 10px 14px 0; font-size: 14px; }
+#read-strip[hidden] { display: none; }
+@media (max-width: 560px) { .goal { grid-template-columns: 1fr; } .goal button { min-height: 48px; } }
 .mypay-band.manual { background: var(--warn-soft); color: var(--ink); border-bottom: 1px solid var(--warn); justify-content: space-between; align-items: center; }
 .band-actions { display: inline-flex; gap: 6px; flex-wrap: wrap; }
 .btn-sm { border: 1px solid var(--ink); background: var(--field); color: var(--ink); border-radius: var(--r); padding: 3px 9px; font-size: 12.5px; font-weight: 600; cursor: pointer; }
@@ -575,13 +587,13 @@ kbd { font: 600 12px/1 var(--font-num); border: 1px solid var(--rule); border-bo
         <button type="button" class="btn" data-action="parse-paste">Read pasted text</button>
       </div>
     </div>
-    <p class="start-foot" id="start-foot">No LES handy? <button type="button" class="linkbtn" data-action="manual-entry">Type the numbers in yourself</button>.</p>
+    <p class="start-foot" id="start-foot">No LES handy? <button type="button" class="linkbtn" data-action="manual-entry">Type the numbers in yourself</button>. Federal civilian? <button type="button" class="linkbtn" data-action="civ-start">Start here</button>. <button type="button" class="linkbtn" data-action="words">What the words mean</button></p>
     <div id="review" class="review" hidden></div>
   </section>
 
   <section class="panel answer" id="answer" aria-labelledby="h-answer">
     <header class="panel-head">
-      <h2 id="h-answer"><span class="step">2</span>Enter these in myPay</h2>
+      <h2 id="h-answer"><span class="step">2</span><span class="mil">Enter these in myPay</span><span class="civ">Enter these with your agency</span></h2>
       <div class="seg" role="group" aria-label="Plan period">
         <button type="button" data-action="view" data-view="this">Rest of <span class="cy"></span></button>
         <button type="button" data-action="view" data-view="next">All of <span class="ny"></span></button>
@@ -591,8 +603,9 @@ kbd { font: 600 12px/1 var(--font-num); border: 1px solid var(--rule); border-bo
       <div class="mypay" id="mypay"></div>
       <div class="summary" id="summary" aria-live="polite"></div>
       <details class="howto-mypay fold" id="f-howto">
-        <summary>How to enter this in myPay (about 2 minutes)</summary>
-        <ol>
+        <summary><span class="mil">How to enter this in myPay (about 2 minutes)</span><span class="civ">Where a civilian enters this</span></summary>
+        <p class="civ">Defense Department civilians change the TSP amount in the <b>GRB Platform</b>, through your local link. At another agency, use the self-service system your personnel office names. Your LES should show the new deduction within two pay periods. <a href="https://www.dfas.mil/CivilianEmployees/employeebenefits/TSP/" target="_blank" rel="noopener noreferrer">DFAS: TSP for civilian employees (read December 24, 2026)</a></p>
+        <ol class="mil">
           <li>Log in at <a href="https://mypay.dfas.mil/" target="_blank" rel="noopener noreferrer">mypay.dfas.mil</a> and choose <b>Thrift Savings Plan</b>.</li>
           <li>Click the edit (pen) button.</li>
           <li><b>Fill in all eight boxes exactly as shown above</b>, including zeros and boxes that aren't changing. DFAS records any box you skip as 0%. <a href="https://www.dfas.mil/MilitaryMembers/tspformilitary/tspac/" target="_blank" rel="noopener noreferrer">DFAS: TSP for active duty</a></li>
@@ -600,6 +613,7 @@ kbd { font: 600 12px/1 var(--font-num); border: 1px solid var(--rule); border-bo
           <li>On your next LES, confirm the new percentages and the TSP deduction.</li>
         </ol>
       </details>
+      <p class="words-link"><button type="button" class="linkbtn" data-action="words">What do the words on this page mean?</button></p>
     </div>
   </section>
 
@@ -628,13 +642,13 @@ kbd { font: 600 12px/1 var(--font-num); border: 1px solid var(--rule); border-bo
       <details class="fold card" id="f-tight">
         <summary><span class="card-t">Money tight right now?</span><span class="card-s" id="s-tight"></span></summary>
         <div class="card-b">
-          <p>You don't have to max out today. Turn on <b>Set my own %</b> in step 2, try smaller numbers, and the tool shows what each choice costs.</p>
+          <p>You don't have to max out today. In step 2, choose <b>Full match</b> or <b>My own %</b>, try smaller numbers, and the page shows what each choice costs.</p>
           <ol class="tips-list">
             <li class="agency">First, at least <b>5% of base pay</b>. That alone earns the full agency match.</li>
             <li>Then add 1% at a time, especially after a raise or promotion, so your take-home pay never drops.</li>
           </ol>
           <p><b>Saver's Match, new for 2027:</b> On a modest income, the federal government adds up to $1,000 a year to your retirement savings: half of the first $2,000 you put in. Who gets it is under Common questions, below.</p>
-          <button type="button" class="btn" data-action="manual-on">Set my own %</button>
+          <button type="button" class="btn" data-action="manual-on">Use my own %</button>
         </div>
       </details>
       <details class="fold card" id="f-roth">
@@ -697,7 +711,7 @@ kbd { font: 600 12px/1 var(--font-num); border: 1px solid var(--rule); border-bo
             <li><b>Timing:</b> Changes usually show up in one or two paychecks. Check your next LES.</li>
             <li><b>Re-check</b> each January and after every promotion or new special pay.</li>
             <li><b>Age 50+:</b> Once you reach the yearly limit, your base pay contributions keep going as catch-up, extra room for your age. Catch-up counts toward the match on your first 5% of base pay.<span id="tip-roth"></span> <a href="https://www.tsp.gov/contribution-limits/" target="_blank" rel="noopener noreferrer">TSP: Contribution limits (read December 24, 2026)</a></li>
-            <li class="mil"><b>Deployed:</b> Traditional contributions from tax-free combat-zone pay stay outside the yearly limit. They count toward a larger yearly total that also holds the agency money. Roth from that pay counts toward the yearly limit, and catch-up from it must be Roth. Commissioned officers: The tax-free part of your pay has a monthly ceiling, and this tool treats all of it as tax-free. (Source: TSP: Contribution limits, linked above.)</li>
+            <li class="mil"><b>Deployed:</b> Traditional contributions from tax-free combat-zone pay stay outside the yearly limit. They count toward a larger yearly total that also holds the agency money. Roth from that pay counts toward the yearly limit, and catch-up from it must be Roth. (Source: TSP: Contribution limits, linked above.) Commissioned officers: The tax-free part of your pay has a monthly ceiling, and this tool treats all of it as tax-free.</li>
             <li><b>Rounding:</b> myPay takes whole percents, so this tool rounds up. DFAS's pay system keeps your contributions within the limit, and this tool counts on the part that goes over staying in your last paycheck. Check your December LES. <a href="https://www.dfas.mil/MilitaryMembers/tspformilitary/tspspillover/" target="_blank" rel="noopener noreferrer">DFAS: TSP limits</a></li>
             <li><b>A second plan?</b> The yearly limit covers your TSP together with any 401(k) or 403(b) you also pay into. Under Advanced, enter what goes into that plan each year as the Cushion, and this plan leaves that room. A 457(b) has its own separate limit, so it stays out of the Cushion. <a href="https://www.irs.gov/retirement-plans/how-much-salary-can-you-defer-if-youre-eligible-for-more-than-one-retirement-plan" target="_blank" rel="noopener noreferrer">IRS: More than one plan (read December 24, 2026)</a></li>
           </ul>
@@ -935,6 +949,27 @@ kbd { font: 600 12px/1 var(--font-num); border: 1px solid var(--rule); border-bo
       <summary>What is the Saver's Match?</summary>
       <p>From 2027, the federal government adds up to $1,000 a year to the retirement savings of people with lower incomes: half of the first $2,000 you put in, Roth or Traditional. The full amount goes to incomes up to $20,500 (single) or $41,000 (married filing jointly), and a part of it up to $35,500 or $71,000. The IRS counts your income with Traditional contributions added back in, and its page has the lines for a head of household.</p>
       <p>It is for U.S. residents 18 or older who are neither full-time students nor claimed as dependents. You claim it on your 2027 tax return, filed in 2028, and the money goes into a retirement plan or IRA that accepts it. Sources, read December 24, 2026: <a href="https://www.irs.gov/credits-deductions/savers-match" target="_blank" rel="noopener noreferrer">IRS: Saver's Match</a> and <a href="https://www.irs.gov/pub/irs-drop/n-26-48.pdf" target="_blank" rel="noopener noreferrer">IRS Notice 2026-48</a>.</p>
+    </details>
+    <details class="qa" id="words">
+      <summary>What do the words on this page mean?</summary>
+      <dl class="words">
+        <dt>TSP</dt><dd>The Thrift Savings Plan: The federal government's retirement savings plan for service members and civilian employees. It works like a 401(k).</dd>
+        <dt>LES</dt><dd>Leave and Earnings Statement: Your pay statement. Service members get one each month.</dd>
+        <dt>myPay</dt><dd>The DFAS website where service members read the LES and set TSP percentages.</dd>
+        <dt>Base pay (basic pay)</dt><dd>Your pay for your grade and years of service. Housing (BAH) and food (BAS) allowances come on top and stay outside the TSP.</dd>
+        <dt>Match</dt><dd>Money your service or agency adds to your TSP because you put money in. Put in 5% of base pay and you get all of it.</dd>
+        <dt>BRS</dt><dd>The Blended Retirement System: A pension after 20 years, plus TSP money from your service. It covers members who joined in 2018 or later, and those who chose it.</dd>
+        <dt>Legacy (High-3)</dt><dd>The older military retirement plan: A larger pension, with your own TSP money only.</dd>
+        <dt>FERS</dt><dd>The Federal Employees Retirement System, for civilians: A pension, Social Security, and the TSP with a match.</dd>
+        <dt>Traditional and Roth</dt><dd>Two ways to pay tax on TSP money. Traditional: Tax comes later, when you take the money out. Roth: Tax comes now, and the money comes out tax-free in retirement once the rules are met.</dd>
+        <dt>Yearly limit</dt><dd>The most of your own pay the IRS lets you put in during one year. Its official name is the elective deferral limit.</dd>
+        <dt>Catch-up</dt><dd>Extra room above the yearly limit, from the year you turn 50.</dd>
+        <dt>Pay date (PEBD)</dt><dd>The date your years of service for pay are counted from. On the LES it is under PAY DATE.</dd>
+        <dt>Net pay</dt><dd>Your take-home pay: What is left after taxes and other deductions.</dd>
+        <dt>Election</dt><dd>A percentage you set for the TSP. It stays until you change it.</dd>
+        <dt>Special, incentive, and bonus pay</dt><dd>Extra pays for certain duties, skills, or signing on again. Each has its own TSP percentage box.</dd>
+        <dt>CZTE</dt><dd>Combat Zone Tax Exclusion: Pay earned in a combat zone that is free of income tax.</dd>
+      </dl>
     </details>
     <details class="qa">
       <summary>Is this an official DoD tool?</summary>
@@ -1280,9 +1315,12 @@ kbd { font: 600 12px/1 var(--font-num); border: 1px solid var(--rule); border-bo
       var en = e.end ? parseMonth(e.end) : null;
       if (e.type === 'czte') { if (k >= s && (en == null || k <= en)) o.czte = true; return; }
       if (sepKey != null && k >= sepKey) return;
-      if (e.type === 'bonus') { if (k === s) o.bonus += num(e.amount); return; }
+      /* A bonus is paid once, in its month. A pay in the bonus box that comes every month (language pay,
+       * overseas extension pay) carries "monthly" and runs like special pay. */
+      if (e.type === 'bonus' && !e.monthly) { if (k === s) o.bonus += num(e.amount); return; }
       if (k < s || (en != null && k > en)) return;
-      if (e.type === 'special') o.spec += num(e.amount);
+      if (e.type === 'bonus') o.bonus += num(e.amount);
+      else if (e.type === 'special') o.spec += num(e.amount);
       else if (e.type === 'incentive') o.inc += num(e.amount);
     });
     o.spec = r2(o.spec); o.inc = r2(o.inc); o.bonus = r2(o.bonus);
@@ -1454,7 +1492,7 @@ kbd { font: 600 12px/1 var(--font-num); border: 1px solid var(--rule); border-bo
      * away at the regular limit can never become catch-up, so only base pay beyond the catch-up room is a cut.
      * Worst case kept: the other pays take the regular room first. */
     var cut = over;
-    if ((last.openC || 0) > 0.004) cut = Math.max(0, r2(bp - last.openC - Math.max(0, (last.openL || 0) - r2(last.planned - bp))));
+    if ((last.openC || 0) > 0.004 && !last.czte) cut = Math.min(over, Math.max(0, r2(bp - last.openC - Math.max(0, (last.openL || 0) - r2(last.planned - bp)))));
     var lastPay = r2(share * last.planned), lastBase = share * bp, left = Math.max(0, lastBase - cut);
     var pb = base > 0 ? bp / base * 100 : 0, pl = base > 0 ? left / (share * base) * 100 : 0;
     var risk = matched ? Math.max(0, r2(share * base * (matchPct(Math.min(5, pb)) - matchPct(Math.min(5, pl))) / 100)) : 0;
@@ -1484,7 +1522,9 @@ kbd { font: 600 12px/1 var(--font-num); border: 1px solid var(--rule); border-bo
       var sim = simulate(all, function (mo) { return tailKeys[mo.key] ? c.tailElections : e; }, c.lim, c.start);
       /* The planner asks for a percentage only when every dollar of it goes in: A percentage whose money is turned
        * away adds nothing, and it would stay in force in January. */
-      if (sim.firstTrunc !== null || sim.rows.some(function (r) { return r.rejected > 0.004; })) return false;
+      /* Money turned away counts against a percentage only where the planner sets that percentage itself. A held
+       * percentage on special, incentive, or bonus pay is always turned away once base pay moves into catch-up. */
+      if (sim.firstTrunc !== null || (['spec', 'inc', 'bonus'].some(function (t) { return (c.locks || {})[t] == null && x[t] > 0; }) && sim.rows.some(function (r) { return r.rejected > 0.004; }))) return false;
       var used = r2(sim.end.usedL + sim.end.usedC);
       return used <= budget + 0.005 || used <= startUsed + 0.005;
     }
@@ -1695,13 +1735,19 @@ kbd { font: 600 12px/1 var(--font-num); border: 1px solid var(--rule); border-bo
     return out.length === n ? out : null;
   }
   var MON = { JAN: 1, FEB: 2, MAR: 3, APR: 4, MAY: 5, JUN: 6, JUL: 7, AUG: 8, SEP: 9, OCT: 10, NOV: 11, DEC: 12 };
-  var IGNORE_ENT = /^(BASE PAY|BAS|BAS II|BAH|BAH-?DIFF|OHA|MIHA|COLA|CONUS COLA|OCONUS COLA|FSA|FSH|FAM SEP|TLE|TLA|DLA|CLOTHING|CLOTH(ING)? ALLOW|UNIFORM|PER DIEM|MEAL|MEAL DEDUCTION|FEDERAL TAXES|FED TAX|FICA|FICA-SOC SECURITY|FICA-SOC SECURIT|FICA-MEDICARE|SGLI|FAMILY SGLI|FAM SGLI|AFRH|TRADITIONAL TSP|ROTH TSP|TSP|STATE TAXES|STATE TAX|MGIB|DEBT|ADVANCE DEBT|MID-MONTH-PAY|MID MONTH PAY|TRICARE|DENTAL|TOTAL|TOT ENT|TOT DED|TOT ALMT|NET AMT|CR FWD|CR FWR|EOM PAY|AMT FWD|YTD ENTITLE|YTD DEDUCT|ALLOT|DISCRETIONARY|NON-DISCRETIONARY|SAVINGS|CHECKING|BOND|CFC|AFAS|NMCRS|AER|YTD|AGCY|AGC-MATCH|CM AGCY|TOT ALMT|LEAVE)\b/;
+  var IGNORE_ENT = /^(BAS(E|IC) PAY|BAS|BAS II|BAH|BAH-?DIFF|OHA|(DUAL|INT|INTERIM) OHA|MIHA|COLA|CONUS COLA|OCONUS COLA|(DUAL|OVERSEAS) COLA|BASIC NEEDS|FSA|FSH|FAM SEP|FAMILY SEP(ARATION)?|TLE|TLA|DLA|(CHARGE |EXTRA |INITIAL |SPECIAL |CIVILIAN |CIV |SPEC )*CLOTHING|CLOTH(ING)? ALLOW|CMAI?|UNIFORM|FHDA|FUNERAL HONORS|(GEN OFF )?PMA|PERSONAL MONEY|SCAADL|SVC REFUND|REFUND|LUMP SUM LEAVE|DISABILITY SEV(ERANCE)?|VSI|SSB|VOLUNTARY SEP(ARATION)?|SPECIAL SEP(ARATION)?|SEPARATION PAY|READJUSTMENT PAY|DISCHARGE GRATUITY|PER DIEM|MEAL|MEAL DEDUCTION|COLLECT MEALS|FEDERAL TAXES|FED TAX|FED INC|FITW|SITW|FICA|FICA-SOC SECURITY|FICA-SOC SECURIT|FICA-MEDICARE|FICAMEDICARE|FICASOC SECURIT|SOC SECURITY|SOCIAL SECURITY|MEDICARE|SGLI|TSGLI|SPOUSE SGLI|FAMILY SGLI|FAM SGLI|AFRH|USN\/MC RET HOME|TRADITIONAL TSP|ROTH TSP|TSP|(SPEC|INC|BONUS) PAY (RATE|CURR|CURRENT)|STATE TAXES|STATE TAX|STATE INC|MGIB|MGIBADDITIONAL|DEBT|US DEBT|ADVANCE DEBT|ADVANCE PAY|PARTIAL PAY|CASUAL PAY|MID-MONTH-PAY|MID MONTH PAY|TRICARE|DENTAL(?! (SPEC|SP|SPECIAL|PAY|INCENTIVE|BONUS|OFF|VAR|ADD))|TOTAL|TOT ENT|TOT DED|TOT ALMT|NET AMT|CR FWD|CR FWR|EOM PAY|AMT FWD|BROUGHT FWD|YTD ENTITLE|YTD DEDUCT|ALLOT|ALLOTMENT|BANK ACCT|HOME (LOAN )?ALLOT|SOLDIER SAIL|DISCRETIONARY|NON-DISCRETIONARY|SAVINGS|CHECKING|BOND|CFC|COMB FED|LOC\/FED|CHARITY|DCFSA|HCFSA|GPLD\/ROS|(OTHR )?GARNISHMENTS?|SUPPORT GARN|TUITION|PRIVATI?ZED HOUSING|PRIV HSG|AFAS|NMCRS|AER|YTD|AGCY|AGC-MATCH|CM AGCY|LEAVE|START|STOP|MONTHLY)\b/;
+  /* Labels on an LES that carry an amount and are no pay: tax and wage totals, leave, balances, and the like. */
+  var NOT_PAY = /\b(YTD|WAGE|WAGES|TAX|TAXES|RENT|AMT|AMOUNT|BAL|ETS|LV|LEAVE|PERIOD|TOTAL|DEDUCT|ENTITLE|ALLOT|ALMT|MATCH|AUTO|TSP|FICA|SGLI|TSGLI|ZIP|DEPN|DEPNS|INSURANCE|TRICARE|DENTAL|LOAN|DEBT|REPAY|GARN|GARNISH|GARNISHMENTS?|SUPPORT|CHARITY|LIMIT|LIMITS|HOUSING|HSG|PRIVATIZED|PRIVATZED|REFUND|MEDICARE|SOC(?:IAL)? SECURITY?|NET|GROSS|ADV|FORFEIT\w*|HOLD|EOM|END OF MONTH|WITHLD|FWD|ALLOTMENT|ALLOW|ALLOWANCE|CLOTHING|SEVERANCE)\b/;
   function suggestCategory(label) {
     var L = label.toUpperCase();
-    if (/BONUS|\bSRB\b|\bCSB\b|REENL|\bBNS\b|RETENTION|CONTINUATION|\bCONT PAY\b|\bCP\b/.test(L)) return 'bonus';
-    if (/ASSIGN(MENT)? INC|\bAIP\b/.test(L)) return 'special';
-    if (/FLIGHT|AVIATION|\bACIP\b|\bAVIP\b|\bHDIP\b|HAZ(ARDOUS)?|INCENTIVE|SUBMARINE|\bSUB PAY\b|PARACHUTE|\bJUMP\b|DEMOLITION|FLYING|CREW/.test(L)) return 'incentive';
-    if (/SPECIAL|\bSDAP\b|SPEC DUTY|HOSTILE|IMMINENT|\bHFP\b|\bIDP\b|HARDSHIP|\bHDP\b|SEA PAY|CAREER SEA|FOREIGN LANG|LANGUAGE|\bFLPB\b|\bFLPP\b|DIVE|DIVING|MEDICAL|NUCLEAR|CYBER|RESPONSIBILITY|\bSPEC\b/.test(L)) return 'special';
+    /* TSP boxes follow DoD FMR Volume 7A, Chapter 51 (May 2025), Table 51-1 (read December 24, 2026). */
+    /* Saved basic pay or saved allowances: DFAS gives no TSP box, so the line stays in the review, unticked. */
+    if (/\bSAVED? PAY (ALLOW|BAS)/.test(L)) return null;
+    if (/BONUS|\bBNS\b|\b(SRB|CSRB|SEB|CSB|MRB|ACP|AVB|CSWAB|FLPB|FLPP|OTEIP)\b|REENL|RETENTION|CONTINUATION|\bCONT PAY\b|FOREIGN LANG|LANGUAGE|\b(O\/S|OVERSEAS) (EXT|EXTN|EXTENSION)\b|EXTENDING DUTY|\bAVIAT(ION|OR) CP\b/.test(L)) return 'bonus';
+    /* Two pays with "incentive" in the name that Table 51-1 lists as special. */
+    if (/NUCLEAR\b.*\bINC|PROTOTYPE SHIFT/.test(L)) return 'special';
+    if (/INCENTIVE|\bASSIGN(MENT)? INC|\b(AIP|HDIP|ACIP|AVIP|CEFIP|CSIP|SDIP|VBSS|BCP)\b|\bHAZ(ARDOUS)?\b|\b(BOARD|BRD) (CERT|CRT)|SUBMARINE|\bSUB PAY\b|PARACHUTE|\bJUMP\b|\bDEMO\b|DEMOLITION|\bFLY\b|FLIGHT|FLYING|AVIATION|MARITIME VISIT|TOXIC|EXPERIMENTAL STRESS|CHEMICAL MUNITIONS|DANGEROUS VIRUS|\b(AIR)?CREW( MEMBER)? PAY\b/.test(L)) return 'incentive';
+    if (/\bSAVED? PAY\b|\b(SDAP|HFP|IDP|HDP|ODP|CSP|CSPP|CSRP|DDP)\b|\bSPEC(IAL)? (PAY|DUTY)\b|\bSP PAY\b|HOSTILE|IMMINENT|HARDSHIP|SEA PAY|CAREER SEA|COMMAND PAY|COMMAND AT SEA|RESPONSIBILITY|\bDIV(E|ER|ING)\b|DESIGNATED UNIT|CIVIL SUPPORT|INJURY REHAB|OPTOMETRY|VETERINAR|\bMEDICAL PAY\b/.test(L)) return 'special';
     return null;
   }
   var CAT_OF = { spec: 'special', inc: 'incentive', bonus: 'bonus' }, KEY_OF = { special: 'spec', incentive: 'inc', bonus: 'bonus' };
@@ -1758,7 +1804,8 @@ kbd { font: 600 12px/1 var(--font-num); border: 1px solid var(--rule); border-bo
     m = /\bDIEMS\s+(\d{6})\b/.exec(flat); if (m) di = m[1];
     if (rp) { F.retire = /^(BLEND|BRS)/i.test(rp) ? 'BRS' : 'LEGACY'; F.retPlanRaw = rp.toUpperCase(); }
     if (di) { var dd = parseDate(di, today); if (dd) F.diems = iso(dd); }
-    m = /\bBASE PAY\s+(-?[\d,]*\.\d{2})\b/.exec(flat); if (m) F.basePay = tokNum(m[1]);
+    /* BASE PAY first. BASIC PAY (as Marine Corps statements print it) only when it stands as a name of its own. */
+    m = /\bBASE PAY\s+(-?[\d,]*\.\d{2})\b/.exec(flat) || /(?:^|[^A-Z ]\s*(?:[A-O] )?|\b(?:ENTITLEMENTS|DEDUCTIONS|ALLOTMENTS|SUMMARY|AMOUNT|TYPE)\s+)BASIC PAY\s+(-?[\d,]*\.\d{2})\b/.exec(flat); if (m) F.basePay = tokNum(m[1]);
     m = /\bROTH TSP\s+(-?[\d,]*\.\d{2})\b/.exec(flat); if (m) F.dedRoth = tokNum(m[1]);
     m = /\bTRADITIONAL TSP\s+(-?[\d,]*\.\d{2})\b/.exec(flat); if (m) F.dedTrad = tokNum(m[1]);
     // TSP elections
@@ -1812,12 +1859,20 @@ kbd { font: 600 12px/1 var(--font-num); border: 1px solid var(--rule); border-bo
     lines.forEach(function (line) {
       var re = /([A-Z][A-Z0-9&'\/\-. ]*?[A-Z0-9)])\s+(-?[\d,]*\.\d{2})(?=\s|$)/g, mm;
       while ((mm = re.exec(line))) {
-        var label = mm[1].replace(/^[A-O]\s+/, '').replace(/^[+=-]+\s*/, '').trim();
-        if (!label || /[a-z]/.test(label) || label.length < 3 || IGNORE_ENT.test(label) || seen[label]) continue;
+        /* In a one-line paste the text before a pay name can hold the header and the person's details: cut at the last header word. */
+        var label = mm[1].replace(/^.*\b(?:ENTITLEMENTS|DEDUCTIONS|ALLOTMENTS|SUMMARY|AMOUNT|TYPE)\s+/, '').replace(/^.*\b(?:E[1-9]|W[1-5]|O(?:10|[1-9])E?)\s+/, '').replace(/^(?:[A-O]\s+)+/, '').replace(/^[+=-]+\s*/, '').trim();
+        if (!label || /[a-z]/.test(label) || label.length < 3 || label.length > 60 || seen[label]) continue;
+        /* A dental pay (bonus, board certification) is a pay; the dental plan deduction is set aside. */
+        if (IGNORE_ENT.test(label) && !(/^DENTAL\b/.test(label) && suggestCategory(label))) continue;
+        /* A debt, repayment, or tax on a named pay is no pay. */
+        if (/\b(DEBT|REPAY\w*|RECOUP\w*|COLLECTION|TAX(ES)?|GARN\w*)\b/.test(label)) continue;
+        /* A pay name is short and carries few digits: anything longer is other text from the statement. */
+        if (label.replace(/\D/g, '').length > 4 || label.split(/\s+/).length > 8 || /\bBAS(?:E|IC) PAY\b/.test(label)) continue;
         var amt = tokNum(mm[2]);
         if (amt <= 0) continue;
         seen[label] = true;
         var kw = suggestCategory(label);
+        if (!kw && NOT_PAY.test(label) && !/^SAVED? PAY\b/.test(label)) continue;
         cands.push({ label: label, amount: amt, kw: kw ? KEY_OF[kw] : null });
       }
     });
@@ -1828,9 +1883,15 @@ kbd { font: 600 12px/1 var(--font-num); border: 1px solid var(--rule); border-bo
       rec.assign.forEach(function (k2, i) { if (k2) out.extras.push({ label: cands[i].label, amount: cands[i].amount, category: CAT_OF[k2], how: 'reconciled' }); });
       F.recon = { sums: rec.sums };
     } else {
-      if (rec) out.warnings.push('The TSP deduction on this LES did not reconcile with the elections (limit reached, partial month, or unusual pay), so pay types below are guesses from their names');
+      if (rec) out.warnings.push('The TSP deduction on this LES did not reconcile with the elections (limit reached, partial month, or unusual pay), so pay types below are read from their names');
       cands.forEach(function (x) { if (x.kw) out.extras.push({ label: x.label, amount: x.amount, category: CAT_OF[x.kw], how: 'name' }); });
     }
+    /* Pay lines that were read and left out of the plan: shown in the review, unticked, so nothing is dropped unseen. */
+    var usedLbl = {};
+    out.extras.forEach(function (x) { usedLbl[x.label] = true; });
+    cands.filter(function (x) { return !usedLbl[x.label] && /\bPAY\b/.test(x.label) && (!NOT_PAY.test(x.label) || /^SAVED? PAY\b/.test(x.label)); }).slice(0, 6).forEach(function (x) {
+      out.extras.push({ label: x.label, amount: x.amount, category: 'special', how: 'left', off: true });
+    });
     out.confidence = Object.keys(F).length;
     if (!F.trad && !F.roth) out.warnings.push('TSP election rows not found');
     if (!F.grade) out.warnings.push('Grade not found');
@@ -2275,6 +2336,7 @@ kbd { font: 600 12px/1 var(--font-num); border: 1px solid var(--rule); border-bo
       current: { trad: { base: 0, spec: 0, inc: 0, bonus: 0 }, roth: { base: 5, spec: 0, inc: 0, bonus: 0 } },
       ytd: { asOf: Math.max(0, CD >= 20 ? CM : CM - 1), total: 0, deferred: 0, roth: 0, exempt: 0, agencyAuto: 0, agencyMatch: 0, source: 'estimate' },
       manual: { on: false, this: null, next: null },
+      own: {},
       sources: Object.assign({}, SOURCES),
       lastImport: null,
       ui: { open: {} },
@@ -2297,10 +2359,31 @@ kbd { font: 600 12px/1 var(--font-num); border: 1px solid var(--rule); border-bo
     }
     return b;
   }
+  /* A save made before the page kept marks for what the person typed (it carries no "own" entry). */
+  function fromEarlier(m, raw) {
+    if (!raw || raw.own) return;
+    m.own = m.own || {};
+    if (raw.plan && raw.plan.strategy && raw.plan.strategy !== 'rothFirst') m.own['plan.strategy'] = 1;
+    if (raw.lesCheck) { m.own['profile.grade'] = 1; m.own['profile.pebd'] = 1; }
+    if (m.manual) {
+      /* That page filled the boxes in by itself (a plan to the yearly limit) when the switch went on, so
+       * its boxes hold either typed numbers or that fill-in. compute() sorts them out. */
+      /* Saved when no change could start that year any more: that page then showed this year's boxes
+       * filled with the percentages of the moment, with nothing to type in. */
+      if (raw.plan && T.num(raw.plan.effThis) > 12) m.manual.this = null;
+      if (m.manual.this) m.manual.thisSeed = true;
+      if (m.manual.next) m.manual.nextSeed = true;
+    }
+  }
   function load() {
     try {
       if (localStorage.getItem(STORE + '.off')) { var d = stampYear(defaults()); d.remember = false; return d; }
-      var s = localStorage.getItem(STORE); return s ? merge(defaults(), JSON.parse(s)) : null;
+      var s = localStorage.getItem(STORE);
+      if (!s) return null;
+      var raw = JSON.parse(s), m = merge(defaults(), raw);
+      fromEarlier(m, raw);
+      m.imported.limits = T.saneLimits(m.imported.limits || {}, EMB.limits, CY + 1);
+      return m;
     } catch (e) { return null; }
   }
   function save() {
@@ -2328,9 +2411,17 @@ kbd { font: 600 12px/1 var(--font-num); border: 1px solid var(--rule); border-bo
       if (st.ytd && st.ytd.source !== 'estimate') st.rolled = y;
       st.ytd = d.ytd;
       st.plan.effThis = Math.min(13, first); st.plan.effNext = Math.max(1, first - 12); st.plan.view = first > 12 ? 'next' : 'this'; st.plan.step = 0;
-      if (st.manual) { st.manual.this = y === CY - 1 ? st.manual.next || null : null; st.manual.next = null; }
+      /* Percentages stay until changed, so the person's own ones carry into the new year. Next year's own
+       * boxes replace them only when the person typed those. */
+      if (st.manual) {
+        if (y === CY - 1 && st.manual.next) {
+          if (st.manual.nextOwn) { st.manual.this = st.manual.next; st.manual.goalThis = st.manual.goalNext; if (st.manual.goalNext === 'match') delete st.manual.thisOwn; else st.manual.thisOwn = true; delete st.manual.thisSeed; }
+          else if (st.manual.nextSeed) st.manual.was = st.manual.next;
+        }
+        st.manual.next = null; delete st.manual.nextOwn; delete st.manual.nextSeed; delete st.manual.goalNext; delete st.manual.resetThis; delete st.manual.resetNext;
+      }
       /* A civilian's salary is typed by hand, so say which year it came from until it is typed again. */
-      if (st.profile && st.profile.system === 'FERS') st.payFrom = y;
+      if (st.profile && st.profile.system === 'FERS' && !st.payFrom) st.payFrom = y;
     } else if (y === CY && T.num(st.ym) < T.mk(CY, CM)) {
       /* Same year, a later month (a save without a month counts as earlier). With no total typed or read from an
        * LES, the estimate moves on with the calendar. */
@@ -2433,6 +2524,18 @@ kbd { font: 600 12px/1 var(--font-num); border: 1px solid var(--rule); border-bo
   /* ---------------- compute ---------------- */
   function dataset() { return T.mergeData(EMB, state.imported); }
   function payModel() { return T.createPayModel(dataset(), { raises: state.assume.raises, longTermRaise: state.retire.longRaise }); }
+  /* True when these percentages, held all year, take the year to within 3% of its limit: the mark of a plan
+   * the earlier page filled in, as against numbers a person typed. */
+  function fillsLimit(el, months, lim) {
+    var sim = T.simulate(months, function () { return el; }, lim, {}), r = sim.rows[sim.rows.length - 1];
+    return !!r && r.usedL + r.usedC >= (lim.L + lim.C) * 0.97;
+  }
+  /* Boxes saved by the earlier page count as typed by the person only when they are modest: under 25% of
+   * base pay in all, and short of the yearly limit. Anything else may be that page's own fill-in. */
+  function typedLike(el, isCiv, months, lim) {
+    var e = manualEl(el, isCiv);
+    return T.totalPct(e, 'base') < 25 && !fillsLimit(e, months, lim);
+  }
   function plainEl(e) { return { trad: Object.assign({}, e.trad), roth: Object.assign({}, e.roth) }; }
   function manualEl(e, isCiv) {
     var o = T.cleanElections(e, 'manual');
@@ -2470,11 +2573,27 @@ kbd { font: 600 12px/1 var(--font-num); border: 1px solid var(--rule); border-bo
     var common = { s: s, locks: locks, priority: state.plan.priority, buffer: state.plan.buffer, mode: state.plan.mode, lag: state.plan.lag, roundUp: !!state.plan.roundUp && !(T.num(state.plan.buffer) > 0), share: share };
     var pThis = T.planYear(Object.assign({ year: CY, months: mThis, asOf: asOf, eff: state.plan.effThis, ytd: state.ytd, current: cur, lim: limThis, floor: floorOf(mThis) }, common));
     var man = !!state.manual.on;
-    if (man && !state.manual.this) state.manual.this = plainEl(pThis.plan.phases.length ? pThis.plan.phases[0].elections : cur);
+    /* Boxes for this year that the earlier page saved under next year: typed numbers are kept, and that
+     * page's own fill-in (a plan to the yearly limit) gives way to the percentages in effect. */
+    var Ms = state.manual;
+    if (Ms.thisSeed) {
+      if (Ms.this && typedLike(Ms.this, isCiv, mThis, limThis)) Ms.thisOwn = true; else if (Ms.this) { Ms.this = null; if (man) Ms.resetThis = true; }
+      delete Ms.thisSeed;
+    }
+    if (Ms.was) {
+      if (typedLike(Ms.was, isCiv, mThis, limThis)) { Ms.this = Ms.was; Ms.thisOwn = true; delete Ms.resetThis; } else if (man) Ms.resetThis = true;
+      delete Ms.was;
+    }
+    if (man && !state.manual.this) state.manual.this = plainEl(cur);
     var mt = man ? manualEl(state.manual.this, isCiv) : null;
-    var carry = man ? mt : pThis.plan.phases.length ? pThis.plan.phases[pThis.plan.phases.length - 1].elections : cur;
+    var carry = man ? (pThis.eff > 12 ? cur : mt) : pThis.plan.phases.length ? pThis.plan.phases[pThis.plan.phases.length - 1].elections : cur;
     var pNext = T.planYear(Object.assign({ year: CY + 1, months: mNext, asOf: 0, eff: state.plan.effNext, ytd: {}, current: carry, lim: limNext, floor: floorOf(mNext) }, common));
-    if (man && !state.manual.next) state.manual.next = plainEl(pNext.plan.phases.length ? pNext.plan.phases[0].elections : carry);
+    /* Next year's own boxes follow this year's until the person types in them. */
+    if (Ms.nextSeed) {
+      if (Ms.next && typedLike(Ms.next, isCiv, mNext, limNext)) Ms.nextOwn = true; else if (Ms.next) { Ms.next = null; if (man) Ms.resetNext = true; }
+      delete Ms.nextSeed;
+    }
+    if (man && (!state.manual.next || !state.manual.nextOwn)) state.manual.next = plainEl(mt);
     var mn = man ? manualEl(state.manual.next, isCiv) : null;
     if (man) {
       var restThis = mThis.filter(function (m) { return m.m > pThis.asOf; });
@@ -2588,10 +2707,73 @@ kbd { font: 600 12px/1 var(--font-num); border: 1px solid var(--rule); border-bo
     h += '<dt>Privacy</dt><dd class="ok">runs only in this browser</dd>';
     $('#status').innerHTML = h;
   }
+  /* Starting values nobody has typed yet. */
+  function isOwn(path, def) { return !!(state.own && state.own[path]) || T.num(getPath(state, path)) !== def; }
+  function stillExample(c) {
+    var out = [], by = Math.round(T.num(state.profile.birthYear));
+    if (!(state.own && state.own['profile.birthYear']) && (by === 1998 || by === CY - 28)) out.push({ k: 'birth', t: 'birth year ' + by });
+    if (c.isCiv && !isOwn('profile.salary', 80000)) out.push({ k: 'salary', t: 'salary ' + d0(80000) });
+    var ow = state.own || {};
+    if (!c.isCiv && !ow['profile.pebd'] && state.profile.pebd === '2018-06-15') {
+      if (!ow['profile.grade'] && state.profile.grade === 'E-5') out.push({ k: 'grade', t: 'pay grade E-5' });
+      out.push({ k: 'pebd', t: 'pay date June 15, 2018' });
+    }
+    return out;
+  }
+  function stillExampleRetire() {
+    var out = [];
+    if (!isOwn('retire.balance', 25000)) out.push('a TSP balance of ' + d0(25000));
+    if (!isOwn('retire.target', 60000)) out.push('an income goal of ' + d0(60000) + ' a year');
+    return out;
+  }
+  /* The LES base pay against the page's own figure for that month. In a year with no DFAS table loaded,
+   * a difference means the raise came out differently, and the LES can set it. */
+  function lesPay(c) {
+    var lc = state.lesCheck;
+    if (c.isCiv || !lc || !lc.basePay || lc.y < 2020) return null;
+    var g = T.normGrade(state.profile.grade) || 'E-1', off = c.pay.isOfficial(lc.y, g);
+    var exp = T.buildMonths(T.mk(lc.y, lc.m), T.mk(lc.y, lc.m), c.ctx)[0].pay.base;
+    var o = { exp: exp, les: lc.basePay, y: lc.y, official: off, ok: Math.abs(exp - lc.basePay) < (off ? 0.02 : 0.5) };
+    if (!off && !o.ok && exp > 0 && c.pay.isOfficial(lc.y - 1, g) && (!lc.grade || T.normGrade(lc.grade) === g)) {
+      /* Last year's table figure for the same step, found by position, so a pay ceiling cannot bend it. */
+      var r = T.num(c.pay.raisePct(lc.y, g)), nowRow = c.pay.row(lc.y, g).values, prevRow = c.pay.row(lc.y - 1, g).values, before = null, clash = false;
+      nowRow.forEach(function (v, i) { if (v != null && prevRow[i] != null && Math.abs(v - exp) < 0.02) { if (before != null && Math.abs(before - prevRow[i]) > 0.02) clash = true; before = prevRow[i]; } });
+      var caps = ((state.assume.raises || {})[lc.y] || {}).caps, cap = (caps && T.num(/^O-(7|8|9|10)$/.test(g) ? caps.flag : caps.other)) || Infinity;
+      if (before != null && !clash && exp < cap - 0.02 && lc.basePay < cap - 0.02) {
+        /* A whole tenth of a percent on last year's table is a January raise. Any other figure points to a
+         * promotion, a longevity step, or back pay in that month, and the page then offers no raise. */
+        var one = Math.round((lc.basePay / before - 1) * 1000) / 10;
+        if (one >= 0 && one <= 10 && Math.abs(T.roundDfas(before * (1 + one / 100)) - lc.basePay) < 0.02) { o.raise = one; o.was = r; }
+      }
+    }
+    return o;
+  }
+  function lesPayText(lp) { return 'Your LES shows ' + d2(lp.les) + ' base pay. This page projected ' + d2(lp.exp) + ', a ' + lp.was + '% raise. With no promotion, longevity step, or back pay in that month, your LES points to ' + lp.raise + '%.'; }
+  function sameEl(a, b) { return TYPES.every(function (t) { return a.trad[t] === b.trad[t] && a.roth[t] === b.roth[t]; }); }
+  /* The percentages that earn the whole match: what the person has now when that is already 5% of base pay. */
+  function matchEl(c, P) {
+    return T.totalPct(c.cur, 'base') === 5 ? plainEl(c.cur) : T.totalPct(P.current, 'base') === 5 ? plainEl(P.current) : plainEl(T.electionsFromTotals({ base: 5, spec: 0, inc: 0, bonus: 0 }, c.s, 'manual'));
+  }
+  /* Three choices of equal weight, each with its cost a month, before any "Submit now". */
+  function goalRow(c, P, shown, man) {
+    var fm = null;
+    P.result.rows.forEach(function (r) { if (!fm && r.m >= P.eff) fm = r; });
+    var basePay = fm ? fm.pay.base : 0, planPct = T.totalPct(P.plan.phases[0].elections, 'base'), nowPct = T.totalPct(c.cur, 'base');
+    var matched = c.prof.retire !== 'LEGACY' && P.result.tot.potentialMatch > 0, bp = c.isCiv ? 'basic pay' : 'base pay';
+    var nextTab = state.plan.view === 'next', gNow = nextTab ? (state.manual.goalNext || state.manual.goalThis) : state.manual.goalThis;
+    var isMatch = man && gNow === 'match' && sameEl(shown, manualEl(matchEl(c, P), c.isCiv));
+    var b = function (goal, on, title, sub) { return '<button type="button" data-action="goal" data-goal="' + goal + '" aria-pressed="' + on + '"><b>' + title + '</b><span>' + sub + '</span></button>'; };
+    var h = '<div class="goal" role="group" aria-label="Choose what to aim for">' +
+      b('match', isMatch, matched ? 'Full match' : 'Start at 5%', '5% of ' + bp + ', about ' + d0(basePay * 0.05) + ' a month') +
+      b('max', !man, 'Reach the limit', planPct + '% of ' + bp + ', about ' + d0(firstMonthAmount(P.result.rows, P.eff)) + ' a month') +
+      b('own', man && !isMatch, 'My own %', 'Type any numbers') + '</div>';
+    if (!man && matched) h += '<p class="goal-note">' + (nowPct >= 5 && sameEl(P.current, c.cur) && !(P.baseline.tot.lostMatch > 0.5) ? 'Your ' + nowPct + '% now already earns the full match.' : 'The first 5% of ' + bp + ' earns the full match.') + ' Reaching the limit is a choice for when you can spare the money.</p>';
+    return h;
+  }
   function renderProfile(c) {
     var note = $('#example-note');
     if (state.rolled) { note.textContent = rolledText(); note.className = 'head-note'; }
-    else if (state.example) { note.textContent = 'Showing example numbers until you add your LES.'; note.className = 'head-note example'; }
+    else if (state.example) { note.textContent = c.isCiv ? 'Showing example numbers until you type your salary.' : 'Showing example numbers until you add your LES.'; note.className = 'head-note example'; }
     else if (state.lesCheck) { note.textContent = 'From your ' + MN[state.lesCheck.m - 1] + ' ' + state.lesCheck.y + ' LES.'; note.className = 'head-note'; }
     else { note.textContent = ''; }
     var el = $('#profile-derived');
@@ -2616,9 +2798,10 @@ kbd { font: 600 12px/1 var(--font-num); border: 1px solid var(--rule); border-bo
     var check = '';
     var lc = state.lesCheck;
     if (lc && lc.basePay && lc.y >= 2020) {
-      var exp = T.buildMonths(T.mk(lc.y, lc.m), T.mk(lc.y, lc.m), c.ctx)[0].pay.base;
-      check = Math.abs(exp - lc.basePay) < 0.02 ? ' <span class="ok-text">Your LES base pay (' + d2(lc.basePay) + ') matches the DFAS table.</span>'
-        : ' <span class="flag">Your LES shows ' + d2(lc.basePay) + ' base pay; the table gives ' + d2(exp) + '. Check grade and PEBD (or a mid-month change).</span>';
+      var lp = lesPay(c);
+      if (lp) check = lp.ok ? ' <span class="ok-text">Your LES base pay (' + d2(lc.basePay) + ') matches ' + (lp.official ? 'the DFAS table' : "this page's projection") + '.</span>'
+        : lp.raise != null ? ' <span class="flag">' + lesPayText(lp) + '</span> <button type="button" class="linkbtn" data-action="raise-from-les">Use my LES pay</button>'
+        : ' <span class="flag">Your LES shows ' + d2(lc.basePay) + ' base pay; ' + (lp.official ? 'the table gives ' : 'this page projected ') + d2(lp.exp) + '. Check grade and PEBD, and look for a promotion or back pay in that month.' + (lp.official ? '' : ' A different January raise goes under Advanced, in Raise each January.') + '</span>';
     }
     var agency = c.prof.retire === 'BRS' ? (sv.years >= 26 ? ' BRS agency contributions ended at 26 years.' : sv.years < 2 ? ' BRS match starts after 2 years of service.' : '') : ' Legacy retirement: no agency contributions.';
     var dk = T.parseMonth(state.profile.dor), tig = '';
@@ -2633,31 +2816,34 @@ kbd { font: 600 12px/1 var(--font-num); border: 1px solid var(--rule); border-bo
     var lc = state.lesCheck, has = !!lc && !state.example && !UI_ALL, strip = $('#read-strip');
     $('#start').classList.toggle('has-les', has && !startOpen);
     strip.hidden = !has;
-    if (!has) return;
+    if (!has) { strip.innerHTML = ''; return; }
+    var lpS = lesPay(c), ageM = T.mk(CY, CM) - T.mk(lc.y, lc.m);
     var cur = c.cur, parts = [], s = function (k, t) { return cur[k][t]; };
     ['roth', 'trad'].forEach(function (k) { TYPES.forEach(function (t) { if (s(k, t)) parts.push((k === 'roth' ? 'Roth ' : 'Traditional ') + s(k, t) + '% ' + TYPE_LABEL[t].replace(' Pay', '').toLowerCase()); }); });
     var g = T.normGrade(state.profile.grade), ytd = T.ytdTotal(state.ytd);
     strip.innerHTML = '<p><span class="ok-dot" aria-hidden="true"></span><b>Using your ' + esc(MN[lc.m - 1] || '') + ' ' + esc(lc.y) + ' LES:</b> ' +
       [c.isCiv ? null : g, lc.basePay ? d2(lc.basePay) + ' base pay' : null, parts.length ? 'now ' + parts.join(', ') : 'no TSP elections now', d2(ytd) + ' in so far in ' + CY + (state.ytd.source === 'estimate' ? ' (estimated)' : '')].filter(Boolean).map(esc).join(' · ') + '</p>' +
       (state.rolled ? '<p class="strip-note">' + esc(rolledText()) + '</p>' : '') +
+      (lpS && !lpS.ok && lpS.raise != null ? '<p class="strip-note">' + esc(lesPayText(lpS)) + ' <button type="button" class="linkbtn" data-action="raise-from-les">Use my LES pay</button></p>' : '') +
+      (lc.y === CY && ageM >= 3 ? '<p class="strip-note">This LES is from ' + esc(MN[lc.m - 1] || '') + '. Changed your TSP percentages since then? Load your latest LES so the plan starts from today.</p>' : '') +
       '<p class="strip-actions"><button type="button" class="linkbtn" data-action="load-new-les">' + (startOpen ? 'Hide' : 'Load a different LES') + '</button><button type="button" class="linkbtn" data-action="manual-entry">Fix a number</button></p>';
   }
   function renderCards(c) {
     var ev = state.events.filter(function (e) { return e.type !== 'promotion'; }).length, pr = state.events.filter(function (e) { return e.type === 'promotion'; }).length;
     $('#s-changes').textContent = ev || pr ? [pr ? pr + ' promotion' + (pr > 1 ? 's' : '') : null, ev ? ev + ' pay change' + (ev > 1 ? 's' : '') : null].filter(Boolean).join(', ') + ' included' : 'Promotion, special pay, bonus, deployment';
-    $('#s-tight').textContent = state.manual.on ? 'On: using your own percentages' : 'Set your own % and see what you would miss';
+    $('#s-tight').textContent = state.manual.on ? 'On: using your own percentages' : 'Choose a smaller number and see what it costs and earns';
     $('#s-roth').textContent = { rothFirst: 'Now: Roth up to the cap, then Traditional', roth: 'Now: all Roth', trad: 'Now: all Traditional', split: 'Now: ' + T.num(state.plan.rothShare) + '% Roth' }[state.plan.strategy] || '';
     var pn = c.pNext, e = pn.plan.phases.length ? pn.plan.phases[0].elections : null;
     $('#s-next').textContent = e ? 'Base ' + T.totalPct(e, 'base') + '%' + (c.isCiv ? '' : ', special ' + T.totalPct(e, 'spec') + '%') + ' from January' : '';
     var rothWage = (c.data.limits[CY] || {}).rothWage;
     $('#tip-roth').textContent = rothWage ? ' If Box 3 (Social Security wages) of your ' + (CY - 1) + ' W-2 is over ' + d0(rothWage) + ', Traditional stops at the yearly limit and the rest goes in as Roth.' : '';
-    $('#next-note').innerHTML = !payProjected(c, CY + 1) ? (CY + 1) + ' pay uses the DFAS table.' : (CY + 1) + ' pay is projected until DFAS posts it. <button type="button" class="linkbtn" data-action="open-data">Update pay tables</button>';
+    $('#next-note').innerHTML = c.isCiv ? (CY + 1) + ' pay uses your salary and the <b>Raise each January</b> figure under Advanced.' : !payProjected(c, CY + 1) ? (CY + 1) + ' pay uses the DFAS table.' : (CY + 1) + ' pay is projected until DFAS posts it. <button type="button" class="linkbtn" data-action="open-data">Update pay tables</button>';
     var P = currentPlan(c);
     $('#s-ledger').textContent = P.result.rows.length ? MN[P.result.rows[0].m - 1] + '–' + MN[P.result.rows[P.result.rows.length - 1].m - 1] + ' ' + P.year + ', paycheck by paycheck' : '';
     var v = c.proj, real = state.retire.view !== 'nominal';
     if (v && v.pr) {
       var cur = real ? v.pr.current.real : v.pr.current.nominal, req = real ? v.required : v.requiredNominal;
-      $('#s-vector').textContent = 'At ' + T.num(state.retire.withdrawAge) + ': about ' + dk(cur) + (real ? " in today's dollars" : '') + (req > 0 ? ', ' + Math.round(cur / req * 100) + '% of what you need' : '');
+      $('#s-vector').textContent = (stillExampleRetire().length ? 'Example: at ' : 'At ') + T.num(state.retire.withdrawAge) + ': about ' + dk(cur) + (real ? " in today's dollars" : '') + (req > 0 ? ', ' + Math.round(cur / req * 100) + '% of what you need' : '');
     }
   }
   var UI_ALL = /[?&]ui=all\b/.test(location.search);
@@ -2677,19 +2863,32 @@ kbd { font: 600 12px/1 var(--font-num); border: 1px solid var(--rule); border-bo
     var P = currentPlan(c), year = P.year, view = state.plan.view === 'next' ? 'next' : 'this';
     var phases = P.plan.phases, lag = Math.round(T.num(state.plan.lag)) || 2, man = c.man && !!P.manual;
     var box = $('#mypay');
-    var toggle = '<label class="switch" title="Enter your own percentages; the plan stays visible as the target"><input type="checkbox" data-bind="manual.on"><span>Set my own %</span></label>';
+    var pd0 = c.isCiv ? null : T.parseDate(state.profile.pebd), hold = '';
+    if (!c.isCiv && !pd0) hold = 'Add your pay date (PEBD) to see your percentages. It is on your LES under PAY DATE.';
+    else if (!c.isCiv && T.service(pd0, TODAY).days < 0) hold = 'That pay date is still ahead. This page plans from your first month of pay: Type a pay date that has passed, or come back then.';
+    else if (c.isCiv && !(T.num(state.profile.salary) >= 5000)) hold = 'Type your basic pay for a whole year, in dollars, to see your percentages.';
+    if (hold) {
+      box.innerHTML = '<div class="mypay-top"><h3>Your TSP percentages</h3></div><p class="late-note">' + hold + ' <button type="button" class="linkbtn" data-action="manual-entry">Open the pay boxes</button></p>';
+      box.classList.remove('is-example');
+      $('#summary').innerHTML = '';
+      renderLedger(c, P);
+      return;
+    }
     if (!phases.length) {
-      box.innerHTML = '<div class="mypay-top"><h3>Set these in myPay</h3></div><p class="cap-note">It is too late for a change submitted now to affect ' + year + ' pay. Switch to <b>All of ' + (year + 1) + '</b> to plan next year.</p>';
+      box.innerHTML = '<div class="mypay-top"><h3>' + (c.isCiv ? 'Your TSP percentages' : 'Set these in myPay') + '</h3></div><p class="late-note">It is too late for a change submitted now to affect ' + year + ' pay. Switch to <b>All of ' + (year + 1) + '</b> to plan next year.</p>';
       renderSummary(c, P); renderLedger(c, P);
       return;
     }
     var step = man ? 0 : T.clamp(state.plan.step || 0, 0, phases.length - 1), ph = phases[step];
     var shown = man ? P.manual.elections : ph.elections;
-    var ref = man ? phases[0].elections : step === 0 ? P.current : phases[step - 1].elections;
+    var ref = man || step === 0 ? P.current : phases[step - 1].elections, planRef = phases[0].elections;
     var submitKey = T.mk(year, ph.from) - lag, nowKey = T.mk(CY, CM);
     var submit = submitKey <= nowKey ? 'Submit now' : 'Submit in ' + T.monthLabel(submitKey);
-    var h = (state.example ? '<p class="example-banner">Example numbers. Add your LES in step 1 to see yours.</p>' : '') + '<div class="mypay-top"><h3>' + (man ? 'Your own percentages' : 'Your myPay TSP percentages') + '</h3><div class="top-actions">' + toggle + '<button type="button" class="btn-quiet copy" data-action="copy">Copy as text</button></div></div>';
-    if (man) h += '<div class="mypay-band manual" role="note"><span><b>Manual mode.</b> You are setting these yourself, so you may under- or over-contribute. The plan under each box is what to strive toward.</span><span class="band-actions"><button type="button" class="btn-sm agency" data-action="preset-match">Full match only</button><button type="button" class="btn-sm" data-action="preset-plan">Use the plan</button></span></div>';
+    var h = (state.example ? '<p class="example-banner">Example numbers. ' + (c.isCiv ? 'Type your salary and TSP percentage under Advanced to see yours.' : 'Add your LES in step 1 to see yours.') + '</p>' : '') + '<div class="mypay-top"><h3>' + (man ? 'Your own percentages' : c.isCiv ? 'Your TSP percentages' : 'Your myPay TSP percentages') + '</h3><div class="top-actions"><button type="button" class="btn-quiet copy" data-action="copy">Copy as text</button></div></div>';
+    h += goalRow(c, P, shown, man);
+    if (man) h += '<div class="mypay-band manual" role="note"><span><b>Your own percentages.</b> Type any numbers. Under each box is the plan that reaches the yearly limit, to compare.' + (state.manual[state.plan.view === 'next' ? 'resetNext' : 'resetThis'] && sameEl(manualEl(state.manual[state.plan.view === 'next' ? 'next' : 'this'] || c.cur, c.isCiv), manualEl(c.cur, c.isCiv)) ? ' Boxes saved on an earlier visit were set aside, since this page may have filled them in itself. These start from the percentages you have now: Type your numbers again if they differ.' : '') + '</span><span class="band-actions"><button type="button" class="btn-sm" data-action="preset-plan">Copy the plan\'s numbers</button></span></div>';
+    var bigPct = T.totalPct(shown, 'base');
+    if (bigPct >= 50) h += '<div class="mypay-band care" role="note"><span><b>Check your take-home pay first.</b> ' + bigPct + '% of ' + (c.isCiv ? 'basic pay is a large share. Your pay also has to cover taxes, FERS, and insurance.' : 'base pay is a large share. Roth TSP is worked out on gross pay and taken from net pay, after taxes and other deductions. The remarks on an LES read: "IF TSP ELECTION AMT EXCEEDS NET AMT DUE, TSP WILL NOT BE DEDUCTED." <a href="https://www.dfas.mil/MilitaryMembers/tspformilitary/tspac/" target="_blank" rel="noopener noreferrer">DFAS: worksheets for this (read December 24, 2026)</a>') + '</span></div>';
     h += '<div class="mypay-band"><b>' + submit + '.</b><span>Takes effect no later than ' + MN[ph.from - 1] + ' 1, ' + year + ' and stays until you change it.' + (man && phases.length > 1 ? ' Manual mode uses one set of percentages.' : '') + '</span></div>';
     if (!man && phases.length > 1) {
       h += '<div class="steps" role="group" aria-label="Election steps">' + phases.map(function (p, i) {
@@ -2705,7 +2904,7 @@ kbd { font: 600 12px/1 var(--font-num); border: 1px solid var(--rule); border-bo
         var v = shown[k][t], w = ref[k][t], name = (k === 'trad' ? 'Traditional' : 'Roth') + ' TSP, ' + TYPE_LABEL[t];
         if (man) {
           var over = !c.isCiv && v > state.caps[k][t];
-          h += '<td><span class="pct in' + (over ? ' over' : '') + '"><input class="v" data-bind="manual.' + view + '.' + k + '.' + t + '" data-type="pct" inputmode="numeric" aria-label="' + esc(name) + ', percent"><span class="u">%</span></span><span class="was' + (v !== w ? ' diff' : '') + '">plan ' + w + '%' + (over ? '; over myPay max' : '') + '</span></td>';
+          h += '<td><span class="pct in' + (over ? ' over' : '') + '"><input class="v" data-bind="manual.' + view + '.' + k + '.' + t + '" data-type="pct" inputmode="numeric" aria-label="' + esc(name) + ', percent"><span class="u">%</span></span><span class="was' + (v !== planRef[k][t] ? ' diff' : '') + '">plan ' + planRef[k][t] + '%' + (over ? '; over myPay max' : '') + '</span></td>';
         } else {
           var cls = v === 0 ? 'zero' : v > w ? 'up' : v < w ? 'down' : '', id = year + k + t + step;
           if (lastCells[id] != null && lastCells[id] !== v) cls += ' flash';
@@ -2732,9 +2931,9 @@ kbd { font: 600 12px/1 var(--font-num); border: 1px solid var(--rule); border-bo
         else if (v > 0) keep.push(nm + ' ' + v + '%');
       });
     });
-    var head = chg.length ? (man ? 'Your change' : 'Change') + (chg.length === 1 ? ' this box' : ' these ' + chg.length + ' boxes') : 'No change needed';
+    var head = chg.length ? 'Change' + (chg.length === 1 ? ' this box' : ' these ' + chg.length + ' boxes') : man ? 'No change needed: This is what you have now' : 'No change needed';
     return '<div class="todo' + (chg.length ? '' : ' none') + '"><p class="todo-h">' + head + '</p>' + (chg.length ? '<ul class="todo-list">' + chg.join('') + '</ul>' : '') +
-      '<p class="todo-rest">' + (keep.length ? 'Keep ' + keep.join(', ') + '. ' : '') + 'Every other box: 0%. In myPay, enter all ' + (c.isCiv ? 'the' : 'eight') + ' boxes as shown.</p></div>';
+      '<p class="todo-rest">' + (keep.length ? 'Keep ' + keep.join(', ') + '. ' : '') + 'Every other box: 0%. ' + (c.isCiv ? 'Enter both boxes as shown.' : 'In myPay, enter all eight boxes as shown.') + '</p></div>';
   }
   function firstMonthAmount(rows, eff) {
     for (var i = 0; i < rows.length; i++) if (rows[i].m >= eff) return rows[i].employee;
@@ -2768,16 +2967,23 @@ kbd { font: 600 12px/1 var(--font-num); border: 1px solid var(--rule); border-bo
 
     var notes = [], yr = P.year, lagN = Math.round(T.num(state.plan.lag)) || 2;
     if (man) {
-      var pl = P.result, planE = P.plan.phases[0].elections;
+      var pl = P.result;
       if (ye.kind === 'early') {
         var lostM = Math.max(0, R.tot.lostMatch - pl.tot.lostMatch);
         notes.push(['bad', 'Over-contributing: at these percentages you hit the ' + yr + ' limit in <b>' + T.monthLabel(ye.at) + '</b>. Later paychecks put nothing in' + (isBRS && lostM > 0.5 ? ' and you lose <b>' + d0(lostM) + '</b> of match.' : '.')]);
       } else if (ye.kind === 'finalRisk') {
         notes.push(['bad', 'Over-contributing: you reach the ' + yr + ' limit in <b>' + T.monthLabel(ye.at) + '</b> with ' + d0(over) + ' more than your last paycheck can take' + (isBRS && ye.risk > 0.5 ? ', so up to <b>' + d0(ye.risk) + '</b> of match in that paycheck is at risk. Try 1% less.' : '.')]);
       } else if (isBRS && R.tot.lostMatch > 0.5) {
-        notes.push(['bad', 'Below 5% of base pay: you leave <b>' + d0(R.tot.lostMatch) + '</b> of free match on the table this year. Secure the full match first.']);
+        var lostFrom = 0, firstNew = null;
+        R.rows.forEach(function (r) { if (r.m >= P.eff) { lostFrom += Math.max(0, (r.potentialMatch || 0) - (r.match || 0)); if (!firstNew) firstNew = r; } });
+        if (lostFrom < 0.5 && firstNew) notes.push(['warn', 'Full match from <b>' + MN[(firstNew.m - 1) % 12] + '</b>. The paychecks before the change starts miss <b>' + d0(R.tot.lostMatch) + '</b> of match.']);
+        else notes.push(['bad', 'Below 5% of base pay: you leave <b>' + d0(R.tot.lostMatch) + '</b> of free match on the table this year. Secure the full match first.']);
       }
-      if (ye.kind === 'none' && unused > 0.5) notes.push(['warn', 'Under-contributing: <b>' + d0(unused) + '</b> of your ' + yr + ' limit goes unused, and unused room cannot carry over. The plan (base ' + T.totalPct(planE, 'base') + '%) is what to strive toward.']);
+      if (ye.kind === 'none' && unused > 0.5) {
+        var fullM = isBRS && R.tot.potentialMatch > 0 && !(R.tot.lostMatch > 0.5), fr = null;
+        R.rows.forEach(function (r) { if (!fr && r.m >= P.eff) fr = r; });
+        notes.push([fullM ? 'good' : '', (fullM ? 'Full match earned: You get every dollar of match this pay allows. ' : '') + '<b>' + d0(unused) + '</b> of your ' + yr + ' limit stays open, and open room ends with the year.' + (fr ? ' One more percent of ' + (c.isCiv ? 'basic' : 'base') + ' pay adds about ' + d0(fr.pay.base * 0.01) + ' a month.' : '')]);
+      }
       if ((ye.kind === 'final' || (ye.kind === 'none' && unused <= 0.5)) && !(isBRS && R.tot.lostMatch > 0.5)) notes.push(['good', 'On target: These percentages reach the limit' + (ye.kind === 'final' ? ' in your last ' + lastMo + ' paycheck; ' + d0(over) + ' of it is not deducted and stays in your pay' : '') + (isBRS && R.tot.potentialMatch > 0 ? '. Full match.' : '.')]);
       var me = P.manual.elections, overs = [];
       (c.isCiv ? ['base'] : TYPES).forEach(function (t) { ['trad', 'roth'].forEach(function (k) { if (!c.isCiv && me[k][t] > state.caps[k][t]) overs.push((k === 'trad' ? 'Traditional ' : 'Roth ') + TYPE_LABEL[t] + ' ' + me[k][t] + '% (max ' + state.caps[k][t] + '%)'); }); });
@@ -2799,7 +3005,7 @@ kbd { font: 600 12px/1 var(--font-num); border: 1px solid var(--rule); border-bo
       }
       var gain = res.tot.employee - base.tot.employee, gainAg = (res.tot.auto + res.tot.match) - (base.tot.auto + base.tot.match);
       var rd = P.plan.rounded;
-      if (rd) notes.push(['good', 'Rounded up: ' + TYPE_LABEL[rd.type].toLowerCase() + ' ' + rd.from + '% → ' + rd.to + '% so you reach the full ' + d0(L) + '. DFAS takes only what fits, so <b>' + d0(rd.over) + '</b> of your last ' + lastMo + ' paycheck is not deducted and stays in your pay. The match stays whole.']);
+      if (rd) notes.push(['good', 'Rounded up: ' + TYPE_LABEL[rd.type].toLowerCase() + ' ' + rd.from + '% → ' + rd.to + '% so you reach the full ' + d0(L) + '. DFAS takes only what fits, so <b>' + d0(rd.over) + '</b> of your last ' + lastMo + ' paycheck is not deducted and stays in your pay.' + (res.tot.lostMatch < 0.5 ? ' The match stays whole.' : '')]);
       else if (P.plan.roundBlocked && unused > 0.5) notes.push(['warn', 'Rounding up here would risk match in your last paycheck, so <b>' + d0(unused) + '</b> of the limit stays unused.']);
       if (gain > 1 || gainAg > 1) notes.push(['good', 'This plan puts in <b>' + d0(gain) + '</b> more of your pay' + (gainAg > 0.5 ? ' and <b>' + d0(gainAg) + '</b> more match' : '') + ' than doing nothing' + (isBRS && res.tot.potentialMatch > 0 && res.tot.lostMatch < 0.5 ? ', with full match every month.' : '.')]);
       if (!P.reachable && P.eff <= 12) notes.push(['warn', 'Even at your myPay maximums from ' + MN[P.eff - 1] + ', ' + d0(L - P.ceilingEnd) + ' of the limit stays unused. The earlier a change takes effect, the less this happens.']);
@@ -2810,9 +3016,11 @@ kbd { font: 600 12px/1 var(--font-num); border: 1px solid var(--rule); border-bo
         if (w.code === 'lockLowered') notes.push(['warn', 'Lowered ' + TYPE_LABEL[w.type] + ' from ' + w.from + '% to ' + w.to + '% so contributions do not stop before December.']);
         if (w.code === 'belowFloor') notes.push(['warn', 'Only ' + d0(Math.max(0, L - startUsed - pre)) + ' of room is left, so base pay drops to ' + w.to + '%' + (isBRS ? ' and part of the match is lost.' : '.')]);
       });
-      var hi = Math.max.apply(null, P.plan.phases.map(function (p) { return T.totalPct(p.elections, 'base'); }));
-      if (hi >= 50) notes.push(['warn', 'At ' + hi + '% of base pay, confirm your net pay covers it. DFAS skips the whole TSP deduction for a pay period when the election exceeds net pay due.']);
-      notes.push(['', 'If money is tight, turn on <b>Set my own %</b> to try smaller numbers. The tool shows what you would miss.']);
+      notes.push(['', 'After you submit, come back with your next LES so the page plans from your new percentages.']);
+    }
+    if (!state.example) {
+      var se = stillExample(c);
+      if (se.length) notes.unshift(['warn', '<b>Still example numbers:</b> ' + se.map(function (x) { return x.t; }).join(', ') + '. <button type="button" class="linkbtn" data-action="manual-entry">Type yours</button>' + (se.some(function (x) { return x.k === 'birth'; }) ? ' The yearly limit is higher from the year you turn 50.' : '')]);
     }
     if (P.lim.C > 0) notes.push(['', 'Includes ' + d0(P.lim.C) + ' age-50+ catch-up. Catch-up comes only from base pay, and counts toward the match on your first 5%.']);
     if (!(yr === CY ? c.limThis : c.limNext).raw.official) notes.push(['', 'The ' + yr + ' limit is projected until the IRS posts it, usually in November. The figures in use are under <b>Pay tables and TSP limits</b>.']);
@@ -2871,7 +3079,8 @@ kbd { font: 600 12px/1 var(--font-num); border: 1px solid var(--rule); border-bo
     var age = Math.round(T.num(r.withdrawAge)), basis = real ? " in today's dollars" : ' in future dollars';
     var ratio = req > 0 ? cur / req : null;
     var h = '<h3>At ' + age + ', ' + (c.man ? 'your chosen percentages point' : 'your current elections point') + ' to <span class="' + (ratio === null || ratio >= 1 ? 'hl' : 'lo') + '">' + dk(cur) + '</span>' + basis + (req > 0 ? ', ' + Math.round(ratio * 100) + '% of the ' + dk(req) + ' you need.' : '.') + '</h3>';
-    var ps = [];
+    var ps = [], exR = stillExampleRetire().concat(stillExample(c).filter(function (x) { return x.k === 'birth'; }).map(function (x) { return x.t; }));
+    if (exR.length) ps.push('<span class="hint warn"><b>Still example numbers:</b> ' + exR.join(', ') + '. Type yours to see your own picture.</span>');
     ps.push('Maximizing every year reaches <b>' + dk(mx) + '</b>' + (req > 0 ? ' (' + Math.round(mx / req * 100) + '% of need).' : '.'));
     if (req > 0) {
       if (v.pr.neededPct != null && ratio < 1) ps.push('A steady <b>' + v.pr.neededPct + '% of base pay</b>' + (c.prof.retire !== 'LEGACY' ? ' (plus the match)' : '') + ' gets you there.');
@@ -2881,6 +3090,7 @@ kbd { font: 600 12px/1 var(--font-num); border: 1px solid var(--rule); border-bo
     else if (!c.isCiv) ps.push(r.pension ? 'No pension counted: fewer than 20 years of service at separation.' : 'Pension not counted.');
     if (req > 0) ps.push('Need: ' + d0(r.target) + '/yr goal' + (v.pension ? ' − ' + d0(v.pension.annualToday) + ' pension' : '') + (T.num(r.other) ? ' − ' + d0(r.other) + ' other income' : '') + ' = ' + d0(v.need) + '/yr from the TSP, at a ' + T.num(r.wr) + '% withdrawal rate = ' + d0(v.required) + ' (today\'s dollars).');
     else ps.push('Your pension and other income cover the goal on their own; the TSP is upside.');
+    if (c.isCiv && !T.num(r.other)) ps.push('FERS also pays a basic pension, and Social Security pays too. Both are outside this figure until you add them: Put what you expect from both, per year, in <b>Other income</b> under Advanced, and the need shrinks to match.');
     ps.push('<span class="hint">Assumes ' + T.num(r.returnPct) + '% returns, ' + T.num(r.inflationPct) + '% inflation, ' + T.num(r.longRaise) + '% raises after ' + (CY + 1) + ', IRS limits growing ' + T.num(state.assume.limitGrowth) + '%/yr, and your listed promotions. Contributions stop when you leave service' + (T.num(r.post) ? ', then ' + d0(r.post) + '/yr (today\'s $) continues' : '') + '.' + (!c.isCiv && !state.events.some(function (e) { return e.type === 'promotion'; }) ? ' No promotions listed, so this assumes you stay ' + esc(state.profile.grade) + '; add expected promotions under Pay changes.' : '') + '</span>');
     h += ps.map(function (p) { return '<p>' + p + '</p>'; }).join('');
     var scale = Math.max(req, mx, cur, 1) * 1.04;
@@ -3017,10 +3227,11 @@ kbd { font: 600 12px/1 var(--font-num); border: 1px solid var(--rule); border-bo
     $('#events').innerHTML = others.map(function (x) {
       var e = x[0], i = x[1], p = 'events.' + i + '.', f = '';
       if (e.type === 'special' || e.type === 'incentive') f = fld('$ per month', '<input data-bind="' + p + 'amount" data-type="money" inputmode="decimal">') + fld('From', '<select data-bind="' + p + 'start">' + opt(months, e.start) + '</select>') + fld('Through', '<select data-bind="' + p + 'end">' + opt(monthsEnd, e.end || '') + '</select>');
+      else if (e.type === 'bonus' && e.monthly) f = fld('$ per month', '<input data-bind="' + p + 'amount" data-type="money" inputmode="decimal">') + fld('From', '<select data-bind="' + p + 'start">' + opt(months, e.start) + '</select>') + fld('Through', '<select data-bind="' + p + 'end">' + opt(monthsEnd, e.end || '') + '</select>');
       else if (e.type === 'bonus') f = fld('Amount $', '<input data-bind="' + p + 'amount" data-type="money" inputmode="decimal">') + fld('Paid in', '<select data-bind="' + p + 'start">' + opt(months, e.start) + '</select>');
       else if (e.type === 'czte') f = fld('From', '<select data-bind="' + p + 'start">' + opt(months, e.start) + '</select>') + fld('Through', '<select data-bind="' + p + 'end">' + opt(monthsEnd, e.end || '') + '</select>');
       else if (e.type === 'salary') f = fld('Effective', '<input type="date" data-bind="' + p + 'date">') + fld('New annual pay $', '<input data-bind="' + p + 'amount" data-type="money" inputmode="decimal">');
-      return '<li class="ev" data-type="' + esc(e.type) + '"><span class="ev-title">' + esc(EV_TITLE[e.type] || e.type) + (e.label ? ': ' + esc(e.label) : '') + '</span><button type="button" class="ev-x" data-action="del-event" data-i="' + i + '" aria-label="Remove ' + esc(EV_TITLE[e.type]) + '">×</button><div class="ev-fields">' + f + '</div></li>';
+      return '<li class="ev" data-type="' + esc(e.type) + '"><span class="ev-title">' + esc(EV_TITLE[e.type] || e.type) + (e.label ? ': ' + esc(e.label) : '') + (e.type === 'bonus' && e.monthly ? ' (paid each month)' : '') + '</span><button type="button" class="ev-x" data-action="del-event" data-i="' + i + '" aria-label="Remove ' + esc(EV_TITLE[e.type]) + '">×</button><div class="ev-fields">' + f + '</div></li>';
     }).join('');
     $('#promos').innerHTML = promos.map(function (x) {
       var e = x[0], i = x[1], p = 'events.' + i + '.';
@@ -3100,7 +3311,7 @@ kbd { font: 600 12px/1 var(--font-num); border: 1px solid var(--rule); border-bo
   function fmtEl(tr, ro) { return TYPES.map(function (t) { return t.charAt(0).toUpperCase() + t.slice(1) + ' ' + (tr ? tr[t] : 0) + '/' + (ro ? ro[t] : 0); }).join(', '); }
   function reviewLES(parsed, lines) {
     var f = parsed.found;
-    if (parsed.confidence < 2) { toast("That doesn't look like an LES. Try Paste LES text, or enter values by hand.", true); return; }
+    if (parsed.confidence < 2) { toast("This page could not read that as a military LES. Try Paste LES text, or type the numbers by hand. Federal civilian? Choose Start here in step 1.", true); return; }
     pending = { parsed: parsed, lines: lines };
     var rows = [];
     var row = function (key, label, val, cur, on) { rows.push('<tr><td><input type="checkbox" data-les="' + key + '"' + (on === false ? '' : ' checked') + ' aria-label="Use ' + esc(label) + '"></td><th>' + esc(label) + '</th><td class="num">' + val + '</td><td class="num hint">' + cur + '</td></tr>'); };
@@ -3116,7 +3327,7 @@ kbd { font: 600 12px/1 var(--font-num); border: 1px solid var(--rule); border-bo
     if (f.limits) row('limits', f.limits.year + ' IRS limits (remarks)', d0(f.limits.elective) + ' / catch-up ' + d0(f.limits.catchup) + ' / annual ' + d0(f.limits.annual), '');
     var ex = parsed.extras.map(function (x, i) {
       var sel = ['special', 'incentive', 'bonus'].map(function (k) { return '<option value="' + k + '"' + (x.category === k ? ' selected' : '') + '>' + EV_TITLE[k] + '</option>'; }).join('');
-      return '<tr><td><input type="checkbox" data-les-extra="' + i + '" checked aria-label="Add ' + esc(x.label) + '"></td><th>' + esc(x.label) + '<span class="how">' + (x.how === 'reconciled' ? 'confirmed by your TSP deduction' : 'guessed from its name') + '</span></th><td class="num">' + d2(x.amount) + (x.category === 'bonus' ? '' : '/mo') + '</td><td><select data-les-cat="' + i + '" aria-label="Pay type for ' + esc(x.label) + '">' + sel + '</select></td></tr>';
+      return '<tr><td><input type="checkbox" data-les-extra="' + i + '"' + (x.off ? '' : ' checked') + ' aria-label="Add ' + esc(x.label) + '"></td><th>' + esc(x.label) + '<span class="how">' + (x.how === 'reconciled' ? 'confirmed by your TSP deduction' : x.how === 'left' ? 'left out of the plan. Tick the box only for a special, incentive, or bonus pay, and pick its type' : 'read from its name') + '</span></th><td class="num">' + d2(x.amount) + (x.category === 'bonus' && !monthlyBonus(x.label) ? '' : '/mo') + '</td><td><select data-les-cat="' + i + '" aria-label="Pay type for ' + esc(x.label) + '">' + sel + '</select></td></tr>';
     }).join('');
     var h = '<h3>Found on your LES' + (f.period ? ' (' + MN[f.period.m - 1] + ' ' + f.period.y + ')' : '') + '</h3><table><thead><tr><th></th><th>Field</th><th>LES</th><th>Now</th></tr></thead><tbody>' + rows.join('') + ex + '</tbody></table>';
     if (f.recon) {
@@ -3129,6 +3340,7 @@ kbd { font: 600 12px/1 var(--font-num); border: 1px solid var(--rule); border-bo
       });
       if (eq.length) h += '<div class="okline">✓ ' + esc(eq.join('; ')) + '. Pay types above are confirmed by this match.</div>';
     }
+    if (parsed.extras.length) h += '<div class="warnline" style="color:var(--ink-2)">Pay types follow the list of pays open to TSP in the Department of Defense pay rules: <a href="https://comptroller.war.gov/Portals/45/documents/fmr/current/07a/07a_51.pdf" target="_blank" rel="noopener noreferrer">DoD FMR Volume 7A, Chapter 51, Table 51-1 (read December 24, 2026)</a>.' + (parsed.extras.some(function (x) { return /\bSAVED? PAY\b/.test(x.label); }) ? ' Save Pay is counted as special pay here, and that type is assumed. The table leaves it out, and DFAS files it under Incentive/Special Pay: <a href="https://corpweb1.dfas.mil/askDFAS/faqView.do?faq.faqId=326&amp;pgModId=4" target="_blank" rel="noopener noreferrer">Ask Military Pay: Save/Saved Pay (read December 24, 2026)</a>. Your finance office can say which pay it stands for.' : '') + ' Pick another type in the list when yours differs.</div>';
     if (f.basePay) h += '<div class="warnline" style="color:var(--ink-2)">Base pay on LES: ' + d2(f.basePay) + '. After you apply, the profile line checks it against the DFAS table.</div>';
     parsed.warnings.forEach(function (w) { h += '<div class="warnline">' + esc(w) + '. Enter it by hand if needed.</div>'; });
     h += '<div class="actions"><button type="button" class="btn btn-primary" data-action="apply-les">Apply selected</button><button type="button" class="btn" data-action="discard-les">Discard</button></div>';
@@ -3138,15 +3350,25 @@ kbd { font: 600 12px/1 var(--font-num); border: 1px solid var(--rule); border-bo
     el.hidden = false;
     el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   }
+  /* Pays that DoD lists with the bonuses for the TSP and that come every month. */
+  function monthlyBonus(label) { return /FLP[BP]|LANGUAGE|FOREIGN LANG|\b(O\/S|OVERSEAS) (EXT|EXTN|EXTENSION)\b/.test(String(label).toUpperCase()); }
   function applyLES() {
     if (!pending) return;
     var f = pending.parsed.found, on = function (k) { var el = $('[data-les="' + k + '"]'); return el && el.checked; };
-    if (on('grade')) state.profile.grade = f.grade;
-    if (on('pebd')) state.profile.pebd = f.pebd;
+    state.own = state.own || {};
+    if (state.manual) { delete state.manual.resetThis; delete state.manual.resetNext; }
+    if (on('grade')) { state.profile.grade = f.grade; state.own['profile.grade'] = 1; }
+    if (on('pebd')) { state.profile.pebd = f.pebd; state.own['profile.pebd'] = 1; }
     if (on('entered') && f.diems) state.profile.entered = f.diems.slice(0, 7);
     if (on('retire') && state.profile.system !== 'FERS') state.profile.system = f.retire === 'BRS' ? 'BRS' : 'LEGACY';
     if (on('elections')) {
       TYPES.forEach(function (t) { state.current.trad[t] = T.pct(f.trad ? f.trad[t] : 0); state.current.roth[t] = T.pct(f.roth ? f.roth[t] : 0); });
+      /* The plan keeps the kind of TSP the person uses now, until they choose another under Roth or Traditional. */
+      if (!(state.own && state.own['plan.strategy'])) {
+        var tb0 = T.pct(f.trad ? f.trad.base : 0), rb0 = T.pct(f.roth ? f.roth.base : 0);
+        if (tb0 > 0 && rb0 === 0) state.plan.strategy = 'trad';
+        else if (rb0 > 0 && tb0 === 0) state.plan.strategy = 'rothFirst';
+      }
     }
     if (on('ytd') && f.ytd && f.period) {
       state.ytd = { asOf: Math.min(f.period.m, CM), total: T.ytdTotal(f.ytd), deferred: f.ytd.deferred, roth: f.ytd.roth, exempt: f.ytd.exempt, agencyAuto: f.ytd.agencyAuto, agencyMatch: f.ytd.agencyMatch, source: 'les' };
@@ -3163,7 +3385,9 @@ kbd { font: 600 12px/1 var(--font-num); border: 1px solid var(--rule); border-bo
       if (!cb || !cb.checked) return;
       var cat = $('[data-les-cat="' + i + '"]').value;
       state.events = state.events.filter(function (e) { return !(e.source === 'les' && e.label === x.label); });
-      state.events.push({ type: cat, amount: x.amount, start: start, end: '', label: x.label, source: 'les' });
+      var evL = { type: cat, amount: x.amount, start: start, end: '', label: x.label, source: 'les' };
+      if (cat === 'bonus' && monthlyBonus(x.label)) evL.monthly = true;
+      state.events.push(evL);
     });
     if (f.period && f.basePay) state.lesCheck = { y: f.period.y, m: f.period.m, basePay: f.basePay, grade: f.grade };
     state.example = false;
@@ -3381,6 +3605,8 @@ kbd { font: 600 12px/1 var(--font-num); border: 1px solid var(--rule); border-bo
     var o = JSON.parse(await file.text());
     if (o && o.kind === 'tspmax-inputs' && o.state) {
       state = merge(defaults(), o.state);
+      fromEarlier(state, o.state);
+      state.imported.limits = T.saneLimits(state.imported.limits || {}, EMB.limits, CY + 1);
       newYear(state);
       ensureRaise();
       renderEvents(); syncInputs(); schedule();
@@ -3537,7 +3763,13 @@ kbd { font: 600 12px/1 var(--font-num); border: 1px solid var(--rule); border-bo
     setPath(state, path, v);
     if (el.hasAttribute('data-ytd')) { state.ytd.source = 'manual'; delete state.rolled; }
     if (el.getAttribute('data-bind') === 'profile.salary') delete state.payFrom;
-    if (/^profile\./.test(path)) state.example = false;
+    if (/^(retire\.(balance|target)|profile\.(birthYear|salary|grade|pebd)|plan\.strategy)$/.test(path)) { state.own = state.own || {}; state.own[path] = 1; }
+    if (/^manual\.this\./.test(path)) delete state.manual.resetThis;
+    if (/^manual\.next\./.test(path)) delete state.manual.resetNext;
+    if (/^manual\.next\./.test(path)) { state.manual.nextOwn = true; state.manual.goalNext = 'own'; }
+    if (/^manual\.this\./.test(path)) { state.manual.thisOwn = true; state.manual.goalThis = 'own'; }
+    /* The example label stays until the pay itself is the visitor's own. */
+    if (state.profile.system === 'FERS' ? path === 'profile.salary' : /^profile\.(grade|pebd|entered|dor)$/.test(path)) state.example = false;
     if (path === 'profile.system' || path === 'plan.optimizeExtras' || path === 'plan.strategy') { bodyClasses(); }
     if (path === 'plan.lag') refreshSelects();
     if (path === 'ytd.asOf' && state.ytd.source === 'les') state.ytd.source = 'manual';
@@ -3566,11 +3798,41 @@ kbd { font: 600 12px/1 var(--font-num); border: 1px solid var(--rule); border-bo
     else if ((a === 'preset-match' || a === 'preset-plan') && last) {
       var P2 = currentPlan(last), key = state.plan.view === 'next' ? 'next' : 'this';
       state.manual[key] = a === 'preset-plan' ? plainEl(P2.plan.phases.length ? P2.plan.phases[0].elections : P2.current) : plainEl(T.electionsFromTotals({ base: 5, spec: 0, inc: 0, bonus: 0 }, last.s, 'manual'));
+      if (key === 'next') { state.manual.nextOwn = true; state.manual.goalNext = 'own'; delete state.manual.resetNext; } else { state.manual.thisOwn = true; state.manual.goalThis = 'own'; delete state.manual.resetThis; }
       schedule();
     }
     else if (a === 'open-data') { $('#data').open = true; setTimeout(function () { $('#dfas-check').scrollIntoView({ block: 'center', behavior: 'smooth' }); }, 30); }
     else if (a === 'dfas-check') dfasCheck();
     else if (a === 'manual-entry') { openFold('advanced'); setTimeout(function () { $('#grp-profile').scrollIntoView({ block: 'start', behavior: 'smooth' }); }, 30); }
+    else if (a === 'goal' && last) {
+      var Pg = currentPlan(last), gk = state.plan.view === 'next' ? 'next' : 'this', gg = b.dataset.goal;
+      var Mg = state.manual, gf = gk === 'next' ? 'goalNext' : 'goalThis';
+      if (gg !== 'own') delete Mg[gk === 'next' ? 'resetNext' : 'resetThis'];
+      if (gg === 'max') Mg.on = false;
+      else if (gg === 'match') {
+        Mg.on = true; Mg[gk] = matchEl(last, Pg); Mg[gf] = 'match';
+        if (gk === 'next') Mg.nextOwn = true; else delete Mg.thisOwn;
+      } else {
+        /* My own %: start from the percentages in effect, unless the person typed in these boxes. */
+        if (gk === 'this') { if (!Mg.thisOwn) Mg.this = plainEl(last.cur); }
+        else if (Mg.goalNext === 'match') { Mg.next = null; delete Mg.nextOwn; }
+        Mg.on = true; Mg[gf] = 'own';
+      }
+      update();
+      var nb = document.querySelector('[data-goal="' + gg + '"]');
+      if (nb) nb.focus({ preventScroll: true });
+    }
+    else if (a === 'civ-start') { state.profile.system = 'FERS'; openFold('advanced'); update(); setTimeout(function () { $('#grp-profile').scrollIntoView({ block: 'start', behavior: 'smooth' }); }, 30); }
+    else if (a === 'words') { var wd = $('#words'); wd.open = true; wd.scrollIntoView({ block: 'start', behavior: 'smooth' }); var ws = wd.querySelector('summary'); if (ws) ws.focus({ preventScroll: true }); }
+    else if (a === 'raise-from-les' && last) {
+      var lp2 = lesPay(last);
+      if (lp2 && lp2.raise != null) {
+        var rr = state.assume.raises[lp2.y] || (state.assume.raises[lp2.y] = { tiers: { junior: 3, mid: 3, senior: 3 } });
+        rr.mode = 'flat'; rr.flat = lp2.raise;
+        update();
+        toast('Using a ' + lp2.raise + '% raise for ' + lp2.y + ', from your LES.');
+      }
+    }
     else if (a === 'manual-on') { state.manual.on = true; schedule(); setTimeout(function () { $('#answer').scrollIntoView({ block: 'start', behavior: 'smooth' }); }, 60); }
     else if (a === 'load-new-les') { startOpen = !startOpen; if (last) renderStart(last); if (startOpen) $('#drop').focus(); }
     else if (a === 'undo-import' && undoSnap) { state.imported = JSON.parse(undoSnap); undoSnap = null; dfasStatus = {}; state.lastImport = { text: 'Last import undone.', details: [] }; schedule(); toast('Last import undone.'); }
