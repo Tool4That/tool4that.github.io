@@ -25,7 +25,7 @@ The page is layered. Most members only need the top.
 1. **Add your LES**: drop the PDF or paste its text. Once it's read, this step folds into one line showing what was read (grade, base pay, current elections, YTD Deductions), with **Load a different LES** and **Fix a number**.
 2. **Enter these in myPay**:
    - A plain list of the boxes to change (e.g., *Roth TSP · Base Pay 14% → 9%*), then the full eight-box grid, when to submit, and what it achieves.
-   - **How to enter this in myPay** walks through the site, including the trap: enter all eight boxes, because myPay can zero out any you skip.
+   - **How to enter this in myPay** walks through the site, including the trap: enter all eight boxes, because DFAS records any box you skip as 0%.
    - **Rest of 2026 / All of 2027** switches years.
 
 **Fit it to your situation.** Cards that open in place, each showing its live answer while closed:
@@ -69,7 +69,7 @@ After each load:
 - If an address returns the wrong table, the checklist says so. Fix it under **Page addresses**.
 
 Optional other routes, under **Other ways**:
-- the DFAS Word file ("Complete AC and RC Pay Tables" on the [Pay Tables page](https://www.dfas.mil/militarymembers/payentitlements/Pay-Tables/));
+- a Word file of the tables, when you have one (on December 24, 2026, the [Pay Tables page](https://www.dfas.mil/MilitaryMembers/payentitlements/Pay-Tables/) offered web pages only);
 - a PDF;
 - a saved page;
 - the paste box.
@@ -80,7 +80,7 @@ Guardrails:
 - Drill (per-drill) tables are rejected.
 - Values that don't fit monthly basic pay are skipped.
 - Files are recognized by content even if email stripped the extension.
-- Until a year is loaded, it is projected from the prior year: 2027 uses 3.6% (statutory ECI) by default, and the House's tiered 7/6/5% is selectable.
+- Until a year is loaded, it is projected from the prior year: 2027 uses the President's tiered 7/6/5% plan (House Document 119-189) by default, and an across-the-board raise is selectable. From January 1 the current year is projected the same way until its DFAS table is loaded. Projected 2027 pay stays within the 2026 pay ceilings of 37 U.S.C. 203 ($18,999.90 a month for O-7 to O-10, $15,408.30 for other grades), carried forward by rule.
 
 ## What the planner models
 
@@ -95,7 +95,7 @@ The same rule drives the alerts:
 - In **Set my own %**, a last-paycheck overage counts as on target, and any unused dollar is flagged.
 
 
-- 402(g) elective limit (Traditional + Roth), 414(v) catch-up incl. ages 60–63 (spillover, basic pay only, unmatched), 415(c) annual additions.
+- 402(g) elective limit (Traditional + Roth), 414(v) catch-up incl. ages 60–63 (spillover, basic pay only, matched within the first 5% of basic pay), 415(c) annual additions.
 - BRS: 1% automatic after 60 days; match (100% of first 3%, 50% of next 2%) after 2 years; both end at 26 years. Legacy High-3: no agency money.
 - Special/incentive/bonus contributions need a basic-pay election; contributions past a limit are rejected, forfeiting later match.
 - Base pay prorated on the DFAS 30-day month: longevity steps on the PEBD anniversary, promotions on their date, E-1 under 4 months rate.
@@ -157,6 +157,6 @@ Before you share the link:
 ## Limits
 
 - Monthly simulation. If a month hits the limit, the mid-month versus end-of-month split isn't modeled, so the match that month is reported as at risk.
-- Not modeled: officer CZTE exclusion cap, mandatory Roth catch-up for prior-year FICA wages over $150k, REDUX multiplier (treated as High-3), reserve drill pay.
+- Not modeled: officer CZTE exclusion cap, the switch to Roth catch-up when prior-year Social Security wages pass the IRS line ($155,000 of 2026 wages, for 2027; the page explains it in a note), REDUX multiplier (treated as High-3), reserve drill pay.
 - Promotions are entered, not predicted. Date of rank isn't on the LES.
 - Planning aid, not financial or tax advice.
