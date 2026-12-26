@@ -683,7 +683,7 @@ def hub_page(slug):
 
 def folder_free(slug):
     """True when a category may live at <slug>/: nothing is there, or a page build_hub.py wrote, or a folder without a
-    page of its own that is empty or holds prepared tools (electrical/course/, before the first build or after the
+    page of its own that is empty or holds prepared tools (electrician/course/, before the first build or after the
     last tool left tools.json)."""
     d = ROOT / slug
     if not d.exists() or hub_page(slug):
@@ -704,7 +704,7 @@ def category_problems(cfg):
             if not isinstance(c.get(k), str) or not c[k].strip(): out.append(f'{w} needs a "{k}"')
         if not isinstance(slug, str) or not slug.strip():
             continue
-        if not SLUG_RE.fullmatch(slug): out.append(f'{w} its slug is one folder name: lower-case letters, digits, and single hyphens, without a slash (a child sits beside its parent, as "electrical" does)')
+        if not SLUG_RE.fullmatch(slug): out.append(f'{w} its slug is one folder name: lower-case letters, digits, and single hyphens, without a slash (a child sits beside its parent, as "electrician" does)')
         elif slug in cats: out.append(f'{w} "{cats[slug].get("title")}" and "{c.get("title")}" both have this slug; give one of them its own')
         elif not folder_free(slug): out.append(f'{w} the folder {slug}/ already holds something other than a page of the hub; choose another slug')
         cats.setdefault(slug, c)

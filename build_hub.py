@@ -1085,7 +1085,7 @@ html.cards-on li.tool.wait { cursor: auto; }
 """
 def child_card(c, base, lvl):
     n, title = len(tools_in(c["slug"])), e(c["title"])
-    nm = f'<span class="vh">: {title}</span>'   # as on the compact card: "Open: Electrical"
+    nm = f'<span class="vh">: {title}</span>'   # as on the compact card: "Open: Electrician"
     name = f'<a href="{base}{e(c["slug"])}/">{title}</a>' if n else title
     return (f'      <li class="tool{"" if n else " wait"}">\n'
             f'        <div class="tool-head">{mark(c.get("icon", "four"), 40)}<div><h{lvl} class="tool-name">{name}</h{lvl}><p class="tagline">{e(c["tagline"])}</p>{"" if n else f'<p class="works">{WAITING}</p>'}</div></div>\n'
