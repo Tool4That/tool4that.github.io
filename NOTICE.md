@@ -52,12 +52,11 @@ The ʻŌlelo Hawaiʻi page quotes short sentences, phrases, and words from publi
 
 ### Skilled trades: sources of the courses
 
-The trade courses state each fact in their own words and name its source beside it, with the day the page was read. Most sources are public pages of government and safety bodies. Two are open textbooks, credited here as their licences ask:
+The trade courses state each fact in their own words and name its source beside it, with the day the page was read. Most sources are public pages of government and safety bodies. One is an open textbook, credited here as its licence asks:
 
 | Source | Where it is used | Licence |
 |---|---|---|
-| B. Phifer, Multimeters 101: Basic Operation, Care and Maintenance and Advanced Troubleshooting for the Skilled Trades (eCampusOntario Pressbooks), chapter "Voltage Tests" | facts in the stop "Opens, shorts, and high resistance" of each trade course | CC BY 4.0 |
-| Paul Peter Urone and Roger Hinrichs, College Physics 2e (OpenStax), the sections named beside each fact | facts in the stops on circuits of each trade course | CC BY-NC-SA 4.0 |
+| Paul Peter Urone and Roger Hinrichs, College Physics 2e (OpenStax), the sections named beside each fact | facts in the stops on circuits of the Automotive repair and Electrician courses | CC BY-NC-SA 4.0 |
 
 The courses restate facts in their own words. A short quotation, where one is used, is marked and named where it stands. Every drawing is Tool4That's own.
 
